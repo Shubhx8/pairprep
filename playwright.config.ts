@@ -49,6 +49,11 @@ export default defineConfig({
             SESSION_SECRET: E2E_SESSION_SECRET,
             PAIRPREP_E2E: "1",
             RATE_LIMIT_MAX: process.env["RATE_LIMIT_MAX"] || "1000",
+            RUNNER_ENABLED: process.env["RUNNER_ENABLED"] || "true",
+            RUNNER_URL: process.env["RUNNER_URL"] || "http://127.0.0.1:4199",
+            RUNNER_SECRET:
+              process.env["RUNNER_SECRET"] ||
+              "e2e_stub_runner_secret_at_least_32_chars_long",
           },
         },
         {

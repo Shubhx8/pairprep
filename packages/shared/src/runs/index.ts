@@ -33,8 +33,11 @@ export type RunVerdict = z.infer<typeof RunVerdictSchema>;
 export const RunStatusSchema = z.enum(["queued", "running", "finished"]);
 export type RunStatus = z.infer<typeof RunStatusSchema>;
 
+const textEncoder = new TextEncoder();
+const textDecoder = new TextDecoder("utf-8", { fatal: false });
+
 const utf8BytesWithin = (maxBytes: number) => (value: string) =>
-  Buffer.byteLength(value, "utf8") <= maxBytes;
+  textEncoder.encode(value).length <= maxBytes;
 
 export const RunnerExecuteRequestSchema = z
   .object({
@@ -238,23 +241,23 @@ export function stripAnsiAndControl(raw: string): string {
 }
 
 /**
- * Truncates UTF-8 text cleanly on code-point boundaries so Buffer.byteLength <= maxBytes.
+ * Truncates UTF-8 text cleanly on code-point boundaries so UTF-8 byte length <= maxBytes.
  */
 export function truncateUtf8ToBytes(
   input: string,
   maxBytes: number = RUN_RETAIN_STREAM_BYTES
 ): { text: string; truncated: boolean } {
-  const buf = Buffer.from(input, "utf8");
-  if (buf.length <= maxBytes) {
+  const bytes = textEncoder.encode(input);
+  if (bytes.length <= maxBytes) {
     return { text: input, truncated: false };
   }
   let end = maxBytes;
   // Back off from any multi-byte UTF-8 continuation bytes (10xxxxxx)
-  while (end > 0 && (buf[end]! & 0xc0) === 0x80) {
+  while (end > 0 && (bytes[end]! & 0xc0) === 0x80) {
     end--;
   }
   // If we stopped at a leading byte whose full sequence didn't fit, check decoded replacement
-  let sliced = buf.subarray(0, end).toString("utf8");
+  let sliced = textDecoder.decode(bytes.subarray(0, end));
   if (sliced.endsWith("\uFFFD")) {
     sliced = sliced.slice(0, -1);
   }

@@ -179,7 +179,7 @@ Phase 1 delivers 58 requirements; every one carries an ID and a testable accepta
 | ROOM-4 | Participant limit | A room holds at most 6 participants; the 7th sees a _Room full_ message                                                                   | P1  |
 | ROOM-5 | Participant list  | Everyone sees who is present, with name, color and role, updating live                                                                    | P0  |
 | ROOM-6 | Room lifecycle    | Owner can end or delete a room; ended rooms become read-only; rooms inactive for 30 days are archived; voluntary leave excludes the owner (owner returns `400 CANNOT_LEAVE_AS_OWNER` and must end or delete the room). Invite link rotation, room rename, and ownership transfer are deferred to Phase 2 | P1  |
-| ROOM-7 | Removal vs ban    | Owner removes a member via kick (15-minute cooldown in `room_kicks`, rejoin fails with `403 MEMBER_KICKED`) or permanent ban (`room_bans`, rejoin fails with `403 MEMBER_BANNED`; ban takes precedence over kick)                                                                                     | P1  |
+| ROOM-7 | Removal vs ban    | Owner removes a member via kick (15-minute cooldown in `room_kicks`, rejoin fails with `403 MEMBER_KICKED`) or permanent ban (`room_bans`, rejoin fails with `403 MEMBER_BANNED`; ban takes precedence over kick). A ban covers the signed-in account or guest identity (so a guest who clears cookies can return)                                                                                     | P1  |
 
 **6.3 Real-time editor**
 
@@ -199,7 +199,7 @@ Phase 1 delivers 58 requirements; every one carries an ID and a testable accepta
 | ---- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- |
 | EX-1 | Run code in Python, C++ and JavaScript | Hello-world and a standard-input echo program return correct output in each language                                                                                                                          | P0  |
 | EX-2 | Custom standard input                  | The user enters stdin text; the program reads it; stdout and stderr are shown separately                                                                                                                      | P0  |
-| EX-3 | Hard resource limits                   | Each execution is capped at 5 seconds wall time, 128 MB memory (with equal swap so zero swap is used), 0.5 CPU share (`NanoCpus: 500000000`), 1 MB total live output via `attach` before `start` (`Output Limit`), 64 KB retained/broadcast per stream, no network, read-only rootfs with `/work` anonymous volume (`stdin` at `/work/stdin.txt` mode `0444`, fixed `< /work/stdin.txt` redirect) and `noexec` `/tmp` tmpfs, `LogConfig: none`, and high OOM score; C++ compile runs with a separate 10 s / 192 MB limit using `-std=c++20 -static-libstdc++ -static-libgcc` and streams compiled `a.out` (up to 16 MB) to a `debian:bookworm-slim` run container. Exceeding a limit shows a clear verdict (`Time Limit`, `Memory Limit`, `Output Limit`) | P0  |
+| EX-3 | Hard resource limits                   | Each execution is capped at 5 seconds wall time, 128 MB memory (no swap), 0.5 CPU share, 1 MB live output limit (`Output Limit`), 64 KB retained/broadcast per stream, no network, read-only rootfs with an ephemeral non-writable `/work` directory and restricted `/tmp` scratch; C++ compilation runs in a separate 10 s / 192 MB compile stage (up to 16 MB binary) before execution. Exceeding a limit shows a clear verdict (`Time Limit`, `Memory Limit`, `Output Limit`). Low-level container and compiler flags live in [docs/notes/runner.md](notes/runner.md) | P0  |
 | EX-4 | Isolation                              | Every run executes in a fresh, disposable container; two runs cannot see each other's files; tests in section 15 (fork bomb, infinite loop, network call, file read outside the sandbox) all fail safely                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | P0  |
 | EX-5 | Compile errors shown                   | A C++ compile error shows the compiler message with line numbers                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | P0  |
 | EX-6 | Run queue and concurrency cap          | Amended for 1 GiB VM safety: at most 1 run executes at once inside the single runner process; at most 5 extra runs wait in the in-process queue, show queue position, and time out after 30 seconds in the queue (returning `busy` immediately when host `MemAvailable < runMemoryMb + 120 MiB`)                                                                                                                                                                                                                                                                                                                                                                                                                                                       | P0  |
@@ -594,14 +594,14 @@ Every run happens in a brand-new Docker container that is destroyed immediately 
 **14.1 Run pipeline**
 
 1. The API receives a run request (`Owner` or `editor`), checks the CSRF header (`X-Requested-With: pairprep`), membership/kick/ban status, rate limit, and payload size (source at most 64 KB, stdin at most 64 KB).
-2. The request enters the in-process queue (at most **1** running at once, at most **5** waiting, 30-second queue timeout). Before dispatch, the host checks `MemAvailable` from `/proc/meminfo` (busy threshold `runMemoryMb + 120 MiB`).
-3. The runner creates an inert container strictly from the pre-pulled Debian image digest (`Volumes: { "/work": {} }`, `ReadonlyRootfs: true`, `noexec` `/tmp` tmpfs).
-4. Source code and `/work/stdin.txt` (`0444`) are streamed via Docker `PUT /archive?path=/work` (never a host bind mount), and stdin is redirected via `< /work/stdin.txt`.
-5. For C++, `-std=c++20 -static-libstdc++ -static-libgcc` compiles in `gcc:13-bookworm` (10 s, 192 MB) and streams the binary via stdout (max 16 MB) into a `debian:bookworm-slim` execution container.
-6. Docker `attach` is opened BEFORE `start` to stream multiplexed stdout/stderr with a hard 1 MiB combined output cap (`LogConfig: none`).
-7. Both an outer watchdog and container-side `timeout -s KILL` enforce the wall-time limit.
-8. The runner applies strict verdict precedence (`OOMKilled` -> `Time Limit` -> `Output Limit` -> `exitCode 0` -> `Runtime Error`), force-removes the container and `/work` volume, and retains up to 64 KB per stream.
-9. The result is stored in memory (approx. 200 recent runs) and pushed to the room via Socket.IO.
+2. The request enters the in-process queue (at most **1** running at once, at most **5** waiting, 30-second queue timeout). Before dispatch, the host checks `MemAvailable` and returns busy if memory headroom is insufficient.
+3. The runner creates an inert container strictly from pre-pulled Debian images with a read-only rootfs, no network, and ephemeral scratch storage.
+4. Source code and custom stdin are copied into `/work` through the Docker API (never a host bind mount).
+5. For C++, compilation runs first with separate limits (10 s, 192 MB) and streams the resulting binary into a lightweight runtime container.
+6. Live stdout and stderr are attached before container start and capped at 1 MB combined (`Output Limit`).
+7. Watchdogs enforce wall-time limits cleanly.
+8. The runner maps out-of-memory, timeout, output cap, and exit status into clear verdicts, force-removes ephemeral containers, and retains up to 64 KB per stream.
+9. The result is stored briefly in memory (up to ~200 runs, 1-hour TTL) and pushed to the room via Socket.IO. Implementation details are documented in [docs/notes/runner.md](notes/runner.md).
 
 **14.2 Limits and flags**
 
@@ -611,12 +611,12 @@ Every run happens in a brand-new Docker container that is destroyed immediately 
 | Memory              | 128 MB, with swap equal to memory so no swap is used                               | Memory and memory-swap limits              |
 | CPU                 | 0.5 of one core                                                                    | CPU quota                                  |
 | Processes           | 64 at most (stops fork bombs)                                                      | Process-count limit                        |
-| Output              | 1 MB live output cap via `attach` before `start`; 64 KB retained/broadcast per stream | Runner stream cap + `LogConfig: none`     |
+| Output              | 1 MB live output cap; 64 KB retained/broadcast per stream                          | Runner live attach cap + disabled container logs |
 | Network             | None                                                                               | Network mode none                          |
-| Filesystem          | Read-only root; anonymous `/work` volume for source/stdin (`root:root`, `0444`), `noexec` `/tmp` tmpfs | `ReadonlyRootfs`, `Volumes`, `Tmpfs` |
-| User and privileges | Non-root user (`10001:10001`), all capabilities dropped, no privilege escalation, `OomScoreAdj: 1000` | `User`, `CapDrop`, `SecurityOpt`, `OomScoreAdj` |
+| Filesystem          | Read-only root; ephemeral `/work` scratch volume; restricted `/tmp` scratch        | Read-only flag, volume, and restricted tmpfs |
+| User and privileges | Non-root user, all capabilities dropped, no privilege escalation, high OOM score   | User, capability-drop, security, and OOM options |
 | Syscalls            | Docker default filter                                                              | Default seccomp profile                    |
-| Lifetime            | Container and `/work` volume removed after every run; janitor sweeps every 10 s removing `pairprep=sandbox` containers older than 30 s (skipping active runs) | `DELETE ?force=true&v=true` and janitor    |
+| Lifetime            | Container and ephemeral volume removed after every run; janitor sweeps strays every 10 s after 30 s | Force-remove with volumes and janitor |
 
 **14.3 Judging**
 
@@ -721,7 +721,7 @@ The deployed Azure **Standard B2ats v2** VM has 2 vCPUs (2 threads of 1 core), *
 | Docker engine (`dockerd` + `containerd`) | 83 MiB measured | `dockerd` 58 MiB + `containerd` 25 MiB                                              |
 | Node API process (API, sync, room events)| 28–102 MiB measured | 28 MiB idle, 102 MiB under load; `--max-old-space-size=384`; CPU share 2048      |
 | Caddy (HTTPS proxy)                      | ~30 MiB         | Small static footprint; CPU share 2048                                              |
-| Sandbox runner (`apps/runner`)           | <= 96 MiB       | Dedicated container on internal `runner_net`, `flock` lock file                     |
+| Sandbox runner (`apps/runner`)           | <= 128 MiB limit (`67–81 MiB` measured) | Dedicated container on internal network (`flock` lock file); limit raised from 96 MiB to 128 MiB after 11.4 MiB C++ binary RSS benchmark |
 | Active sandbox run (single slot)         | 128–192 MiB     | 1 run at 128 MiB (`debian` / `python` / `node`), or 1 C++ compile at 192 MiB       |
 | Host `MemAvailable` baseline & headroom  | 457 MiB measured idle | Admission gate rejects runs if `/proc/meminfo` `MemAvailable < runMemoryMb + 120 MiB`; 2 GiB swap safety net |
 

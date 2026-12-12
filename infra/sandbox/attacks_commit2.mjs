@@ -131,8 +131,23 @@ async function main() {
     const a3 = await postExecute(port, {
       runId: "atk-3-fork",
       language: "python",
-      source:
-        "import os\nfor _ in range(120):\n  try:\n    pid = os.fork()\n    if pid == 0:\n      import time; time.sleep(10); os._exit(0)\n  except BlockingIOError:\n    print('fork blocked')\n    os._exit(3)\n  except OSError as e:\n    print('fork errno', e.errno)\n    os._exit(3)\n",
+      source: [
+        "import os, signal, time",
+        "pids = []",
+        "try:",
+        "  for _ in range(120):",
+        "    pid = os.fork()",
+        "    if pid == 0:",
+        "      time.sleep(10)",
+        "      os._exit(0)",
+        "    pids.append(pid)",
+        "except OSError as e:",
+        "  print(f'successful_forks={len(pids)} error={type(e).__name__}: {e}', flush=True)",
+        "  for p in pids:",
+        "    try: os.kill(p, signal.SIGKILL)",
+        "    except OSError: pass",
+        "  os._exit(3)",
+      ].join("\n"),
       stdin: "",
     });
     assert.equal(a3.statusCode, 200);
@@ -140,8 +155,10 @@ async function main() {
       ["Runtime Error", "Time Limit", "Memory Limit"].includes(a3.body.verdict),
       `Expected safe failure verdict, got ${a3.body.verdict}`
     );
+    const afterA3Containers = await docker.listLabeledContainers("pairprep=sandbox");
+    assert.equal(afterA3Containers.length, 0);
     console.log(
-      `[Attack 3 - Fork Bomb] PASS verdict=${a3.body.verdict} exitCode=${a3.body.exitCode} stdout=${JSON.stringify(a3.body.stdout.trim())}`
+      `[Attack 3 - Fork Bomb] PASS verdict=${a3.body.verdict} exitCode=${a3.body.exitCode} stdout=${JSON.stringify(a3.body.stdout.trim())} leftoverSandboxContainers=${afterA3Containers.length}`
     );
 
     // Attack 4: 10M-char output flood -> Output Limit via attach before start + LogConfig: none

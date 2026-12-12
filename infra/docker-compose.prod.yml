@@ -47,7 +47,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 96M
+          memory: 128M
 
   caddy:
     image: caddy:alpine

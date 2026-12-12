@@ -24,6 +24,7 @@
     "db:test:up": "docker compose -f infra/docker-compose.test.yml up -d",
     "db:test:down": "docker compose -f infra/docker-compose.test.yml down -v",
     "sandbox:prepull": "node infra/sandbox/prepull.mjs",
+    "sandbox:verify-fixes": "node infra/sandbox/verify_fixes.mjs",
     "test:runner:integration": "vitest run --config vitest.sandbox.config.ts",
     "test:sandbox": "node infra/sandbox/attacks_commit2.mjs",
     "ci": "npm run format:check && npm run lint && npm run typecheck && npm run test && npm run build"

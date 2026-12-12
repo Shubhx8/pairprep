@@ -2,6 +2,7 @@ services:
   api:
     image: ${SERVER_IMAGE:-pairprep-server:latest}
     restart: unless-stopped
+    cpu_shares: 2048
     environment:
       - NODE_ENV=production
       - PORT=3000
@@ -15,14 +16,43 @@ services:
     networks:
       proxy_net:
         ipv4_address: ${API_IPV4:-172.28.0.3}
+      runner_net: {}
     deploy:
       resources:
         limits:
           memory: 512M
 
+  runner:
+    image: ${RUNNER_IMAGE:-pairprep-runner:latest}
+    restart: unless-stopped
+    read_only: true
+    user: node
+    group_add:
+      - "${DOCKER_GID:-999}"
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=16m
+    environment:
+      - NODE_ENV=production
+      - PORT=4000
+      - NODE_OPTIONS=--max-old-space-size=64
+      - DOCKER_SOCKET_PATH=/var/run/docker.sock
+      - RUNNER_SECRET=${RUNNER_SECRET}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - runner_lock:/var/run/pairprep-runner
+    expose:
+      - "4000"
+    networks:
+      runner_net: {}
+    deploy:
+      resources:
+        limits:
+          memory: 96M
+
   caddy:
     image: caddy:alpine
     restart: unless-stopped
+    cpu_shares: 2048
     ports:
       - "80:80"
       - "443:443"
@@ -46,7 +76,12 @@ networks:
     ipam:
       config:
         - subnet: ${PAIRPREP_PROXY_SUBNET:-172.28.0.0/24}
+  runner_net:
+    name: ${PAIRPREP_RUNNER_NETWORK:-pairprep_runner_net}
+    driver: bridge
+    internal: true
 
 volumes:
   caddy_data:
   caddy_config:
+  runner_lock:

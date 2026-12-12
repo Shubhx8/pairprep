@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent, act } from "@testing-library/react";
 import * as Y from "yjs";
+import * as monaco from "monaco-editor/esm/vs/editor/editor.api.js";
 import { CollaborativeEditor } from "../CollaborativeEditor.js";
 
 describe("CollaborativeEditor", () => {
@@ -286,6 +287,49 @@ describe("CollaborativeEditor", () => {
         value: { ...window.location, search: originalSearch },
       });
       vi.useRealTimers();
+    }
+  });
+
+  it("registers Ctrl/Cmd+Enter Monaco command override that invokes onRun", () => {
+    const doc = new Y.Doc();
+    const onRun = vi.fn();
+    const origCreate = monaco.editor.create;
+    const registeredCommands: Array<{ keybinding: number; handler: () => void }> = [];
+
+    const createSpy = vi
+      .spyOn(monaco.editor, "create")
+      .mockImplementation((domElement, options, override) => {
+        const instance = origCreate(domElement, options, override);
+        const origAddCommand = instance.addCommand.bind(instance);
+        vi.spyOn(instance, "addCommand").mockImplementation((keybinding, handler) => {
+          registeredCommands.push({ keybinding, handler });
+          return origAddCommand(keybinding, handler);
+        });
+        return instance;
+      });
+
+    try {
+      render(
+        <CollaborativeEditor
+          doc={doc}
+          provider={null}
+          status="connected"
+          isSynced={true}
+          error={null}
+          language="python"
+          onRun={onRun}
+        />
+      );
+
+      const expectedCombo = monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter;
+      const binding = registeredCommands.find((c) => c.keybinding === expectedCombo);
+      expect(binding).toBeDefined();
+
+      binding!.handler();
+      expect(onRun).toHaveBeenCalledTimes(1);
+    } finally {
+      createSpy.mockRestore();
+      doc.destroy();
     }
   });
 });

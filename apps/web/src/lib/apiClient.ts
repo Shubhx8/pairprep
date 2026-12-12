@@ -1,4 +1,13 @@
-import { ApiErrorResponseSchema } from "@pairprep/shared";
+import {
+  ApiErrorResponseSchema,
+  LatestRunResponseSchema,
+  RunEnqueueResponseSchema,
+  RunRecordDtoSchema,
+  RunRequestBodySchema,
+  type RunEnqueueResponse,
+  type RunRecordDto,
+  type RunRequestBody,
+} from "@pairprep/shared";
 
 export const CSRF_HEADER_NAME = "X-Requested-With";
 export const CSRF_HEADER_VALUE = "pairprep";
@@ -200,4 +209,32 @@ export const roomApi = {
   deleteRoom: (slug: string, options?: ApiRequestOptions): Promise<void> => {
     return apiClient.delete<void>(`/rooms/${slug}`, options);
   },
+};
+
+export async function runCode(
+  slug: string,
+  payload: RunRequestBody,
+  idempotencyKey?: string
+): Promise<RunEnqueueResponse> {
+  const validated = RunRequestBodySchema.parse(payload);
+  const res = await apiClient.post<unknown>(`/rooms/${slug}/run`, validated, {
+    idempotencyKey,
+  });
+  return RunEnqueueResponseSchema.parse(res);
+}
+
+export async function getRun(runId: string): Promise<RunRecordDto> {
+  const res = await apiClient.get<unknown>(`/runs/${runId}`);
+  return RunRecordDtoSchema.parse(res);
+}
+
+export async function getLatestRun(slug: string): Promise<RunRecordDto | null> {
+  const res = await apiClient.get<unknown>(`/rooms/${slug}/runs/latest`);
+  return LatestRunResponseSchema.parse(res).run;
+}
+
+export const runApi = {
+  runCode,
+  getRun,
+  getLatestRun,
 };

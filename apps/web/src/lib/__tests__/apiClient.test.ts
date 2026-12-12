@@ -5,6 +5,9 @@ import {
   ApiClientError,
   CSRF_HEADER_NAME,
   CSRF_HEADER_VALUE,
+  runCode,
+  getRun,
+  getLatestRun,
 } from "../apiClient.js";
 
 describe("apiClient", () => {
@@ -168,5 +171,69 @@ describe("apiClient", () => {
 
     const result = await apiRequest("/rooms/abc", { method: "DELETE" });
     expect(result).toBeUndefined();
+  });
+
+  it("validates runCode, getRun, and getLatestRun responses and sends CSRF/Idempotency headers", async () => {
+    const sampleRecord = {
+      runId: "r-1",
+      roomId: "rm-1",
+      status: "finished" as const,
+      language: "python" as const,
+      verdict: "Completed" as const,
+      queuePosition: null,
+      runBy: { id: "u1", displayName: "Alice", type: "user" as const },
+      stdout: "hi\n",
+      stderr: "",
+      truncated: false,
+      stdoutTruncated: false,
+      stderrTruncated: false,
+      exitCode: 0,
+      signal: null,
+      durationMs: 18,
+      createdAt: "2026-12-13T00:00:00.000Z",
+      startedAt: "2026-12-13T00:00:00.005Z",
+      finishedAt: "2026-12-13T00:00:00.023Z",
+    };
+
+    const mockFetch = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 202,
+        headers: new Headers({ "content-type": "application/json" }),
+        json: async () => ({ runId: "r-1", status: "queued", queuePosition: 1 }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        headers: new Headers({ "content-type": "application/json" }),
+        json: async () => sampleRecord,
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        headers: new Headers({ "content-type": "application/json" }),
+        json: async () => ({ run: sampleRecord }),
+      });
+    global.fetch = mockFetch;
+
+    const enq = await runCode(
+      "slug-1",
+      { language: "python", source: "print('hi')", stdin: "" },
+      "550e8400-e29b-41d4-a716-446655440000"
+    );
+    expect(enq.runId).toBe("r-1");
+    const [, postInit] = mockFetch.mock.calls[0] as [string, RequestInit];
+    const postHeaders = new Headers(postInit.headers);
+    expect(postHeaders.get(CSRF_HEADER_NAME)).toBe(CSRF_HEADER_VALUE);
+    expect(postHeaders.get("Idempotency-Key")).toBe(
+      "550e8400-e29b-41d4-a716-446655440000"
+    );
+
+    const run = await getRun("r-1");
+    expect(run.verdict).toBe("Completed");
+
+    const latest = await getLatestRun("slug-1");
+    expect(latest?.runId).toBe("r-1");
   });
 });

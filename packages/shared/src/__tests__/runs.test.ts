@@ -6,6 +6,7 @@ import {
   RunnerExecuteRequestSchema,
   RunRequestBodySchema,
   RunRecordDtoSchema,
+  LatestRunResponseSchema,
   RunQueuedPayloadSchema,
   RunStartedPayloadSchema,
   RunFinishedPayloadSchema,
@@ -140,6 +141,12 @@ describe("packages/shared runner schemas and helpers", () => {
       finishedAt: "2026-12-12T00:00:00.130Z",
     });
     expect(record.verdict).toBe("Completed");
+
+    expect(LatestRunResponseSchema.parse({ run: record }).run?.runId).toBe("run-1");
+    expect(LatestRunResponseSchema.parse({ run: null }).run).toBeNull();
+
+    expect(LatestRunResponseSchema.parse({ run: record }).run?.runId).toBe("run-1");
+    expect(LatestRunResponseSchema.parse({ run: null }).run).toBeNull();
 
     expect(
       RunQueuedPayloadSchema.parse({

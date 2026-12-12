@@ -1,5 +1,6 @@
 import { Router, Request, Response, NextFunction, RequestHandler } from "express";
 import {
+  LatestRunResponseSchema,
   RunEnqueueResponseSchema,
   RunRecordDtoSchema,
   RunRequestBodySchema,
@@ -287,6 +288,65 @@ export function createRunsRouter(deps: CreateRunsRouterDeps = {}): Router {
         }
 
         res.json(RunRecordDtoSchema.parse(run));
+      } catch (err) {
+        handleRunRouteError(err, req, res, next);
+      }
+    }
+  );
+
+  router.get(
+    "/rooms/:slug/runs/latest",
+    requirePrincipal,
+    async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+      try {
+        const principal = req.principal!;
+        const slug = getParam(req.params["slug"]).trim();
+        if (!slug) {
+          throw new AppError("Room not found", 404, "ROOM_NOT_FOUND");
+        }
+
+        const room = await roomRepo.findBySlug(slug);
+        if (!room || room.status === "deleted") {
+          throw new AppError("Room not found", 404, "ROOM_NOT_FOUND");
+        }
+
+        const isBanned = await roomBanRepo.isBanned(
+          room.id,
+          principal.type,
+          principal.id
+        );
+        if (isBanned) {
+          throw new AppError(
+            "You have been removed from this room by the host and cannot access it",
+            403,
+            "MEMBER_BANNED"
+          );
+        }
+
+        const isKicked = await roomKickRepo.isKicked(
+          room.id,
+          principal.type,
+          principal.id
+        );
+        if (isKicked) {
+          throw new AppError(
+            "You have been temporarily removed from this room. Please try again later.",
+            403,
+            "MEMBER_KICKED"
+          );
+        }
+
+        const member = await roomMemberRepo.findMember(room.id, principal.id);
+        if (!member) {
+          throw new AppError(
+            "Access denied: you are not a member of this room",
+            403,
+            "FORBIDDEN"
+          );
+        }
+
+        const latest = store.getLatestForRoom(room.id);
+        res.json(LatestRunResponseSchema.parse({ run: latest }));
       } catch (err) {
         handleRunRouteError(err, req, res, next);
       }

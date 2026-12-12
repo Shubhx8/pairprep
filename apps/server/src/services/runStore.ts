@@ -157,6 +157,17 @@ export class RunStore {
     return entry.record;
   }
 
+  getLatestForRoom(roomId: string, nowMs: number = Date.now()): RunRecordDto | null {
+    this.pruneExpired(nowMs);
+    let latest: RunRecordDto | null = null;
+    for (const entry of this.entries.values()) {
+      if (entry.record.roomId === roomId) {
+        latest = entry.record;
+      }
+    }
+    return latest;
+  }
+
   get size(): number {
     this.pruneExpired();
     return this.entries.size;

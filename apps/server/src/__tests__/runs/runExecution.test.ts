@@ -812,4 +812,75 @@ describe("T10 Commit 3 — Run REST Routes, Rate Limits, Idempotency & Healthz (
     expect(["ok", "busy", "degraded", "unavailable"]).toContain(res.body.sandbox);
     expect(res.body.queue).toEqual({ active: 0, waiting: 0 });
   });
+
+  it("GET /api/v1/rooms/:slug/runs/latest returns null when empty, returns latest run for members, and refuses cross-room/kicked/banned", async () => {
+    const { agent: ownerAgent, user: owner } =
+      await createAuthenticatedUserAgent("LatestOwner");
+    const { agent: editorAgent, user: editor } =
+      await createAuthenticatedUserAgent("LatestEditor");
+    const { agent: viewerAgent, user: viewer } =
+      await createAuthenticatedUserAgent("LatestViewer");
+    const { agent: outsiderAgent, user: outsider } =
+      await createAuthenticatedUserAgent("LatestOutsider");
+
+    const room = await createRoomWithOwner(owner.id, owner.displayName);
+    await roomMemberRepo.addMember({
+      roomId: room.id,
+      memberId: editor.id,
+      displayName: editor.displayName,
+      role: "editor",
+    });
+    await roomMemberRepo.addMember({
+      roomId: room.id,
+      memberId: viewer.id,
+      displayName: viewer.displayName,
+      role: "viewer",
+    });
+    await createRoomWithOwner(outsider.id, outsider.displayName);
+
+    // 1. Empty state -> { run: null }
+    const emptyRes = await viewerAgent.get(`/api/v1/rooms/${room.slug}/runs/latest`);
+    expect(emptyRes.status).toBe(200);
+    expect(emptyRes.body).toEqual({ run: null });
+
+    // 2. Run code twice -> latest returns second run for same-room member (including viewer)
+    const run1 = await ownerAgent
+      .post(`/api/v1/rooms/${room.slug}/run`)
+      .set("X-Requested-With", "pairprep")
+      .send({ language: "python", source: "print('first')" });
+    expect(run1.status).toBe(202);
+    await new Promise((r) => setTimeout(r, 20));
+
+    const run2 = await ownerAgent
+      .post(`/api/v1/rooms/${room.slug}/run`)
+      .set("X-Requested-With", "pairprep")
+      .send({ language: "python", source: "print('second')" });
+    expect(run2.status).toBe(202);
+    await new Promise((r) => setTimeout(r, 20));
+
+    const latestRes = await viewerAgent.get(`/api/v1/rooms/${room.slug}/runs/latest`);
+    expect(latestRes.status).toBe(200);
+    expect(latestRes.body.run).not.toBeNull();
+    expect(latestRes.body.run.runId).toBe(run2.body.runId);
+
+    // 3. Cross-room / non-member refused -> 403 FORBIDDEN
+    const outsiderRes = await outsiderAgent.get(`/api/v1/rooms/${room.slug}/runs/latest`);
+    expect(outsiderRes.status).toBe(403);
+
+    // 4. Unauthenticated refused -> 401 UNAUTHORIZED
+    const unauthRes = await request(app).get(`/api/v1/rooms/${room.slug}/runs/latest`);
+    expect(unauthRes.status).toBe(401);
+
+    // 5. Kicked refused -> 403 MEMBER_KICKED
+    await roomKickRepo.recordKick(room.id, { id: editor.id, type: "user" }, owner.id);
+    const kickedRes = await editorAgent.get(`/api/v1/rooms/${room.slug}/runs/latest`);
+    expect(kickedRes.status).toBe(403);
+    expect(kickedRes.body.error.code).toBe("MEMBER_KICKED");
+
+    // 6. Banned refused -> 403 MEMBER_BANNED
+    await roomBanRepo.banPrincipal(room.id, { id: editor.id, type: "user" }, owner.id);
+    const bannedRes = await editorAgent.get(`/api/v1/rooms/${room.slug}/runs/latest`);
+    expect(bannedRes.status).toBe(403);
+    expect(bannedRes.body.error.code).toBe("MEMBER_BANNED");
+  });
 });

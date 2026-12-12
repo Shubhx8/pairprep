@@ -9,12 +9,13 @@ import {
 } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../lib/authContext.js";
-import { apiClient, ApiClientError, roomApi } from "../lib/apiClient.js";
+import { apiClient, ApiClientError, roomApi, runApi } from "../lib/apiClient.js";
 import type {
   RoomDto,
   PublicRoomDto,
   RoomMemberDetailDto,
   UserRole,
+  RunRecordDto,
 } from "@pairprep/shared";
 import { PARTICIPANT_PALETTE } from "@pairprep/shared";
 import { Button } from "../components/ui/Button.js";
@@ -37,7 +38,11 @@ import { useRoomSocket } from "../hooks/useRoomSocket.js";
 import { ChatPanel, ChatUnreadBadge } from "../components/chat/index.js";
 import { MembersPanel } from "../components/workspace/MembersPanel.js";
 import { ResizeHandle } from "../components/workspace/ResizeHandle.js";
-import { TerminalConsole } from "../components/workspace/TerminalConsole.js";
+import {
+  TerminalConsole,
+  INITIAL_CONSOLE_RUN_STATE,
+  type ConsoleRunState,
+} from "../components/workspace/TerminalConsole.js";
 import { cn } from "../lib/utils.js";
 import { isValidRoomId } from "../lib/roomId.js";
 
@@ -60,6 +65,30 @@ import {
   StopCircle,
   Trash2,
 } from "lucide-react";
+
+function toConsoleStateFromRecord(record: RunRecordDto): ConsoleRunState {
+  return {
+    status: record.status,
+    runId: record.runId,
+    language: record.language,
+    queuePosition: record.queuePosition,
+    verdict: record.verdict,
+    stdout: record.stdout ?? "",
+    stderr: record.stderr ?? "",
+    truncated: record.truncated,
+    stdoutTruncated: record.stdoutTruncated,
+    stderrTruncated: record.stderrTruncated,
+    exitCode: record.exitCode,
+    signal: record.signal,
+    durationMs: record.durationMs,
+    compileDurationMs: record.compileDurationMs,
+    runBy: record.runBy,
+    finishedAt: record.finishedAt,
+    errorKind: null,
+    errorMessage: null,
+    retryAfterSec: null,
+  };
+}
 
 export default function RoomPage() {
   const { slug } = useParams<{ slug: string }>();
@@ -84,6 +113,13 @@ export default function RoomPage() {
   const [countdown, setCountdown] = useState<number | null>(null);
   const [selectedLanguage, setSelectedLanguage] =
     useState<SupportedEditorLanguage | null>(null);
+  const [runState, setRunState] = useState<ConsoleRunState>(INITIAL_CONSOLE_RUN_STATE);
+  const [stdinText, setStdinText] = useState("");
+  const stdinRef = useRef(stdinText);
+  stdinRef.current = stdinText;
+  const myPendingRunIdRef = useRef<string | null>(null);
+  const hydratedLatestRunKeyRef = useRef<string | null>(null);
+  const [isSubmittingRun, setIsSubmittingRun] = useState(false);
 
   // Leave & End Session state
   const [isLeaveModalOpen, setIsLeaveModalOpen] = useState(false);
@@ -371,8 +407,227 @@ export default function RoomPage() {
     onMembersUpdated: (updatedMembers) => {
       setMembers(updatedMembers);
     },
+    onRunQueued: (payload) => {
+      setRunState((prev) => {
+        if (
+          prev.runId === payload.runId &&
+          (prev.status === "running" || prev.status === "finished")
+        ) {
+          return prev;
+        }
+        return {
+          ...INITIAL_CONSOLE_RUN_STATE,
+          status: "queued",
+          runId: payload.runId,
+          language: payload.language,
+          queuePosition: payload.queuePosition,
+          runBy: payload.runBy,
+        };
+      });
+    },
+    onRunStarted: (payload) => {
+      setRunState((prev) => {
+        if (prev.runId === payload.runId && prev.status === "finished") {
+          return prev;
+        }
+        return {
+          ...INITIAL_CONSOLE_RUN_STATE,
+          status: "running",
+          runId: payload.runId,
+          language: payload.language,
+          queuePosition: null,
+          runBy: payload.runBy,
+        };
+      });
+    },
+    onRunFinished: (payload) => {
+      if (myPendingRunIdRef.current === payload.runId) {
+        myPendingRunIdRef.current = null;
+      }
+      setRunState({
+        status: "finished",
+        runId: payload.runId,
+        language: payload.language,
+        queuePosition: null,
+        verdict: payload.verdict,
+        stdout: payload.stdout,
+        stderr: payload.stderr,
+        truncated: payload.truncated,
+        stdoutTruncated: payload.stdoutTruncated,
+        stderrTruncated: payload.stderrTruncated,
+        exitCode: payload.exitCode,
+        signal: payload.signal,
+        durationMs: payload.durationMs,
+        compileDurationMs: payload.compileDurationMs,
+        runBy: payload.runBy,
+        finishedAt: payload.finishedAt,
+        errorKind: null,
+        errorMessage: null,
+        retryAfterSec: null,
+      });
+    },
     syncProvider: sync.provider,
   });
+
+  // Hydrate latest room run once per active membership for late joiners (EX-7)
+  useEffect(() => {
+    if (!currentMember || !slug) return;
+    const key = `${slug}:${currentMember.id}`;
+    if (hydratedLatestRunKeyRef.current === key) return;
+    hydratedLatestRunKeyRef.current = key;
+
+    let cancelled = false;
+    void runApi
+      .getLatestRun(slug)
+      .then((latest) => {
+        if (cancelled || !latest) return;
+        setRunState((prev) =>
+          prev.status === "idle" ? toConsoleStateFromRecord(latest) : prev
+        );
+      })
+      .catch(() => {
+        // Non-fatal: room continues cleanly without pre-existing run state
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [currentMember, slug]);
+
+  const handleClearConsole = useCallback(() => {
+    setRunState((prev) => ({
+      ...INITIAL_CONSOLE_RUN_STATE,
+      language: prev.language,
+    }));
+  }, []);
+
+  const handleRunCode = useCallback(
+    async (explicitStdin?: string) => {
+      if (!slug || !currentMember || isSubmittingRun) return;
+      if (currentMember.role === "viewer") return;
+      const roomEndedNow = Boolean(
+        roomSocket.isRoomEnded ||
+        (room &&
+          "status" in room &&
+          (room.status === "ended" || room.status === "archived")) ||
+        lifecycleNotice?.type === "ended"
+      );
+      if (roomEndedNow) return;
+
+      const activeLang: SupportedEditorLanguage =
+        selectedLanguage ?? (room?.language as SupportedEditorLanguage) ?? "python";
+      const code = sync.doc?.getText("code").toString() ?? "";
+      if (!code.trim()) {
+        setRunState((prev) => ({
+          ...INITIAL_CONSOLE_RUN_STATE,
+          language: activeLang,
+          status: "failed",
+          errorKind: "error",
+          errorMessage: "Write some code in the editor before running.",
+          stdout: prev.stdout,
+          stderr: prev.stderr,
+        }));
+        return;
+      }
+
+      const usedStdin = explicitStdin !== undefined ? explicitStdin : stdinRef.current;
+      const idempotencyKey =
+        typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+          ? crypto.randomUUID()
+          : `${Date.now()}-${Math.random()}`;
+
+      setIsSubmittingRun(true);
+      try {
+        const res = await runApi.runCode(
+          slug,
+          {
+            language: activeLang,
+            source: code,
+            stdin: usedStdin,
+          },
+          idempotencyKey
+        );
+        myPendingRunIdRef.current = res.runId;
+        setRunState((prev) => {
+          if (
+            prev.runId === res.runId &&
+            (prev.status === "running" || prev.status === "finished")
+          ) {
+            return prev;
+          }
+          return {
+            ...INITIAL_CONSOLE_RUN_STATE,
+            status: "queued",
+            runId: res.runId,
+            language: activeLang,
+            queuePosition: res.queuePosition,
+            runBy: {
+              id: user?.id || currentMember.id,
+              displayName:
+                currentMember.displayName || user?.displayName || guestName || "You",
+              type: currentMember.isGuest ? "guest" : "user",
+            },
+          };
+        });
+      } catch (err) {
+        if (err instanceof ApiClientError) {
+          if (err.status === 429) {
+            setRunState((prev) => ({
+              ...prev,
+              status: "failed",
+              errorKind: "rate_limit",
+              retryAfterSec: err.retryAfterSec ?? 60,
+              errorMessage: err.message,
+            }));
+          } else if (
+            err.status === 503 ||
+            err.code === "SANDBOX_UNAVAILABLE" ||
+            err.code === "RUNNER_BUSY" ||
+            err.code === "RUN_QUEUE_FULL"
+          ) {
+            setRunState((prev) => ({
+              ...prev,
+              status: "failed",
+              errorKind: "unavailable",
+              retryAfterSec: null,
+              errorMessage: "Run is unavailable right now. You can keep editing.",
+            }));
+          } else {
+            setRunState((prev) => ({
+              ...prev,
+              status: "failed",
+              errorKind: "error",
+              retryAfterSec: null,
+              errorMessage: err.message,
+            }));
+          }
+        } else {
+          setRunState((prev) => ({
+            ...prev,
+            status: "failed",
+            errorKind: "unavailable",
+            retryAfterSec: null,
+            errorMessage: "Run is unavailable right now. You can keep editing.",
+          }));
+        }
+      } finally {
+        setIsSubmittingRun(false);
+      }
+    },
+    [
+      slug,
+      currentMember,
+      isSubmittingRun,
+      roomSocket.isRoomEnded,
+      room,
+      lifecycleNotice?.type,
+      selectedLanguage,
+      sync.doc,
+      user?.id,
+      user?.displayName,
+      guestName,
+    ]
+  );
 
   // Expose sync handle for integration and E2E collaboration testing ONLY in DEV/test and when VITE_PAIRPREP_E2E=1
   useEffect(() => {
@@ -1326,6 +1581,7 @@ export default function RoomPage() {
               error={sync.error}
               language={selectedLanguage ?? fullRoom.language}
               onLanguageChange={setSelectedLanguage}
+              onRun={() => void handleRunCode()}
               readOnly={isEnded || currentMember?.role === "viewer"}
               user={{
                 name:
@@ -1357,6 +1613,27 @@ export default function RoomPage() {
           <TerminalConsole
             language={selectedLanguage ?? fullRoom.language}
             readOnly={isEnded || currentMember?.role === "viewer"}
+            isViewer={currentMember?.role === "viewer"}
+            isRoomEnded={isEnded}
+            isPendingForUser={
+              isSubmittingRun ||
+              Boolean(
+                myPendingRunIdRef.current &&
+                runState.runId === myPendingRunIdRef.current &&
+                (runState.status === "queued" || runState.status === "running")
+              ) ||
+              Boolean(
+                (runState.status === "queued" || runState.status === "running") &&
+                runState.runBy &&
+                (runState.runBy.id === user?.id ||
+                  runState.runBy.id === currentMember?.id)
+              )
+            }
+            runState={runState}
+            stdin={stdinText}
+            onStdinChange={setStdinText}
+            onRun={(stdinVal) => void handleRunCode(stdinVal)}
+            onClear={handleClearConsole}
           />
         </section>
 

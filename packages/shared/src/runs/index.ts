@@ -165,6 +165,14 @@ export const RunRecordDtoSchema = z
 
 export type RunRecordDto = z.infer<typeof RunRecordDtoSchema>;
 
+export const LatestRunResponseSchema = z
+  .object({
+    run: RunRecordDtoSchema.nullable(),
+  })
+  .strict();
+
+export type LatestRunResponse = z.infer<typeof LatestRunResponseSchema>;
+
 export const RunQueuedPayloadSchema = z
   .object({
     runId: z.string(),

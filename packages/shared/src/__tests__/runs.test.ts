@@ -4,6 +4,12 @@ import {
   RUN_SOURCE_MAX_BYTES,
   RUN_STDIN_MAX_BYTES,
   RunnerExecuteRequestSchema,
+  RunRequestBodySchema,
+  RunRecordDtoSchema,
+  RunQueuedPayloadSchema,
+  RunStartedPayloadSchema,
+  RunFinishedPayloadSchema,
+  ServerEventName,
   stripAnsiAndControl,
   truncateUtf8ToBytes,
 } from "../index.js";
@@ -91,5 +97,88 @@ describe("packages/shared runner schemas and helpers", () => {
     });
     expect(extended.sandbox).toBe("ok");
     expect(extended.queue).toEqual({ active: 1, waiting: 2 });
+  });
+
+  it("validates RunRequestBodySchema, RunRecordDtoSchema, and Socket.IO run events", () => {
+    expect(ServerEventName.RUN_QUEUED).toBe("run:queued");
+    expect(ServerEventName.RUN_STARTED).toBe("run:started");
+    expect(ServerEventName.RUN_FINISHED).toBe("run:finished");
+
+    const reqBody = RunRequestBodySchema.parse({
+      language: "python",
+      source: "print(1)",
+    });
+    expect(reqBody.stdin).toBe("");
+
+    expect(
+      RunRequestBodySchema.safeParse({
+        language: "python",
+        source: "print(1)",
+        extraField: true,
+      }).success
+    ).toBe(false);
+
+    const record = RunRecordDtoSchema.parse({
+      runId: "run-1",
+      roomId: "room-1",
+      status: "finished",
+      language: "cpp",
+      verdict: "Completed",
+      queuePosition: null,
+      runBy: { id: "u1", displayName: "Alice", type: "user" },
+      stdout: "ok",
+      stderr: "",
+      truncated: false,
+      stdoutTruncated: false,
+      stderrTruncated: false,
+      exitCode: 0,
+      signal: null,
+      durationMs: 120,
+      compileDurationMs: 45,
+      createdAt: "2026-12-12T00:00:00.000Z",
+      startedAt: "2026-12-12T00:00:00.010Z",
+      finishedAt: "2026-12-12T00:00:00.130Z",
+    });
+    expect(record.verdict).toBe("Completed");
+
+    expect(
+      RunQueuedPayloadSchema.parse({
+        runId: "run-1",
+        roomId: "room-1",
+        language: "python",
+        queuePosition: 1,
+        queuedAt: "2026-12-12T00:00:00.000Z",
+        runBy: { id: "u1", displayName: "Alice", type: "user" },
+      }).queuePosition
+    ).toBe(1);
+
+    expect(
+      RunStartedPayloadSchema.parse({
+        runId: "run-1",
+        roomId: "room-1",
+        language: "python",
+        startedAt: "2026-12-12T00:00:00.010Z",
+        runBy: { id: "u1", displayName: "Alice", type: "user" },
+      }).runId
+    ).toBe("run-1");
+
+    expect(
+      RunFinishedPayloadSchema.parse({
+        runId: "run-1",
+        roomId: "room-1",
+        language: "python",
+        verdict: "Completed",
+        exitCode: 0,
+        signal: null,
+        stdout: "ok",
+        stderr: "",
+        truncated: false,
+        stdoutTruncated: false,
+        stderrTruncated: false,
+        durationMs: 55,
+        finishedAt: "2026-12-12T00:00:00.065Z",
+        runBy: { id: "u1", displayName: "Alice", type: "user" },
+      }).verdict
+    ).toBe("Completed");
   });
 });

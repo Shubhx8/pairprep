@@ -140,6 +140,9 @@ export const ServerEventName = {
   CHAT_READ_BATCH: "chat:read_batch",
   PRESENCE_SNAPSHOT: "presence:snapshot",
   PRESENCE_STATUS: "presence:status",
+  RUN_QUEUED: "run:queued",
+  RUN_STARTED: "run:started",
+  RUN_FINISHED: "run:finished",
   ERROR: "room:error",
 } as const;
 

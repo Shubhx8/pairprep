@@ -97,6 +97,121 @@ export const RunnerHealthResponseSchema = z
 
 export type RunnerHealthResponse = z.infer<typeof RunnerHealthResponseSchema>;
 
+export const RunRequestBodySchema = z
+  .object({
+    language: ExecutionLanguageSchema,
+    source: z
+      .string()
+      .min(1, "source cannot be empty")
+      .max(RUN_SOURCE_MAX_BYTES * 2)
+      .refine(utf8BytesWithin(RUN_SOURCE_MAX_BYTES), {
+        message: `source exceeds ${RUN_SOURCE_MAX_BYTES} UTF-8 bytes`,
+      }),
+    stdin: z
+      .string()
+      .max(RUN_STDIN_MAX_BYTES * 2)
+      .refine(utf8BytesWithin(RUN_STDIN_MAX_BYTES), {
+        message: `stdin exceeds ${RUN_STDIN_MAX_BYTES} UTF-8 bytes`,
+      })
+      .default(""),
+  })
+  .strict();
+
+export type RunRequestBody = z.infer<typeof RunRequestBodySchema>;
+
+export const RunByDtoSchema = z
+  .object({
+    id: z.string(),
+    displayName: z.string(),
+    type: z.enum(["user", "guest"]),
+  })
+  .strict();
+
+export type RunByDto = z.infer<typeof RunByDtoSchema>;
+
+export const RunEnqueueResponseSchema = z
+  .object({
+    runId: z.string(),
+    status: z.literal("queued"),
+    queuePosition: z.number().int().min(1),
+  })
+  .strict();
+
+export type RunEnqueueResponse = z.infer<typeof RunEnqueueResponseSchema>;
+
+export const RunRecordDtoSchema = z
+  .object({
+    runId: z.string(),
+    roomId: z.string(),
+    status: RunStatusSchema,
+    language: ExecutionLanguageSchema,
+    verdict: RunVerdictSchema.nullable(),
+    queuePosition: z.number().int().min(1).nullable(),
+    runBy: RunByDtoSchema,
+    stdout: z.string().nullable(),
+    stderr: z.string().nullable(),
+    truncated: z.boolean(),
+    stdoutTruncated: z.boolean(),
+    stderrTruncated: z.boolean(),
+    exitCode: z.number().int().nullable(),
+    signal: z.string().nullable(),
+    durationMs: z.number().nonnegative().nullable(),
+    compileDurationMs: z.number().nonnegative().optional(),
+    createdAt: z.string(),
+    startedAt: z.string().nullable(),
+    finishedAt: z.string().nullable(),
+  })
+  .strict();
+
+export type RunRecordDto = z.infer<typeof RunRecordDtoSchema>;
+
+export const RunQueuedPayloadSchema = z
+  .object({
+    runId: z.string(),
+    roomId: z.string(),
+    language: ExecutionLanguageSchema,
+    queuePosition: z.number().int().min(1),
+    queuedAt: z.string(),
+    runBy: RunByDtoSchema,
+  })
+  .strict();
+
+export type RunQueuedPayload = z.infer<typeof RunQueuedPayloadSchema>;
+
+export const RunStartedPayloadSchema = z
+  .object({
+    runId: z.string(),
+    roomId: z.string(),
+    language: ExecutionLanguageSchema,
+    startedAt: z.string(),
+    runBy: RunByDtoSchema,
+  })
+  .strict();
+
+export type RunStartedPayload = z.infer<typeof RunStartedPayloadSchema>;
+
+export const RunFinishedPayloadSchema = z
+  .object({
+    runId: z.string(),
+    roomId: z.string(),
+    language: ExecutionLanguageSchema,
+    verdict: RunVerdictSchema,
+    exitCode: z.number().int().nullable(),
+    signal: z.string().nullable(),
+    stdout: z.string(),
+    stderr: z.string(),
+    truncated: z.boolean(),
+    stdoutTruncated: z.boolean(),
+    stderrTruncated: z.boolean(),
+    durationMs: z.number().nonnegative(),
+    compileDurationMs: z.number().nonnegative().optional(),
+    finishedAt: z.string(),
+    runBy: RunByDtoSchema,
+  })
+  .strict();
+
+export type RunFinishedPayload = z.infer<typeof RunFinishedPayloadSchema>;
+
 /* eslint-disable no-control-regex */
 const ANSI_ESCAPE_PATTERN =
   /[\u001b\u009b][[()#;?]*(?:[0-9]{1,4}(?:;[0-9]{0,4})*)?[0-9A-ORZcf-nqry=><~]/g;

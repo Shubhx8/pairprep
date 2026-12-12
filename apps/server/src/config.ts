@@ -62,6 +62,16 @@ export const ConfigSchema = z.object({
   GITHUB_CLIENT_ID: z.string().optional(),
   GITHUB_CLIENT_SECRET: z.string().optional(),
   GITHUB_CALLBACK_URL: z.string().optional(),
+  RUNNER_ENABLED: z
+    .preprocess(
+      (val) => {
+        if (val === undefined || val === "") return "false";
+        if (typeof val === "boolean") return val ? "true" : "false";
+        return String(val).trim().toLowerCase();
+      },
+      z.enum(["true", "false"])
+    )
+    .transform((val) => val === "true"),
   RUNNER_URL: z.string().optional(),
   RUNNER_SECRET: z.string().optional(),
   GIT_SHA: z.string().optional(),
@@ -137,6 +147,31 @@ export function loadConfig(rawEnv: NodeJS.ProcessEnv = process.env): Config {
     ) {
       if (!missingOrInvalid.includes("TRUSTED_PROXY_CIDRS")) {
         missingOrInvalid.push("TRUSTED_PROXY_CIDRS");
+      }
+    }
+  }
+
+  const runnerEnabled = result.success
+    ? result.data.RUNNER_ENABLED
+    : rawEnv["RUNNER_ENABLED"] === "true";
+
+  if (runnerEnabled) {
+    const runnerUrl =
+      rawEnv["RUNNER_URL"] ?? (result.success ? result.data.RUNNER_URL : undefined);
+    const isValidRunnerUrl =
+      typeof runnerUrl === "string" &&
+      (runnerUrl.startsWith("http://") || runnerUrl.startsWith("https://"));
+    if (!runnerUrl || !runnerUrl.trim() || !isValidRunnerUrl) {
+      if (!missingOrInvalid.includes("RUNNER_URL")) {
+        missingOrInvalid.push("RUNNER_URL");
+      }
+    }
+
+    const runnerSecret =
+      rawEnv["RUNNER_SECRET"] ?? (result.success ? result.data.RUNNER_SECRET : undefined);
+    if (!runnerSecret || runnerSecret.length < 32) {
+      if (!missingOrInvalid.includes("RUNNER_SECRET")) {
+        missingOrInvalid.push("RUNNER_SECRET");
       }
     }
   }

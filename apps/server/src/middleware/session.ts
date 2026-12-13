@@ -154,6 +154,9 @@ export function createSessionMiddleware(): RequestHandler {
               ? String((err as { name: unknown }).name)
               : "Error";
           rootLogger.error({ errorName }, "Session store error");
+          if (res.headersSent || res.writableEnded) {
+            return;
+          }
           const requestId =
             (res.getHeader("X-Request-Id") as string) ||
             (req.headers["x-request-id"] as string) ||
@@ -177,6 +180,9 @@ export function createSessionMiddleware(): RequestHandler {
           ? String((err as { name: unknown }).name)
           : "Error";
       rootLogger.error({ errorName }, "Session middleware failure");
+      if (res.headersSent || res.writableEnded) {
+        return;
+      }
       const requestId =
         (res.getHeader("X-Request-Id") as string) ||
         (req.headers["x-request-id"] as string) ||

@@ -366,12 +366,8 @@ jobs:
             export RUNNER_IMAGE="ghcr.io/${{ steps.repo_owner.outputs.OWNER }}/pairprep-runner:${{ github.sha }}"
             export SITE_ADDRESS="pairprep-live.eastasia.cloudapp.azure.com"
             export ENV_FILE="/opt/pairprep/.env"
+            export RUNNER_ENV_FILE="/opt/pairprep/runner.env"
             export WEB_DIR="$RELEASE_DIR"
-
-            if [ -z "${RUNNER_SECRET:-}" ] && [ -f "$ENV_FILE" ]; then
-              RUNNER_SECRET=$(grep -E '^RUNNER_SECRET=' "$ENV_FILE" | tail -n 1 | cut -d= -f2- | tr -d '\r' | sed 's/^["'\'']//;s/["'\'']$//') || true
-              export RUNNER_SECRET
-            fi
 
             # Arm rollback immediately before the first mutating operation
             DEPLOYMENT_MUTATED=true

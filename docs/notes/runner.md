@@ -57,8 +57,10 @@ All sandbox containers are created from a recursively frozen configuration (`SAN
 
 Because the existing VM (`Standard_B2ats_v2`: `1 GiB` RAM + `2 GiB` swap) currently runs Caddy + Compose/PM2 with `RUNNER_ENABLED=false` by default:
 
-1. **Generate secrets and configure `/opt/pairprep/.env` on the VM:**
-   - Generate a `>=32`-char `RUNNER_SECRET` (`openssl rand -hex 32`) and add `RUNNER_SECRET=<secret>` and `RUNNER_URL=http://runner:4000` to `/opt/pairprep/.env`, keeping `RUNNER_ENABLED=false` initially.
+1. **Generate secrets and configure `/opt/pairprep/runner.env` and `/opt/pairprep/.env` on the VM:**
+   - Generate a `>=32`-char `RUNNER_SECRET` (`openssl rand -hex 32`).
+   - Store `RUNNER_SECRET=<secret>` alone in `/opt/pairprep/runner.env` (`chmod 600`) for the `runner` service (`env_file: ${RUNNER_ENV_FILE:-/opt/pairprep/runner.env}`) so DB, session, and OAuth secrets remain absent from `runner`'s environment.
+   - Add `RUNNER_SECRET=<secret>`, `RUNNER_URL=http://runner:4000`, and `RUNNER_ENABLED=false` to `/opt/pairprep/.env` for `api`.
 2. **Pre-pull sandbox images once (outside CI deploy):**
    - Run `npm run sandbox:prepull` on the VM so the four digest-pinned Debian images are cached locally before enabling traffic, and verify host free disk (`df -h`).
 3. **Resolve host Docker group ID:**

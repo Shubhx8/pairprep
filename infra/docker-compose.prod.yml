@@ -36,7 +36,9 @@ services:
       - PORT=4000
       - NODE_OPTIONS=--max-old-space-size=64
       - DOCKER_SOCKET_PATH=/var/run/docker.sock
-      - RUNNER_SECRET=${RUNNER_SECRET:-}
+    env_file:
+      - path: ${RUNNER_ENV_FILE:-/opt/pairprep/runner.env}
+        required: false
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - runner_lock:/var/run/pairprep-runner

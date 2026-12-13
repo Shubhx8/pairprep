@@ -70,9 +70,10 @@ Because the existing VM (`Standard_B2ats_v2`: `1 GiB` RAM + `2 GiB` swap) curren
 5. **Deploy with `RUNNER_ENABLED=false` and verify baseline health:**
    - Merge PR to `main`; CI builds/pushes `pairprep-server` and `pairprep-runner`, starts `api`, `runner`, and `caddy`, and verifies `GET /healthz` returns `200` (`"db": "ok"`, `"sandbox": "unavailable"` while disabled). On the very first deploy, `PREV_RUNNER_IMAGE` is empty and CI's `rollback_handler` handles that cleanly by removing `runner` while restoring `api` and `caddy` if health checks fail.
 6. **Enable live execution and run bounded smoke verification:**
-   - Flip `RUNNER_ENABLED=true` in `/opt/pairprep/.env`, then recreate `api` preserving its active GHCR image tag (`--no-deps` leaves `caddy` and `runner` untouched):
+   - Flip `RUNNER_ENABLED=true` in `/opt/pairprep/.env`, then run `docker compose -f infra/docker-compose.prod.yml config` with the exact same env variables before recreating `api` (`--no-deps` leaves `caddy` and `runner` untouched):
      ```bash
      CURRENT_API_IMAGE=$(sudo docker inspect --format='{{.Config.Image}}' infra-api-1)
+     sudo env SERVER_IMAGE="$CURRENT_API_IMAGE" ENV_FILE="/opt/pairprep/.env" docker compose -f infra/docker-compose.prod.yml config
      sudo env SERVER_IMAGE="$CURRENT_API_IMAGE" ENV_FILE="/opt/pairprep/.env" docker compose -f infra/docker-compose.prod.yml up -d --no-deps --force-recreate api
      ```
      *(If recreating `runner` manually, similarly pass `RUNNER_IMAGE=$(sudo docker inspect --format='{{.Config.Image}}' infra-runner-1)`, `DOCKER_GID=$(getent group docker | cut -d: -f3)`, and `RUNNER_ENV_FILE="/opt/pairprep/runner.env"` with `--no-deps --force-recreate runner`.)*

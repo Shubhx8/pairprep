@@ -80,6 +80,9 @@ networks:
     name: ${PAIRPREP_RUNNER_NETWORK:-pairprep_runner_net}
     driver: bridge
     internal: true
+    ipam:
+      config:
+        - subnet: ${PAIRPREP_RUNNER_SUBNET:-172.29.0.0/24}
 
 volumes:
   caddy_data:

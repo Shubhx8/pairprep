@@ -42,7 +42,7 @@ export class HttpRunnerClient implements RunnerClient {
     options: HttpRunnerClientOptions = {}
   ) {
     this.baseUrl = runnerUrl.replace(/\/+$/, "");
-    this.executeTimeoutMs = options.executeTimeoutMs ?? 25_000;
+    this.executeTimeoutMs = options.executeTimeoutMs ?? 30_000;
     this.healthTimeoutMs = options.healthTimeoutMs ?? 1_500;
   }
 

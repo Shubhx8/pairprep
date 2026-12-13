@@ -25,7 +25,7 @@ All sandbox containers are created from a recursively frozen configuration (`SAN
 
 - **Attach before start:** Runner opens `POST /containers/{id}/attach?stream=1&stdout=1&stderr=1` (omitting `&logs=1`, because Docker Engine returns `0` bytes for `logs=1` under `LogConfig.Type = "none"`) over raw socket before calling `startContainer`. Combined live output stops at `1 MiB` (`1,048,576` bytes), destroys the socket, kills the container with `SIGKILL`, and marks `Output Limit`. Up to `64 KB` per stream is sanitized (`stripAnsiAndControl`) and retained.
 - **Stdin & source upload:** Uploaded directly via single-copy streaming POSIX `ustar` into `PUT /containers/{id}/archive?path=/work` owned by `root:root` (`0:0`), with `/work/stdin.txt` mode `0444`. User commands read stdin via fixed `< /work/stdin.txt` shell redirection and never interpolate user code or stdin into `Cmd`.
-- **C++20 static compilation:** Compiles via `g++ -pipe -std=c++20 -O2 -static-libstdc++ -static-libgcc -o /tmp/a.out /work/main.cpp && exec cat /tmp/a.out` (diagnostics on `stderr`, binary chunks streamed out via `stdout` up to `16 MiB` and streamed directly into the `debian:bookworm-slim` run container's `PUT /archive?path=/work` without double-copying a `16 MB` buffer). `-pipe` eliminates intermediate `.s` assembly files inside the `32 MiB` `/tmp` tmpfs.
+- **C++20 static compilation:** Compiles via `g++ -pipe -std=c++20 -O2 -static-libstdc++ -static-libgcc -o /tmp/a.out /work/main.cpp 1>&2 && exec cat /tmp/a.out` (redirects any compiler stdout into `stderr` so `stdout` streams strictly the compiled ELF binary up to `16 MiB` into the `debian:bookworm-slim` run container's `PUT /archive?path=/work` without double-copying a `16 MB` buffer). `-pipe` eliminates intermediate `.s` assembly files inside the `32 MiB` `/tmp` tmpfs.
 - **Verdict precedence:** `(a) State.OOMKilled === true -> Memory Limit`, `(b) watchdogFired || exitCode === 124 || (exitCode === 137 && !OOMKilled && deadlineReached) -> Time Limit`, `(c) outputCapExceeded -> Output Limit`, `(d) exitCode === 0 -> Completed`, `(e) else -> Compile Error / Runtime Error`.
 
 ## 3. Runner Service & Compiled RSS Memory Decision
@@ -70,7 +70,13 @@ Because the existing VM (`Standard_B2ats_v2`: `1 GiB` RAM + `2 GiB` swap) curren
 5. **Deploy with `RUNNER_ENABLED=false` and verify baseline health:**
    - Merge PR to `main`; CI builds/pushes `pairprep-server` and `pairprep-runner`, starts `api`, `runner`, and `caddy`, and verifies `GET /healthz` returns `200` (`"db": "ok"`, `"sandbox": "unavailable"` while disabled). On the very first deploy, `PREV_RUNNER_IMAGE` is empty and CI's `rollback_handler` handles that cleanly by removing `runner` while restoring `api` and `caddy` if health checks fail.
 6. **Enable live execution and run bounded smoke verification:**
-   - Flip `RUNNER_ENABLED=true` in `/opt/pairprep/.env`, recreate `api` (`docker compose -f infra/docker-compose.prod.yml up -d api`), confirm `GET /healthz` reports `"sandbox": "ok"`, execute one Python and one C++ run from a live room, and confirm `docker ps -aq --filter label=pairprep=sandbox` is empty.
+   - Flip `RUNNER_ENABLED=true` in `/opt/pairprep/.env`, then recreate `api` preserving its active GHCR image tag (`--no-deps` leaves `caddy` and `runner` untouched):
+     ```bash
+     CURRENT_API_IMAGE=$(sudo docker inspect --format='{{.Config.Image}}' infra-api-1)
+     sudo env SERVER_IMAGE="$CURRENT_API_IMAGE" ENV_FILE="/opt/pairprep/.env" docker compose -f infra/docker-compose.prod.yml up -d --no-deps --force-recreate api
+     ```
+     *(If recreating `runner` manually, similarly pass `RUNNER_IMAGE=$(sudo docker inspect --format='{{.Config.Image}}' infra-runner-1)`, `DOCKER_GID=$(getent group docker | cut -d: -f3)`, and `RUNNER_ENV_FILE="/opt/pairprep/runner.env"` with `--no-deps --force-recreate runner`.)*
+   - Confirm `GET /healthz` reports `"sandbox": "ok"`, execute one Python and one C++ run from a live room, and confirm `docker ps -aq --filter label=pairprep=sandbox` is empty.
 
 ## 7. Interview Talking Points
 

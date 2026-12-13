@@ -240,7 +240,7 @@ export class RunnerExecutor {
           String(Math.ceil(this.cppCompileTimeMs / 1000)),
           "sh",
           "-c",
-          "g++ -pipe -std=c++20 -O2 -static-libstdc++ -static-libgcc -o /tmp/a.out /work/main.cpp && exec cat /tmp/a.out",
+          "g++ -pipe -std=c++20 -O2 -static-libstdc++ -static-libgcc -o /tmp/a.out /work/main.cpp 1>&2 && exec cat /tmp/a.out",
         ],
         entries: [this.textEntry("main.cpp", request.source, 0o444)],
         timeLimitMs: this.cppCompileTimeMs,

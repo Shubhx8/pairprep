@@ -29,6 +29,10 @@ services:
     restart: unless-stopped
     read_only: true
     user: node
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     group_add:
       - "${DOCKER_GID:-999}"
     tmpfs:

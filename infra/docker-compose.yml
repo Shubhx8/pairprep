@@ -4,6 +4,7 @@ services:
       context: ..
       dockerfile: apps/server/Dockerfile
     restart: unless-stopped
+    cpu_shares: 2048
     environment:
       - NODE_ENV=production
       - PORT=3000
@@ -13,14 +14,51 @@ services:
         required: false
     expose:
       - "3000"
+    networks:
+      - default
+      - runner_net
     deploy:
       resources:
         limits:
           memory: 512M
 
+  runner:
+    build:
+      context: ..
+      dockerfile: apps/runner/Dockerfile
+    restart: unless-stopped
+    read_only: true
+    user: node
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    group_add:
+      - "${DOCKER_GID:-999}"
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=16m
+    environment:
+      - NODE_ENV=production
+      - PORT=4000
+      - NODE_OPTIONS=--max-old-space-size=64
+      - DOCKER_SOCKET_PATH=/var/run/docker.sock
+      - RUNNER_SECRET=${RUNNER_SECRET:-}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - runner_lock:/var/run/pairprep-runner
+    expose:
+      - "4000"
+    networks:
+      - runner_net
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+
   caddy:
     image: caddy:alpine
     restart: unless-stopped
+    cpu_shares: 2048
     ports:
       - "80:80"
       - "443:443"
@@ -34,6 +72,15 @@ services:
     depends_on:
       - api
 
+networks:
+  runner_net:
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        - subnet: ${PAIRPREP_RUNNER_SUBNET:-172.29.0.0/24}
+
 volumes:
   caddy_data:
   caddy_config:
+  runner_lock:

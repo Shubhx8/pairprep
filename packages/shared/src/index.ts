@@ -23,6 +23,13 @@ export const HealthResponseSchema = z.object({
   db: z.enum(["ok", "down"]).default("ok"),
   uptime: z.number().nonnegative().optional(),
   timestamp: z.string().optional(),
+  sandbox: z.enum(["ok", "busy", "degraded", "unavailable"]).optional(),
+  queue: z
+    .object({
+      active: z.number().int().nonnegative(),
+      waiting: z.number().int().nonnegative(),
+    })
+    .optional(),
 });
 
 export type HealthResponse = z.infer<typeof HealthResponseSchema>;
@@ -651,3 +658,6 @@ export function toMessageDto(msg: {
 
 // Re-export real-time event schemas, types, and error codes (T09)
 export * from "./events/index.js";
+
+// Re-export sandbox runner execution schemas and sanitization helpers (T10)
+export * from "./runs/index.js";

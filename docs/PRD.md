@@ -178,7 +178,8 @@ Phase 1 delivers 58 requirements; every one carries an ID and a testable accepta
 | ROOM-3 | Roles             | Room has owner, editor and viewer roles in Phase 1; the owner can change a participant's role and the change applies live within 1 second | P0  |
 | ROOM-4 | Participant limit | A room holds at most 6 participants; the 7th sees a _Room full_ message                                                                   | P1  |
 | ROOM-5 | Participant list  | Everyone sees who is present, with name, color and role, updating live                                                                    | P0  |
-| ROOM-6 | Room lifecycle    | Owner can end or delete a room; ended rooms become read-only; rooms inactive for 30 days are archived                                     | P1  |
+| ROOM-6 | Room lifecycle    | Owner can end or delete a room; ended rooms become read-only; rooms inactive for 30 days are archived; voluntary leave excludes the owner (owner returns `400 CANNOT_LEAVE_AS_OWNER` and must end or delete the room). Invite link rotation, room rename, and ownership transfer are deferred to Phase 2 | P1  |
+| ROOM-7 | Removal vs ban    | Owner removes a member via kick (15-minute cooldown in `room_kicks`, rejoin fails with `403 MEMBER_KICKED`) or permanent ban (`room_bans`, rejoin fails with `403 MEMBER_BANNED`; ban takes precedence over kick). A ban covers the signed-in account or guest identity (so a guest who clears cookies can return)                                                                                     | P1  |
 
 **6.3 Real-time editor**
 
@@ -198,10 +199,10 @@ Phase 1 delivers 58 requirements; every one carries an ID and a testable accepta
 | ---- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- |
 | EX-1 | Run code in Python, C++ and JavaScript | Hello-world and a standard-input echo program return correct output in each language                                                                                                                          | P0  |
 | EX-2 | Custom standard input                  | The user enters stdin text; the program reads it; stdout and stderr are shown separately                                                                                                                      | P0  |
-| EX-3 | Hard resource limits                   | Each run is capped at 5 seconds wall time, 128 MB memory, 1 CPU share, 1 MB of output, no network, no persistent filesystem; exceeding a limit shows a clear verdict (Time Limit, Memory Limit, Output Limit) | P0  |
-| EX-4 | Isolation                              | Every run executes in a fresh, disposable container; two runs cannot see each other's files; tests in section 15 (fork bomb, infinite loop, network call, file read outside the sandbox) all fail safely      | P0  |
-| EX-5 | Compile errors shown                   | A C++ compile error shows the compiler message with line numbers                                                                                                                                              | P0  |
-| EX-6 | Run queue and concurrency cap          | At most 2 runs execute at once; extra runs queue, show queue position, and time out after 30 seconds in the queue                                                                                             | P0  |
+| EX-3 | Hard resource limits                   | Each execution is capped at 5 seconds wall time, 128 MB memory (no swap), 0.5 CPU share, 1 MB live output limit (`Output Limit`), 64 KB retained/broadcast per stream, no network, read-only rootfs with an ephemeral non-writable `/work` directory and restricted `/tmp` scratch; C++ compilation runs in a separate 10 s / 192 MB compile stage (up to 16 MB binary) before execution. Exceeding a limit shows a clear verdict (`Time Limit`, `Memory Limit`, `Output Limit`). Low-level container and compiler flags live in [docs/notes/runner.md](notes/runner.md) | P0  |
+| EX-4 | Isolation                              | Every run executes in a fresh, disposable container; two runs cannot see each other's files; tests in section 15 (fork bomb, infinite loop, network call, file read outside the sandbox) all fail safely                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | P0  |
+| EX-5 | Compile errors shown                   | A C++ compile error shows the compiler message with line numbers                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | P0  |
+| EX-6 | Run queue and concurrency cap          | Amended for 1 GiB VM safety: at most 1 run executes at once inside the single runner process; at most 5 extra runs wait in the in-process queue, show queue position, and time out after 30 seconds in the queue (returning `busy` immediately when host `MemAvailable < runMemoryMb + 120 MiB`)                                                                                                                                                                                                                                                                                                                                                                                                                                                       | P0  |
 | EX-7 | Shared output                          | The run result appears for every participant in the room, labelled with who ran it                                                                                                                            | P1  |
 
 **6.5 Chat, persistence and basics**
@@ -210,7 +211,8 @@ Phase 1 delivers 58 requirements; every one carries an ID and a testable accepta
 | ----- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------- | --- |
 | CH-1  | Room chat              | Messages appear for all participants in under 500 ms; messages are capped at 1,000 characters                                 | P0  |
 | CH-2  | Chat history           | A user who joins late or reloads sees the last 200 messages                                                                   | P1  |
-| CH-3  | System messages        | Join, leave and role-change events appear in the chat stream                                                                  | P1  |
+| CH-3  | System messages        | Join, leave, kick, ban, and role-change events appear in the chat stream                                                                                                                                             | P1  |
+| CH-4  | Delivery/read receipts | Shipped early in T09 (originally P2): `chat:delivered`, `chat:read`, and `chat:read_batch` (up to 50 IDs per `updateMany`), storing `deliveredTo`, `readBy`, and `excludedRecipientIds`, throttled via a token bucket (capacity 100, refill 20/s) with a 50% viewport visibility threshold | P1  |
 | PER-1 | Document persistence   | Closing all browsers and reopening the link restores the exact code; server restart loses at most the last 2 seconds of edits | P0  |
 | PER-2 | My rooms               | A signed-in user sees a list of rooms they own or joined, newest first                                                        | P0  |
 | PER-3 | Export                 | The user can download the current code as a file with the right extension                                                     | P1  |
@@ -224,7 +226,7 @@ Phase 1 delivers 58 requirements; every one carries an ID and a testable accepta
 | CONC-1 | Many writers at once           | Up to 6 participants type into the same document at the same time and every client ends with identical text; 6 simulated clients typing for 60 seconds converge in 100 of 100 trials                      | P0  |
 | CONC-2 | Duplicate delivery is harmless | Applying the same Yjs update twice (for example after a reconnect) leaves the document unchanged; a test sends every update twice and compares the result with a single delivery                          | P0  |
 | CONC-3 | Idempotent writes              | Create room, submit, save scorecard and change role accept an idempotency key; repeating a request with the same key within 24 hours returns the first result and creates no second record or judging job | P0  |
-| CONC-4 | Fair concurrent runs           | Run requests from several people at once are served first come, first served; no more than 2 execute together; each result goes to the person who asked and is visible to the room                        | P0  |
+| CONC-4 | Fair concurrent runs           | Run requests from several people at once are served first come, first served; no more than 1 executes at a time (with up to 5 queued); each result goes to the person who asked and is visible to the room | P0  |
 
 **6.7 Live change indicators (seeing who is writing, as it happens)**
 
@@ -351,13 +353,13 @@ Phase 3 does not add user-facing features; it makes the product trustworthy, and
 
 | ID    | Requirement         | Acceptance criteria                                                                                                                                                                          | Pri |
 | ----- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- |
-| SEC-1 | Rate limiting       | Per user and per IP: API 100 requests per minute, code runs 10 per minute, room creation 10 per hour, chat 20 messages per 10 seconds; excess returns HTTP 429 with a retry hint             | P0  |
+| SEC-1 | Rate limiting       | Per user and per IP: API 100 requests per minute, code runs 10 per minute (plus 15 per minute per room), room creation 10 per hour, chat 20 messages per 10 seconds, receipts token bucket 100 burst / 20 per second; excess returns HTTP 429 or event `RATE_LIMITED` with a retry hint | P0  |
 | SEC-2 | Input validation    | Every endpoint and WebSocket message is validated against a schema; unknown fields and oversized payloads are rejected                                                                       | P0  |
 | SEC-3 | Web security basics | CORS allowlist, CSRF protection for cookie-authenticated writes, HSTS, a content security policy and other standard security headers; an online header scan grades A or better               | P0  |
 | SEC-4 | Sandbox hardening   | Containers run as non-root with all capabilities dropped, read-only root filesystem, no network, process count limit and default seccomp profile; the escape test suite in section 14 passes | P0  |
 | SEC-5 | Secrets handling    | No secret exists in the repository or logs; secret scanning runs in CI and blocks the build on a hit                                                                                         | P0  |
 | SEC-6 | Dependency hygiene  | Automated weekly dependency update checks and vulnerability audit; no known critical vulnerability at release                                                                                | P1  |
-| SEC-7 | Moderation tools    | The room owner can remove a participant; the owner of the app can disable an abusive account                                                                                                 | P1  |
+| SEC-7 | Moderation tools    | The room owner can kick (15-minute cooldown) or permanently ban a participant (`action=kick\|ban`, ban takes precedence); the owner of the app can disable an abusive account | P1  |
 
 **8.2 Quality and delivery**
 
@@ -443,7 +445,7 @@ The highlighted box is the VM and holds everything that executes server code. Ar
 **Data flow for one run**
 
 1. The browser calls the run endpoint; the API checks role, rate limit and payload size.
-2. The request waits in the in-process queue for one of two run slots.
+2. The request waits in the in-process queue for the single active run slot (max 5 waiting, 30-second queue timeout).
 3. The runner creates a disposable container, runs the code, enforces the limits and removes the container.
 4. The result returns to every participant through the room-events channel.
 
@@ -473,7 +475,7 @@ The stack is MERN-based with TypeScript, chosen for the builder's existing stren
 | Database                | MongoDB Atlas free tier with Mongoose                                                           | Builder knows MongoDB; documents fit rooms, events and update logs; free tier needs no payment card (to verify at signup) | PostgreSQL on a free host (better for relational integrity)                          | Proposed                                     |
 | Rate limiting and queue | In-process (memory) for the first version                                                       | Saves RAM on a 1 GB VM; one server process makes this correct                                                             | Redis with BullMQ (add only when running more than one process)                      | Proposed                                     |
 | Code execution          | Own runner: one disposable Docker container per run, with fixed limits                          | Matches the Docker isolation approach; lightweight on 1 GB                                                                | Self-hosted Judge0 (heavier: needs a database, queue and workers)                    | Proposed, to be confirmed by a one-day spike |
-| Backend hosting         | Azure for Students credit, Linux B1s VM (free-eligible size), Docker Compose                    | No payment card needed; a real server with Docker                                                                         | Oracle free tier (needs a card), Render free (sleeps)                                | Agreed                                       |
+| Backend hosting         | Azure for Students credit, Linux Standard B2ats v2 VM (2 vCPU = 2 threads of 1 core, 1 GiB RAM, 2 GiB swap), Docker Compose                    | Real measured VM host (`457 MiB MemAvailable` baseline); B1s not used | Agreed                                       |
 | Frontend hosting        | Cloudflare Pages or Vercel (free static hosting, never sleeps)                                  | Keeps the frontend off the VM                                                                                             | GitHub Pages                                                                         | Proposed                                     |
 | HTTPS and proxy         | Caddy (automatic certificates)                                                                  | Simplest correct HTTPS setup                                                                                              | Nginx with certbot                                                                   | Proposed                                     |
 | Containers and registry | Docker, GitHub Container Registry                                                               | Free for public repositories                                                                                              | Docker Hub                                                                           | Proposed                                     |
@@ -495,10 +497,12 @@ The data model has 14 collections; the two that grow fastest, document updates a
 | guests         | id, displayName, roomId, createdAt, expiresAt                                                                                                                                          | Short-lived; auto-expires after 7 days (time-to-live index)                                                                                                                                   |
 | sessions       | id, userId, createdAt, lastSeenAt, expiresAt                                                                                                                                           | Server-side session store; time-to-live index on expiresAt (7 days idle)                                                                                                                      |
 | rooms          | id, slug (unguessable), type (practice or interview), ownerId, language, status (open, live, ended, archived), settings (JSON), problemId, timeLimitSec, startedAt, endedAt, createdAt | Index on ownerId plus createdAt; slug has at least 128 bits of randomness; archived after 30 days idle                                                                                        |
-| room\_members  | roomId, userId or guestId, role (owner, interviewer, candidate, editor, viewer), joinedAt, lastSeenAt                                                                                  | Unique on roomId plus member; limit 6 per room                                                                                                                                                |
+| room\_members  | roomId, userId or guestId, role (owner, editor, viewer in Phase 1; interviewer, candidate in Phase 2), joinedAt, lastSeenAt                                                              | Unique on roomId plus member; limit 6 per room                                                                                                                                                |
+| room\_kicks    | roomId, principalKey, kickedBy, expiresAt                                                                                                                                              | 15-minute temporary removal cooldown (TTL index on expiresAt); rejoin blocked with `403 MEMBER_KICKED` while active                                                                           |
+| room\_bans     | roomId, principalKey, bannedBy, createdAt                                                                                                                                              | Permanent room exclusion; rejoin blocked with `403 MEMBER_BANNED` (takes precedence over `room_kicks`)                                                                                       |
 | doc\_updates   | roomId, seq, authorId, ts, update (binary), size                                                                                                                                       | Append-only; index on roomId plus seq; basis of replay; older than 30 days compacted into snapshots                                                                                           |
 | doc\_snapshots | roomId, seq, ts, state (binary), text                                                                                                                                                  | Written every 5 minutes of activity and at session end; the latest snapshot is what a reopened room loads first                                                                               |
-| messages       | id, roomId, authorId, text, ts, kind (user or system)                                                                                                                                  | Capped at 1,000 characters; the last 200 are loaded on join; deleted with the room                                                                                                            |
+| messages       | id, roomId, authorId, text, ts, kind (user or system), deliveredTo, readBy, excludedRecipientIds                                                                                       | Capped at 1,000 characters; the last 200 are loaded on join; receipts shipped early in T09; deleted with the room                                                                             |
 | problems       | id, title, statementMd, difficulty, topics, constraintsMd, samples, starterCode (per language), source, ownerId (null for bank), visibility                                            | Bank problems have no owner; custom problems are private to their owner                                                                                                                       |
 | problem\_tests | id, problemId, input, expected, isHidden, timeLimitMs, order                                                                                                                           | Stored in a separate collection and never serialized into a participant-facing response when isHidden is true                                                                                 |
 | submissions    | id, roomId, userId, language, codeHash, ts, verdictSummary, perTest (array of verdict, timeMs, memKb), judgedBy                                                                        | Index on roomId plus ts; full source is not duplicated here, only a hash and the snapshot reference                                                                                           |
@@ -519,35 +523,38 @@ The data model has 14 collections; the two that grow fastest, document updates a
 
 The system has three channels: a REST API for accounts and records, a Yjs WebSocket for document sync, and a Socket.IO channel for room events. All three authenticate from the same session cookie (or a signed guest token) and enforce the same role rules on the server.
 
-**13.1 REST API (versioned under /api/v1)**
+**13.1 REST API (versioned under `/api/v1`, except `/healthz` and `/api/ping`; cookie-authenticated writes require `X-Requested-With: pairprep`)**
 
-| Method and path                    | Purpose                                             | Who may call it            |
-| ---------------------------------- | --------------------------------------------------- | -------------------------- |
-| GET /auth/google, GET /auth/github | Start the OAuth flow                                | Anyone                     |
-| GET /auth/callback/:provider       | Finish login and set the session cookie             | Anyone                     |
-| POST /auth/logout                  | Destroy the session                                 | Signed in                  |
-| GET /me                            | Current user profile                                | Signed in                  |
-| PATCH /me                          | Change display name                                 | Signed in                  |
-| DELETE /me                         | Delete account and data                             | Signed in                  |
-| POST /rooms                        | Create a room (type, language, problem, time limit) | Signed in                  |
-| GET /rooms                         | List my rooms                                       | Signed in                  |
-| GET /rooms/:slug                   | Room metadata and my role (no hidden tests)         | Member or link holder      |
-| POST /rooms/:slug/join             | Join as signed-in user or guest (with name)         | Anyone with the link       |
-| PATCH /rooms/:slug/members/:id     | Change a member's role                              | Owner                      |
-| DELETE /rooms/:slug/members/:id    | Remove a member                                     | Owner                      |
-| POST /rooms/:slug/end              | End the session                                     | Owner or interviewer       |
-| DELETE /rooms/:slug                | Delete the room                                     | Owner                      |
-| POST /rooms/:slug/run              | Run code with stdin; returns a run ID               | Editor roles               |
-| POST /rooms/:slug/submit           | Judge against all tests                             | Candidate                  |
-| GET /runs/:id                      | Run status and output                               | Room members               |
-| GET /problems                      | List and filter the bank                            | Signed in                  |
-| POST /problems                     | Create a custom problem with tests                  | Signed in                  |
-| GET /rooms/:slug/summary           | Summary, results and scorecard                      | Participants or share link |
-| PUT /rooms/:slug/scorecard         | Save the scorecard                                  | Interviewer                |
-| POST and DELETE /rooms/:slug/share | Create or revoke the share link                     | Interviewer                |
-| GET /rooms/:slug/replay            | Page through timestamped updates for replay         | Participants or share link |
-| GET /healthz                       | Database, sandbox and queue status                  | Public (minimal)           |
-| GET /admin/metrics                 | Product and engineering metrics                     | Owner only                 |
+| Method and path                                          | Purpose                                                   | Who may call it            | Phase   |
+| -------------------------------------------------------- | --------------------------------------------------------- | -------------------------- | ------- |
+| `GET /api/v1/auth/google`, `GET /api/v1/auth/github`     | Start the OAuth flow                                      | Anyone                     | Phase 1 |
+| `GET /api/v1/auth/callback/:provider`                    | Finish login and set the session cookie                   | Anyone                     | Phase 1 |
+| `POST /api/v1/auth/logout`                               | Destroy the session                                       | Signed in                  | Phase 1 |
+| `GET /api/v1/me`                                         | Current user profile                                      | Signed in                  | Phase 1 |
+| `PATCH /api/v1/me`                                       | Change display name                                       | Signed in                  | Phase 1 |
+| `DELETE /api/v1/me`                                      | Delete account and data                                   | Signed in                  | Phase 2 |
+| `POST /api/v1/rooms`                                     | Create a room (type, language, problem, time limit)       | Signed in                  | Phase 1 |
+| `GET /api/v1/rooms`                                      | List my rooms                                             | Signed in                  | Phase 1 |
+| `GET /api/v1/rooms/:slug`                                | Room metadata and my role (no hidden tests)               | Member or link holder      | Phase 1 |
+| `POST /api/v1/rooms/:slug/join`                          | Join as signed-in user or guest (blocks kicked/banned)    | Anyone with the link       | Phase 1 |
+| `POST /api/v1/rooms/:slug/leave`                         | Voluntarily leave room (rejects owner: `400 CANNOT_LEAVE_AS_OWNER`) | Non-owner members  | Phase 1 |
+| `PATCH /api/v1/rooms/:slug/members/:id`                  | Change a member's role                                    | Owner                      | Phase 1 |
+| `DELETE /api/v1/rooms/:slug/members/:id?action=kick\|ban` | Kick (15 min cooldown) or permanently ban a member       | Owner                      | Phase 1 |
+| `GET /api/v1/rooms/:slug/messages`                       | Fetch recent chat history and receipt state               | Room members               | Phase 1 |
+| `POST /api/v1/rooms/:slug/end`                           | End the session                                           | Owner (or interviewer P2)  | Phase 1 |
+| `DELETE /api/v1/rooms/:slug`                             | Delete the room                                           | Owner                      | Phase 1 |
+| `POST /api/v1/rooms/:slug/run`                           | Run code with stdin; returns a run ID                     | Owner and editors          | Phase 1 |
+| `GET /api/v1/runs/:id`                                   | Run status and output (enforces active member/kick/ban)   | Active room members        | Phase 1 |
+| `PATCH /api/v1/rooms/:slug` (rename / transfer), `POST /api/v1/rooms/:slug/rotate-link` | Room rename, invite link rotation, ownership transfer | Owner | Phase 2 |
+| `POST /api/v1/rooms/:slug/submit`                        | Judge against all tests                                   | Candidate                  | Phase 2 |
+| `GET /api/v1/problems`                                   | List and filter the bank                                  | Signed in                  | Phase 2 |
+| `POST /api/v1/problems`                                  | Create a custom problem with tests                        | Signed in                  | Phase 2 |
+| `GET /api/v1/rooms/:slug/summary`                        | Summary, results and scorecard                            | Participants or share link | Phase 2 |
+| `PUT /api/v1/rooms/:slug/scorecard`                      | Save the scorecard                                        | Interviewer                | Phase 2 |
+| `POST` and `DELETE /api/v1/rooms/:slug/share`            | Create or revoke the share link                           | Interviewer                | Phase 2 |
+| `GET /api/v1/rooms/:slug/replay`                         | Page through timestamped updates for replay               | Participants or share link | Phase 2 |
+| `GET /healthz`, `GET /api/ping`                          | Database, sandbox and queue health / stateless ping       | Public (minimal)           | Phase 1 |
+| `GET /api/v1/admin/metrics`                              | Product and engineering metrics                           | Owner only                 | Phase 2 |
 
 Errors use one JSON shape: a stable error code, a human message and a request ID. Lists are paginated. Writes that may be retried carry an idempotency key.
 
@@ -562,16 +569,21 @@ Errors use one JSON shape: a stable error code, a human message and a request ID
 
 **13.3 Room events (Socket.IO)**
 
-| Event                                              | Direction                             | Payload and rule                                                         |
-| -------------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------ |
-| room:join, room:leave                              | Server to clients                     | Member joined or left; presence list updated                             |
-| chat:send, chat:message                            | Client to server, then broadcast      | Text up to 1,000 characters, rate limited                                |
-| timer:start, timer:pause, timer:extend, timer:sync | Interviewer to server, then broadcast | Server timestamp and remaining seconds; clients display from server time |
-| session:start, session:end                         | Interviewer to server, then broadcast | Locks or unlocks editing, opens the summary                              |
-| role:changed                                       | Server to clients                     | New role applies immediately, including the sync connection              |
-| run:queued, run:started, run:finished              | Server to clients                     | Position in queue, then verdict and output                               |
-| submit:result                                      | Server to clients                     | Candidates receive counts only; interviewer receives full detail         |
-| follow:start, follow:stop                          | Client to server, then to target      | Notification only; scroll sync is client-side from awareness data        |
+| Event                                              | Direction                             | Payload and rule                                                         | Phase   |
+| -------------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------ | ------- |
+| `room:join`, `room:leave`                          | Client to server (with ack)           | Join/leave Socket.IO room channel after REST auth/membership check       | Phase 1 |
+| `room:member_joined`, `room:member_left`           | Server to clients                     | Member joined, left, kicked, or banned; includes reason/actor metadata   | Phase 1 |
+| `room:role_changed`                                | Server to clients                     | Updated role applies immediately, including the Hocuspocus sync channel  | Phase 1 |
+| `room:status_changed`, `room:deleted`              | Server to clients                     | Room ended or deleted; read-only or disconnect enforced                  | Phase 1 |
+| `presence:snapshot`, `presence:status`             | Server to clients                     | Connected members snapshot and live online/away/offline updates          | Phase 1 |
+| `chat:send`, `chat:message`                        | Client to server, then broadcast      | Text up to 1,000 characters, server-timestamped, rate limited            | Phase 1 |
+| `chat:delivered`, `chat:read`, `chat:read_batch`   | Client to server, then broadcast      | Delivery & read receipts (batch max 50 IDs, token-bucket limited 100/20s)| Phase 1 |
+| `room:error`                                       | Server to client                      | Structured event validation / authorization / rate-limit error           | Phase 1 |
+| `run:queued`, `run:started`, `run:finished`        | Server to clients                     | Queue position, then verdict and ANSI-stripped output (max 64 KB/stream) | Phase 1 |
+| `timer:start`, `timer:pause`, `timer:extend`, `timer:sync` | Interviewer to server, then broadcast | Server timestamp and remaining seconds; clients display from server time | Phase 2 |
+| `session:start`, `session:end`                     | Interviewer to server, then broadcast | Locks or unlocks editing, opens the summary                              | Phase 2 |
+| `submit:result`                                    | Server to clients                     | Candidates receive counts only; interviewer receives full detail         | Phase 2 |
+| `follow:start`, `follow:stop`                      | Client to server, then to target      | Notification only; scroll sync is client-side from awareness data        | Phase 2 |
 
 **Rules for every channel:** the server never trusts a client-supplied role, user ID or timestamp; unknown event names are dropped; each socket has a message rate limit; and a disconnected client is removed from presence within 30 seconds.
 
@@ -581,15 +593,15 @@ Every run happens in a brand-new Docker container that is destroyed immediately 
 
 **14.1 Run pipeline**
 
-1. The API receives a run request, checks the role, the rate limit and the payload size (source at most 64 KB, stdin at most 64 KB).
-2. The request enters the in-process queue (at most 2 running at once, at most 20 waiting, 30-second queue timeout).
-3. The runner creates a container from the pre-pulled image for the language, with a temporary in-memory work directory.
-4. The source is copied in through the Docker API (never as a shared folder from the host).
-5. For C++, a compile step runs first with its own limits (10 seconds, 192 MB); a compile error is returned as the result.
-6. The program runs with stdin supplied and stdout and stderr captured, up to the output cap.
-7. A watchdog kills the container at the wall-time limit.
-8. The runner reads exit status and out-of-memory flag, maps them to a verdict, then force-removes the container.
-9. The result is stored briefly and pushed to the room.
+1. The API receives a run request (`Owner` or `editor`), checks the CSRF header (`X-Requested-With: pairprep`), membership/kick/ban status, rate limit, and payload size (source at most 64 KB, stdin at most 64 KB).
+2. The request enters the in-process queue (at most **1** running at once, at most **5** waiting, 30-second queue timeout). Before dispatch, the host checks `MemAvailable` and returns busy if memory headroom is insufficient.
+3. The runner creates an inert container strictly from pre-pulled Debian images with a read-only rootfs, no network, and ephemeral scratch storage.
+4. Source code and custom stdin are copied into `/work` through the Docker API (never a host bind mount).
+5. For C++, compilation runs first with separate limits (10 s, 192 MB) and streams the resulting binary into a lightweight runtime container.
+6. Live stdout and stderr are attached before container start and capped at 1 MB combined (`Output Limit`).
+7. Watchdogs enforce wall-time limits cleanly.
+8. The runner maps out-of-memory, timeout, output cap, and exit status into clear verdicts, force-removes ephemeral containers, and retains up to 64 KB per stream.
+9. The result is stored briefly in memory (up to ~200 runs, 1-hour TTL) and pushed to the room via Socket.IO. Implementation details are documented in [docs/notes/runner.md](notes/runner.md).
 
 **14.2 Limits and flags**
 
@@ -599,12 +611,12 @@ Every run happens in a brand-new Docker container that is destroyed immediately 
 | Memory              | 128 MB, with swap equal to memory so no swap is used                               | Memory and memory-swap limits              |
 | CPU                 | 0.5 of one core                                                                    | CPU quota                                  |
 | Processes           | 64 at most (stops fork bombs)                                                      | Process-count limit                        |
-| Output              | 1 MB at most, then truncated and flagged                                           | Capped by the runner                       |
+| Output              | 1 MB live output cap; 64 KB retained/broadcast per stream                          | Runner live attach cap + disabled container logs |
 | Network             | None                                                                               | Network mode none                          |
-| Filesystem          | Read-only root; small writable in-memory work directory                            | Read-only flag and tmpfs                   |
-| User and privileges | Non-root user, all capabilities dropped, no privilege escalation                   | User, capability-drop and security options |
+| Filesystem          | Read-only root; ephemeral `/work` scratch volume; restricted `/tmp` scratch        | Read-only flag, volume, and restricted tmpfs |
+| User and privileges | Non-root user, all capabilities dropped, no privilege escalation, high OOM score   | User, capability-drop, security, and OOM options |
 | Syscalls            | Docker default filter                                                              | Default seccomp profile                    |
-| Lifetime            | Container removed after every run, with a janitor job removing strays every minute | Remove flag and cleanup job                |
+| Lifetime            | Container and ephemeral volume removed after every run; janitor sweeps strays every 10 s after 30 s | Force-remove with volumes and janitor |
 
 **14.3 Judging**
 
@@ -646,7 +658,7 @@ The biggest security risk is running strangers' code on the server, followed by 
 | Threat                                            | Impact                                | Mitigation                                                                                                            | Requirements           |
 | ------------------------------------------------- | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ---------------------- |
 | Malicious code escapes the sandbox                | Full server compromise                | Disposable containers, no network, dropped privileges, limits, escape test suite in CI, runner separated from the API | EX-3, EX-4, SEC-4      |
-| Resource exhaustion by runs                       | Server unresponsive for everyone      | Queue cap, concurrency of 2, per-user run rate limit, memory and process limits                                       | EX-6, SEC-1            |
+| Resource exhaustion by runs                       | Server unresponsive for everyone      | Queue cap (1 active, 5 waiting, 30 s timeout), `MemAvailable` busy gate, per-user/IP/room rate limits, memory and process limits | EX-6, SEC-1            |
 | Candidate extracts hidden tests                   | Interview integrity lost              | Hidden data stays server-side, judged in the sandbox service, only counts returned                                    | INT-5, INT-6           |
 | Unauthorized room access                          | Private code or chat exposed          | Unguessable room links, server-checked roles on every channel, expiring sessions                                      | ROOM-1, ROOM-3, AUTH-4 |
 | Viewer or candidate edits when not allowed        | Tampered code                         | Read-only enforced on the sync server, not only in the browser                                                        | ED-6, INT-7            |
@@ -700,34 +712,33 @@ The most important non-functional targets are sync latency under 200 ms, no lost
 
 ## 17. Resource budget and cost controls
 
-The free-eligible B1s VM has about 1 GB of RAM and 1 CPU core, so every component needs a memory budget and the design uses one Node process plus short-lived sandbox containers. The figures below are approximate planning estimates from general experience, not measurements; the first task on the VM is to measure them with free -m and docker stats and replace these numbers.
+The deployed Azure **Standard B2ats v2** VM has 2 vCPUs (2 threads of 1 core), **1 GiB** of RAM, and **2 GiB** of swap. Measured baseline figures from the running VM (`MemAvailable: 457 MiB`, idle API `28 MiB`, under load `102 MiB`, `dockerd` `58 MiB`, `containerd` `25 MiB`) replace earlier B1s estimates below.
 
-**17.1 Planned memory budget (approximate, MB)**
+**17.1 Measured and planned memory budget (MB / MiB)**
 
 | Component                                | Planned share   | Notes                                                                               |
 | ---------------------------------------- | --------------- | ----------------------------------------------------------------------------------- |
-| Operating system and background services | 200             | Minimal Linux image, no desktop services                                            |
-| Docker engine                            | 100             | Idle daemon                                                                         |
-| Node process (API, sync, room events)    | 200             | One process; heap capped with a Node memory flag                                    |
-| Caddy (HTTPS proxy)                      | 30              | Small static footprint                                                              |
-| Active sandbox runs                      | 256             | Two runs at 128 MB each; a C++ compile uses up to 192 MB and counts as one run slot |
-| Headroom and file cache                  | about 214       | Never planned away; protects against out-of-memory kills                            |
-| **Total**                                | **about 1,000** | A 2 GB swap file is added as a safety net, never relied on                          |
+| Docker engine (`dockerd` + `containerd`) | 83 MiB measured | `dockerd` 58 MiB + `containerd` 25 MiB                                              |
+| Node API process (API, sync, room events)| 28–102 MiB measured | 28 MiB idle, 102 MiB under load; `--max-old-space-size=384`; CPU share 2048      |
+| Caddy (HTTPS proxy)                      | ~30 MiB         | Small static footprint; CPU share 2048                                              |
+| Sandbox runner (`apps/runner`)           | <= 128 MiB limit (`67–81 MiB` measured) | Dedicated container on internal network (`flock` lock file); limit raised from 96 MiB to 128 MiB after 11.4 MiB C++ binary RSS benchmark |
+| Active sandbox run (single slot)         | 128–192 MiB     | 1 run at 128 MiB (`debian` / `python` / `node`), or 1 C++ compile at 192 MiB       |
+| Host `MemAvailable` baseline & headroom  | 457 MiB measured idle | Admission gate rejects runs if `/proc/meminfo` `MemAvailable < runMemoryMb + 120 MiB`; 2 GiB swap safety net |
 
 **17.2 Design consequences**
 
-1. One Node process only; no Redis, no separate worker process in the first version.
-2. Concurrency of sandbox runs is capped at 2, and C++ compiles are serialized.
-3. The Node heap is capped, and the process restarts automatically if it exceeds its limit.
-4. If measured idle memory is far above plan, the fallback is to merge the sync server into the API process (already planned) and, as a last resort, reduce the room cap.
-5. If the VM proves too small in the load test, the choice is to upgrade to a larger size using student credit for the busy months (a deliberate, budgeted decision), or reduce the load target.
+1. One Node API/sync process plus one isolated sandbox `runner` service over internal Docker network; no Redis in Phase 1.
+2. Concurrency of sandbox runs is capped at **1 active execution** (up to **5 queued**) on the 1 GiB VM, protecting C++ compiles (192 MiB) and runtime headroom (`MemAvailable` gate).
+3. The Node heap is capped, and containers restart automatically if they exceed their limits.
+4. `api` and `caddy` receive higher `cpu_shares` (`2048`) than sandbox containers (`256`) so runs never starve interactive WebSockets or HTTP traffic.
+5. If load grows beyond one Standard B2ats v2 VM, scale up VM size or move `runner` to a separate host.
 
 **17.3 Student credit and cost controls**
 
 | Control              | Detail                                                                                                                              |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | Credit               | $100 for 12 months, expiring 2027-10-14 on the portal shown at activation; renewal is possible while enrolled                       |
-| VM choice            | A Linux VM size on the free-services list (B1s), created from the portal's free-services page, with the free-eligible disk size     |
+| VM choice            | Linux Standard B2ats v2 VM (1 GiB RAM, 2 vCPU threads, 2 GiB swap), sized within student credit budget                              |
 | First-day check      | After the VM is created, open Cost Analysis after 24 hours and confirm the VM shows no charge; if it does, resize or delete at once |
 | Budget alerts        | Annual budget of $100 with alerts at 50% and 80% of spend, sent to an inbox read daily                                              |
 | Weekly review        | Check Cost Management once a week during development and monitoring after launch                                                    |
@@ -932,7 +943,7 @@ The three risks most likely to hurt the project are the 1 GB memory limit, the s
 
 | #   | Risk                                                                     | Likelihood    | Impact    | Mitigation                                                                                  | Fallback                                                                                               |
 | --- | ------------------------------------------------------------------------ | ------------- | --------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| R1  | The 1 GB VM runs out of memory under load                                | High          | High      | Memory budget (17), heap cap, run concurrency of 2, swap file, early measurement            | Reduce room cap; merge services; upgrade size with credit for peak months                              |
+| R1  | The 1 GB VM runs out of memory under load                                | High          | High      | Memory budget (17), heap cap, single active run slot (5 waiting), `MemAvailable` busy gate, 2 GiB swap | Reduce room cap; upgrade size with credit for peak months                              |
 | R2  | Sandbox escape or abuse                                                  | Low to medium | Very high | Disposable containers, no network, dropped privileges, escape suite in CI, runner isolation | Disable execution and keep editing and chat running; restrict to browser-side JavaScript               |
 | R3  | Custom runner takes too long to build or is unreliable                   | Medium        | High      | One-day spike in week 1; keep a provider interface                                          | Use a lighter existing engine, or hosted execution with strict limits                                  |
 | R4  | Solo scope is too large for the time available                           | High          | High      | Strict phase gates; the MVP is always deployed; weekly review of remaining work             | Defer follow mode, SC-5, PB-4 and RP-6 first; Phase 4 is already optional                              |
@@ -976,7 +987,7 @@ Thirteen decisions are tracked here; four are agreed and the rest need a quick y
 
 **Assumptions to verify**
 
-1. The B1s Linux VM is free under the student offer when created from the free-services page.
+1. The Standard B2ats v2 Linux VM fits within the student credit budget with measured `457 MiB` idle `MemAvailable`.
 2. The database free tier needs no payment card and its storage cap is large enough after compaction.
 3. The static host, error tracking and uptime monitor free tiers cover the expected use.
 4. A free hostname for the VM is available without buying a domain.
@@ -1047,6 +1058,6 @@ Plain-language definitions of the terms used in this document.
 | P0 and P1                       | Priority labels: P0 must ship in its phase, P1 should ship                                                                                |
 | 95th percentile (p95)           | The value that 95% of measurements are at or below; shows typical worst case                                                              |
 | CI/CD                           | Continuous integration and delivery: automatic testing and deployment on every change                                                     |
-| B1s                             | A small, low-cost Azure VM size with about 1 vCPU and 1 GB of RAM, on the student free-services list                                      |
+| B1s / Standard B2ats v2         | Small Azure VM sizes (1 GiB RAM); PairPrep deploys on `Standard B2ats v2` (2 vCPU threads, 1 GiB RAM, 2 GiB swap)                   |
 | Health check                    | A URL the monitor calls to confirm the app and its dependencies are working                                                               |
 | Runbook                         | A short written procedure for operating the system and handling incidents                                                                 |

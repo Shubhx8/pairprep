@@ -110,9 +110,49 @@ jobs:
           RATE_LIMIT_MAX: "1000"
         run: npm run test:e2e
 
+  sandbox:
+    name: Sandbox Escape & Abuse Suite
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build shared, runner, and server workspaces
+        run: |
+          npm run build:shared
+          npm run --workspace=apps/runner build
+          npm run --workspace=apps/server build
+
+      - name: Pre-pull pinned sandbox images
+        run: npm run sandbox:prepull
+
+      - name: Run 10-attack sandbox escape suite
+        run: npm run test:sandbox
+
+      - name: Verify zero leftover sandbox containers
+        if: always()
+        run: |
+          LEFTOVER=$(docker ps -aq --filter label=pairprep=sandbox)
+          if [ -n "$LEFTOVER" ]; then
+            echo "Error: Leftover sandbox containers found: $LEFTOVER"
+            docker ps -a --filter label=pairprep=sandbox
+            exit 1
+          fi
+          echo "Verified zero leftover pairprep=sandbox containers."
+
   deploy:
     name: Build Container & Deploy to Azure VM
-    needs: [verify, e2e]
+    needs: [verify, e2e, sandbox]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
 
@@ -144,7 +184,7 @@ jobs:
         id: repo_owner
         run: echo "OWNER=${GITHUB_REPOSITORY_OWNER@L}" >> "$GITHUB_OUTPUT"
 
-      - name: Build and push Docker image
+      - name: Build and push API server Docker image
         uses: docker/build-push-action@v5
         with:
           context: .
@@ -153,6 +193,16 @@ jobs:
           tags: |
             ghcr.io/${{ steps.repo_owner.outputs.OWNER }}/pairprep-server:${{ github.sha }}
             ghcr.io/${{ steps.repo_owner.outputs.OWNER }}/pairprep-server:latest
+
+      - name: Build and push Sandbox Runner Docker image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: apps/runner/Dockerfile
+          push: true
+          tags: |
+            ghcr.io/${{ steps.repo_owner.outputs.OWNER }}/pairprep-runner:${{ github.sha }}
+            ghcr.io/${{ steps.repo_owner.outputs.OWNER }}/pairprep-runner:latest
 
       - name: Check for Deploy Secrets
         id: check_secrets
@@ -213,9 +263,25 @@ jobs:
               PREV_WEB_DIR="/opt/pairprep/web"
             fi
 
+            RUNNER_CID=$($DOCKER_COMPOSE -f infra/docker-compose.prod.yml ps -q runner 2>/dev/null || true)
+            if [ -n "$RUNNER_CID" ]; then
+              PREV_RUNNER_IMAGE=$(docker inspect --format='{{.Config.Image}}' "$RUNNER_CID" 2>/dev/null || true)
+            else
+              PREV_RUNNER_IMAGE=$(docker inspect --format='{{.Config.Image}}' infra-runner-1 2>/dev/null || true)
+            fi
+
+            DOCKER_GID=$(getent group docker | cut -d: -f3 || true)
+            if [ -z "$DOCKER_GID" ]; then
+              echo "Error: Could not resolve host docker group GID via 'getent group docker'."
+              exit 1
+            fi
+            export DOCKER_GID
+
             echo "Deployment target: ${{ github.sha }}"
             echo "Previous API image: '$PREV_IMAGE'"
+            echo "Previous Runner image: '${PREV_RUNNER_IMAGE:-<none (first-time rollout)>}'"
             echo "Previous Web directory: '$PREV_WEB_DIR'"
+            echo "Resolved DOCKER_GID: '$DOCKER_GID'"
 
             # Validate previous deployment references before proceeding
             if [ -z "$PREV_IMAGE" ] || ! docker image inspect "$PREV_IMAGE" >/dev/null 2>&1; then
@@ -240,12 +306,22 @@ jobs:
                 echo "DEPLOYMENT FAILURE DETECTED (exit code: $ORIG_EXIT)."
                 echo "Initiating automatic rollback to previous verified state:"
                 echo "  SERVER_IMAGE='$PREV_IMAGE'"
+                echo "  RUNNER_IMAGE='${PREV_RUNNER_IMAGE:-<none - remove new runner>}'"
                 echo "  WEB_DIR='$PREV_WEB_DIR'"
                 echo "========================================================"
-                if SERVER_IMAGE="$PREV_IMAGE" WEB_DIR="$PREV_WEB_DIR" $DOCKER_COMPOSE -f infra/docker-compose.prod.yml up -d; then
-                  echo "Rollback successfully restored previous containers and mount."
+                if [ -n "$PREV_RUNNER_IMAGE" ]; then
+                  if SERVER_IMAGE="$PREV_IMAGE" RUNNER_IMAGE="$PREV_RUNNER_IMAGE" WEB_DIR="$PREV_WEB_DIR" DOCKER_GID="$DOCKER_GID" $DOCKER_COMPOSE -f infra/docker-compose.prod.yml up -d; then
+                    echo "Rollback successfully restored previous api, runner, and caddy containers."
+                  else
+                    echo "CRITICAL ERROR: Rollback command failed to restore previous containers."
+                  fi
                 else
-                  echo "CRITICAL ERROR: Rollback command failed to restore previous containers."
+                  $DOCKER_COMPOSE -f infra/docker-compose.prod.yml rm -sf runner 2>/dev/null || true
+                  if SERVER_IMAGE="$PREV_IMAGE" WEB_DIR="$PREV_WEB_DIR" DOCKER_GID="$DOCKER_GID" $DOCKER_COMPOSE -f infra/docker-compose.prod.yml up -d api caddy; then
+                    echo "Rollback cleanly removed first-time runner and restored previous api and caddy containers."
+                  else
+                    echo "CRITICAL ERROR: Rollback command failed to restore previous containers."
+                  fi
                 fi
               fi
               exit "$ORIG_EXIT"
@@ -287,8 +363,10 @@ jobs:
             echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
 
             export SERVER_IMAGE="ghcr.io/${{ steps.repo_owner.outputs.OWNER }}/pairprep-server:${{ github.sha }}"
+            export RUNNER_IMAGE="ghcr.io/${{ steps.repo_owner.outputs.OWNER }}/pairprep-runner:${{ github.sha }}"
             export SITE_ADDRESS="pairprep-live.eastasia.cloudapp.azure.com"
             export ENV_FILE="/opt/pairprep/.env"
+            export RUNNER_ENV_FILE="/opt/pairprep/runner.env"
             export WEB_DIR="$RELEASE_DIR"
 
             # Arm rollback immediately before the first mutating operation
@@ -298,8 +376,8 @@ jobs:
             # Stop standalone PM2 server if running so port 3000 is managed exclusively by docker compose
             pm2 stop pairprep-backend 2>/dev/null || true
 
-            # Pull image and start caddy + api services via docker compose
-            $DOCKER_COMPOSE -f infra/docker-compose.prod.yml pull api
+            # Pull images and start caddy + api + runner services via docker compose
+            $DOCKER_COMPOSE -f infra/docker-compose.prod.yml pull api runner
             $DOCKER_COMPOSE -f infra/docker-compose.prod.yml up -d
 
             # Bounded retry smoke checks for /healthz ('db': 'ok') and / (HTTP 200)

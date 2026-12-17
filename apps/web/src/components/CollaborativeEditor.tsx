@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, type FC } from "react";
+import { useState, useEffect, useCallback, useRef, type FC } from "react";
 import type * as monaco from "monaco-editor";
 import type * as Y from "yjs";
 import type { HocuspocusProvider } from "@hocuspocus/provider";
@@ -21,6 +21,7 @@ export interface CollaborativeEditorProps {
   error: Error | null;
   language: SupportedEditorLanguage;
   onLanguageChange?: (newLanguage: SupportedEditorLanguage) => void;
+  onRun?: () => void;
   readOnly?: boolean;
   user?: AwarenessUser | null;
   className?: string;
@@ -49,22 +50,39 @@ export const CollaborativeEditor: FC<CollaborativeEditorProps> = ({
   error,
   language,
   onLanguageChange,
+  onRun,
   readOnly = false,
   user,
   className = "",
 }) => {
   const [editor, setEditor] = useState<monaco.editor.IStandaloneCodeEditor | null>(null);
+  const [monacoApi, setMonacoApi] = useState<typeof monaco | null>(null);
+  const onRunRef = useRef(onRun);
+  onRunRef.current = onRun;
 
   const handleMount = useCallback(
-    (mountedEditor: monaco.editor.IStandaloneCodeEditor) => {
+    (
+      mountedEditor: monaco.editor.IStandaloneCodeEditor,
+      monacoInstance: typeof monaco
+    ) => {
       setEditor(mountedEditor);
+      setMonacoApi(monacoInstance);
     },
     []
   );
 
   const handleDispose = useCallback(() => {
     setEditor(null);
+    setMonacoApi(null);
   }, []);
+
+  // Override Monaco's Ctrl/Cmd+Enter default (newline) with code execution
+  useEffect(() => {
+    if (!editor || !monacoApi) return;
+    editor.addCommand(monacoApi.KeyMod.CtrlCmd | monacoApi.KeyCode.Enter, () => {
+      onRunRef.current?.();
+    });
+  }, [editor, monacoApi]);
 
   // Bind Monaco to shared Y.Doc (doc.getText("code")) and provider awareness
   const { isBound } = useMonacoBinding({

@@ -3,9 +3,10 @@ import { render, screen, waitFor, fireEvent, act } from "@testing-library/react"
 import { useState } from "react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import RoomPage from "../RoomPage.js";
-import { apiClient, ApiClientError, roomApi } from "../../lib/apiClient.js";
+import { apiClient, ApiClientError, roomApi, runApi } from "../../lib/apiClient.js";
 import * as authContextModule from "../../lib/authContext.js";
 import * as roomSyncModule from "../../hooks/useRoomSync.js";
+import * as roomSocketModule from "../../hooks/useRoomSocket.js";
 import type {
   RoomDto,
   PublicRoomDto,
@@ -1166,6 +1167,115 @@ describe("RoomPage", () => {
         expect(screen.getByText("Server error deleting room")).toBeInTheDocument();
         expect(screen.getByTestId("delete-room-modal")).toBeInTheDocument();
       });
+    });
+  });
+
+  describe("Live Code Execution & Late-Joiner Hydration (T11)", () => {
+    it("hydrates latest room run on load and applies live run:queued / run:started / run:finished events", async () => {
+      mockUseAuth("authenticated", {
+        id: "usr_alice",
+        provider: "github",
+        displayName: "Alice Dev",
+        role: "user",
+        createdAt: "2026-01-01T00:00:00.000Z",
+        email: "alice@example.com",
+      });
+
+      vi.spyOn(apiClient, "get").mockResolvedValue({
+        room: mockRoom,
+        currentMember: mockMember,
+        members: [mockMember],
+      });
+
+      vi.spyOn(runApi, "getLatestRun").mockResolvedValue({
+        runId: "run-hydrated-1",
+        roomId: mockRoom.id,
+        status: "finished",
+        language: "python",
+        verdict: "Completed",
+        queuePosition: null,
+        runBy: { id: "usr_bob", displayName: "Bob Late", type: "user" },
+        stdout: "hydrated output\n",
+        stderr: "",
+        truncated: false,
+        stdoutTruncated: false,
+        stderrTruncated: false,
+        exitCode: 0,
+        signal: null,
+        durationMs: 31,
+        createdAt: "2026-12-13T00:00:00.000Z",
+        startedAt: "2026-12-13T00:00:00.010Z",
+        finishedAt: "2026-12-13T00:00:00.041Z",
+      });
+
+      let capturedOptions: roomSocketModule.UseRoomSocketOptions | null = null;
+      const origUseRoomSocket = roomSocketModule.useRoomSocket;
+      vi.spyOn(roomSocketModule, "useRoomSocket").mockImplementation((opts) => {
+        capturedOptions = opts;
+        return origUseRoomSocket({ ...opts, enabled: false });
+      });
+
+      renderWithRoute();
+
+      await waitFor(() => {
+        expect(screen.getByTestId("terminal-stdout-pre")).toHaveTextContent(
+          "hydrated output"
+        );
+      });
+      expect(screen.getByTestId("terminal-verdict-badge")).toHaveTextContent("Completed");
+      expect(screen.getByTestId("terminal-run-attribution")).toHaveTextContent(
+        "Ran by Bob Late"
+      );
+
+      // Simulate shared Socket.IO run:queued -> run:started -> run:finished from peer
+      act(() => {
+        capturedOptions?.onRunQueued?.({
+          runId: "run-live-2",
+          roomId: mockRoom.id,
+          language: "python",
+          queuePosition: 2,
+          queuedAt: "2026-12-13T00:01:00.000Z",
+          runBy: { id: "usr_bob", displayName: "Bob Peer", type: "user" },
+        });
+      });
+      expect(screen.getByTestId("terminal-status-pill")).toHaveTextContent("Queued (#2)");
+
+      act(() => {
+        capturedOptions?.onRunStarted?.({
+          runId: "run-live-2",
+          roomId: mockRoom.id,
+          language: "python",
+          startedAt: "2026-12-13T00:01:01.000Z",
+          runBy: { id: "usr_bob", displayName: "Bob Peer", type: "user" },
+        });
+      });
+      expect(screen.getByTestId("terminal-status-pill")).toHaveTextContent("Running");
+
+      act(() => {
+        capturedOptions?.onRunFinished?.({
+          runId: "run-live-2",
+          roomId: mockRoom.id,
+          language: "python",
+          verdict: "Time Limit",
+          exitCode: 137,
+          signal: "SIGKILL",
+          stdout: "partial\n",
+          stderr: "",
+          truncated: false,
+          stdoutTruncated: false,
+          stderrTruncated: false,
+          durationMs: 5002,
+          finishedAt: "2026-12-13T00:01:06.002Z",
+          runBy: { id: "usr_bob", displayName: "Bob Peer", type: "user" },
+        });
+      });
+      expect(screen.getByTestId("terminal-verdict-badge")).toHaveTextContent(
+        "Time Limit"
+      );
+      expect(screen.getByTestId("terminal-stdout-pre")).toHaveTextContent("partial");
+      expect(screen.getByTestId("terminal-run-attribution")).toHaveTextContent(
+        "Ran by Bob Peer"
+      );
     });
   });
 });

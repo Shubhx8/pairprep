@@ -17,6 +17,15 @@ import type {
   RoomDeletedPayload,
   ChatMessagePayload,
   EventErrorDto,
+  RunQueuedPayload,
+  RunStartedPayload,
+  RunFinishedPayload,
+} from "@pairprep/shared";
+import {
+  RunQueuedPayloadSchema,
+  RunStartedPayloadSchema,
+  RunFinishedPayloadSchema,
+  ServerEventName,
 } from "@pairprep/shared";
 import { apiClient } from "../lib/apiClient.js";
 
@@ -55,6 +64,9 @@ export interface UseRoomSocketOptions {
   onMemberLeft?: (memberId: string, reason?: string) => void;
   onPresenceSnapshot?: (payload: PresenceSnapshotPayload) => void;
   onPresenceStatus?: (payload: PresenceStatusPayload) => void;
+  onRunQueued?: (payload: RunQueuedPayload) => void;
+  onRunStarted?: (payload: RunStartedPayload) => void;
+  onRunFinished?: (payload: RunFinishedPayload) => void;
   syncProvider?: { disconnect: () => void; destroy: () => void } | null;
   // Optional test override for custom socket URL/factory
   serverUrl?: string;
@@ -100,6 +112,9 @@ export function useRoomSocket({
   onMemberLeft,
   onPresenceSnapshot,
   onPresenceStatus,
+  onRunQueued,
+  onRunStarted,
+  onRunFinished,
   syncProvider,
   serverUrl,
 }: UseRoomSocketOptions): UseRoomSocketReturn {
@@ -145,6 +160,9 @@ export function useRoomSocket({
     onMemberLeft,
     onPresenceSnapshot,
     onPresenceStatus,
+    onRunQueued,
+    onRunStarted,
+    onRunFinished,
     syncProvider,
   });
   callbacksRef.current = {
@@ -157,6 +175,9 @@ export function useRoomSocket({
     onMemberLeft,
     onPresenceSnapshot,
     onPresenceStatus,
+    onRunQueued,
+    onRunStarted,
+    onRunFinished,
     syncProvider,
   };
 
@@ -974,6 +995,24 @@ export function useRoomSocket({
           }
         };
 
+        const onRunQueuedEvent = (raw: unknown) => {
+          const parsed = RunQueuedPayloadSchema.safeParse(raw);
+          if (!parsed.success || parsed.data.roomId !== roomId) return;
+          callbacksRef.current.onRunQueued?.(parsed.data);
+        };
+
+        const onRunStartedEvent = (raw: unknown) => {
+          const parsed = RunStartedPayloadSchema.safeParse(raw);
+          if (!parsed.success || parsed.data.roomId !== roomId) return;
+          callbacksRef.current.onRunStarted?.(parsed.data);
+        };
+
+        const onRunFinishedEvent = (raw: unknown) => {
+          const parsed = RunFinishedPayloadSchema.safeParse(raw);
+          if (!parsed.success || parsed.data.roomId !== roomId) return;
+          callbacksRef.current.onRunFinished?.(parsed.data);
+        };
+
         // Attach listeners
         socket.on("connect", onConnect);
         socket.on("disconnect", onDisconnect);
@@ -989,6 +1028,9 @@ export function useRoomSocket({
         socket.on("room:status_changed", onRoomStatusChanged);
         socket.on("room:deleted", onRoomDeleted);
         socket.on("room:error", onRoomError);
+        socket.on(ServerEventName.RUN_QUEUED, onRunQueuedEvent);
+        socket.on(ServerEventName.RUN_STARTED, onRunStartedEvent);
+        socket.on(ServerEventName.RUN_FINISHED, onRunFinishedEvent);
 
         // Store teardown cleanup handler
         return () => {
@@ -1006,6 +1048,9 @@ export function useRoomSocket({
           socket?.off("room:status_changed", onRoomStatusChanged);
           socket?.off("room:deleted", onRoomDeleted);
           socket?.off("room:error", onRoomError);
+          socket?.off(ServerEventName.RUN_QUEUED, onRunQueuedEvent);
+          socket?.off(ServerEventName.RUN_STARTED, onRunStartedEvent);
+          socket?.off(ServerEventName.RUN_FINISHED, onRunFinishedEvent);
         };
       } catch (err) {
         console.error("Failed to initialize Socket.IO client:", err);

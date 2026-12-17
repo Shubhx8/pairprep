@@ -23,6 +23,12 @@
     "test:e2e": "playwright test",
     "db:test:up": "docker compose -f infra/docker-compose.test.yml up -d",
     "db:test:down": "docker compose -f infra/docker-compose.test.yml down -v",
+    "sandbox:prepull": "node infra/sandbox/prepull.mjs",
+    "sandbox:verify-fixes": "node infra/sandbox/verify_fixes.mjs",
+    "test:runner:integration": "vitest run --config vitest.sandbox.config.ts",
+    "test:sandbox": "node infra/sandbox/attacks/run_escape_suite.mjs",
+    "compose:prod:check": "docker compose -f infra/docker-compose.prod.yml config",
+    "compose:smoke": "node infra/sandbox/compose_smoke.mjs",
     "ci": "npm run format:check && npm run lint && npm run typecheck && npm run test && npm run build"
   },
   "devDependencies": {
@@ -43,6 +49,9 @@
   },
   "overrides": {
     "body-parser": "1.20.9",
+    "engine.io": "6.6.13",
+    "socket.io-adapter": "2.5.9",
+    "ws": "8.23.1",
     "yjs": "13.6.33"
   }
 }

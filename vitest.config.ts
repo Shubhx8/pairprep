@@ -9,13 +9,18 @@ export default defineConfig({
         test: {
           name: "server",
           environment: "node",
-          include: ["apps/server/**/*.test.ts", "packages/shared/**/*.test.ts"],
+          include: [
+            "apps/server/**/*.test.ts",
+            "apps/runner/**/*.test.ts",
+            "packages/shared/**/*.test.ts",
+          ],
           exclude: [
             "**/node_modules/**",
             "**/dist/**",
             "**/.git/**",
             "test/e2e/**",
             "**/*.spec.ts",
+            "**/*.integration.test.ts",
           ],
           env: {
             NODE_ENV: "test",

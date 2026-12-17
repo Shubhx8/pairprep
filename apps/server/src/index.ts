@@ -22,6 +22,7 @@ import { meRouter } from "./routes/me.js";
 import { attachSyncServer, SyncServerInstance } from "./sync/hocuspocus.js";
 import { attachSocketServer, SocketServerInstance } from "./events/socketServer.js";
 import { roomsRouter } from "./routes/rooms.js";
+import { defaultRunQueue, getDefaultRunnerClient, runsRouter } from "./routes/runs.js";
 import {
   getDatabaseStatus,
   connectDatabase,
@@ -90,20 +91,28 @@ app.use(
   })
 );
 
-// Content-Type validation and strict 100 KB JSON payload size limit with inflate: false
+// Content-Type validation and strict JSON payload size limits (192 KB on /run for 64 KB source + 64 KB stdin, 100 KB elsewhere)
 app.use(validateContentType);
+app.use(
+  /^\/api\/v1\/rooms\/[^/]+\/run$/,
+  express.json({ limit: "192kb", inflate: false })
+);
 app.use(express.json({ limit: "100kb", inflate: false }));
 app.use(cookieParser());
 
-// PRD 8.4 / 13.1 / OBS-4 & T03: Stateless healthcheck endpoint returning { status, uptimeSec, version, db }
+// PRD 8.4 / 13.1 / OBS-4 & T03: Stateless healthcheck endpoint returning { status, uptimeSec, version, db, sandbox, queue }
 // Placed BEFORE sessionMiddleware and rate limiters so health probes never set cookies or create sessions
-app.get("/healthz", (_req: Request, res: Response) => {
+app.get("/healthz", async (_req: Request, res: Response) => {
   const uptimeSec = Math.round(process.uptime() * 100) / 100;
+  const runnerClient = config.RUNNER_ENABLED ? getDefaultRunnerClient() : null;
+  const sandbox = runnerClient ? await runnerClient.health() : "unavailable";
   const healthData: HealthResponse = {
     status: "ok",
     uptimeSec,
     version: config.GIT_SHA || "0.1.0",
     db: getDatabaseStatus(),
+    sandbox,
+    queue: defaultRunQueue.getStats(),
   };
 
   const validated = HealthResponseSchema.parse(healthData);
@@ -151,6 +160,9 @@ app.use("/api/v1/me", meRouter);
 
 // 8. roomsRouter (fine-grained authorization handled per route within router)
 app.use("/api/v1/rooms", roomsRouter);
+
+// 9. runsRouter (POST /api/v1/rooms/:slug/run and GET /api/v1/runs/:id)
+app.use("/api/v1", runsRouter);
 
 // Root smoke test endpoint
 app.get("/", (_req: Request, res: Response) => {
@@ -316,7 +328,11 @@ export async function bootstrapServer(
 
   // 9. Register graceful shutdown handlers
   const { handleShutdown } = setupGracefulShutdown(httpServer, async () => {
-    await Promise.allSettled([syncServer.drainAndShutdown(), socketServer.close()]);
+    await Promise.allSettled([
+      defaultRunQueue.shutdown(),
+      syncServer.drainAndShutdown(),
+      socketServer.close(),
+    ]);
   });
 
   // 10. Start listening for HTTP traffic

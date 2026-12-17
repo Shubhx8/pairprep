@@ -3,7 +3,7 @@ import request from "supertest";
 import mongoose from "mongoose";
 import app from "../../index.js";
 import { setupTestDb, teardownTestDb, clearTestDb } from "../db/testDb.js";
-import { SESSION_COOKIE_NAME } from "../../middleware/session.js";
+import { SESSION_COOKIE_NAME, getSessionStore } from "../../middleware/session.js";
 import { passport, configurePassport } from "../../auth/passport.js";
 import { config } from "../../config.js";
 import { authRateLimiter } from "../../middleware/authRateLimiter.js";
@@ -206,5 +206,23 @@ describe("Session Management & Security (T04 / PRD 6.1 AUTH-4)", () => {
     const recoveredRes = await request(app).get("/api/v1/auth/google");
     expect(recoveredRes.status).toBe(302);
     expect(recoveredRes.headers["set-cookie"]).toBeDefined();
+  });
+
+  it("session: does not throw ERR_HTTP_HEADERS_SENT when store save errors after headers are sent", async () => {
+    // Warm up MongoStore via a normal session request
+    const warmupRes = await request(app).get("/api/v1/auth/google");
+    expect(warmupRes.status).toBe(302);
+
+    const store = getSessionStore();
+    expect(store).not.toBeNull();
+    vi.spyOn(store!, "set").mockImplementation((_sid, _sessionData, cb) => {
+      cb?.(new Error("Simulated MongoStore save failure after response flush"));
+    });
+
+    const res = await request(app).get("/api/v1/auth/google");
+    expect(res.status).toBe(302);
+
+    // Flush the Immediate callback scheduled by express-session's defer(next, err)
+    await new Promise<void>((resolve) => setImmediate(resolve));
   });
 });

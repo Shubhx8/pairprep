@@ -8,6 +8,7 @@ export interface IRoleOpEvidence {
 }
 
 export interface IRoomMember extends Document {
+  id: string;
   roomId: string;
   memberId: string;
   displayName: string;

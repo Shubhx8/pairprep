@@ -1,6 +1,7 @@
 import mongoose, { Schema, Document, Model } from "mongoose";
 
 export interface IRoom extends Document {
+  id: string;
   slug: string;
   title: string;
   type: "practice" | "interview";

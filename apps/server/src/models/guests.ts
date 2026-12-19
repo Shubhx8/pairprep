@@ -1,6 +1,7 @@
 import mongoose, { Schema, Document, Model } from "mongoose";
 
 export interface IGuest extends Document {
+  id: string;
   displayName: string;
   roomId: string;
   createdAt: Date;

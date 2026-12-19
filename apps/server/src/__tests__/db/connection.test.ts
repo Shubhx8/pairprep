@@ -16,12 +16,12 @@ describe("Database Connection (T03)", () => {
 
   it("sanitizeMongoUri: redacts credentials from mongodb URI", () => {
     const raw =
-      "mongodb+srv://user:secret123@cluster0.abc.mongodb.net/pairprep_dev?retryWrites=true";
+      "mongodb+srv://user:password@example.invalid/pairprep_dev?retryWrites=true";
     const sanitized = sanitizeMongoUri(raw);
     expect(sanitized).toBe(
-      "mongodb+srv://***:***@cluster0.abc.mongodb.net/pairprep_dev?retryWrites=true"
+      "mongodb+srv://***:***@example.invalid/pairprep_dev?retryWrites=true"
     );
-    expect(sanitized).not.toContain("secret123");
+    expect(sanitized).not.toContain("password");
     expect(sanitized).not.toContain("user:");
   });
 

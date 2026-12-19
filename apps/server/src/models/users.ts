@@ -1,6 +1,7 @@
 import mongoose, { Schema, Document, Model } from "mongoose";
 
 export interface IUser extends Document {
+  id: string;
   provider: "google" | "github";
   providerId: string;
   displayName: string;

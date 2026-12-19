@@ -442,9 +442,12 @@ test.describe("Monaco Editor Real Browser Collaboration (T08 Phase 3)", () => {
       );
       expect(patchRes.status()).toBe(200);
 
-      // Reload or wait for guest page to reflect viewer mode
+      // Reload or wait for guest page to reflect viewer mode and hydrate Yjs content
       await guestPage.reload();
       await expect(guestPage.getByText("Read-Only", { exact: true })).toBeVisible({
+        timeout: 8000,
+      });
+      await expect(guestPage.locator(".monaco-editor")).toContainText("MASTER_CODE", {
         timeout: 8000,
       });
 

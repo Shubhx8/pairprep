@@ -3,11 +3,18 @@ import * as Y from "yjs";
 import { MonacoBinding } from "y-monaco";
 import type * as monaco from "monaco-editor";
 import type { HocuspocusProvider } from "@hocuspocus/provider";
-import { PARTICIPANT_PALETTE } from "@pairprep/shared";
+import { PARTICIPANT_PALETTE, getReadableForeground } from "@pairprep/shared";
+import { escapeCssContent } from "../lib/liveIndicatorHelpers.js";
+
+export { escapeCssContent };
+
+export const LOCAL_EDIT_THROTTLE_MS = 200;
+export const CURSOR_FLAG_IDLE_MS = 3000;
 
 export interface AwarenessUser {
   name: string;
   color: string;
+  memberId?: string;
 }
 
 export interface UseMonacoBindingOptions {
@@ -23,26 +30,33 @@ export interface UseMonacoBindingResult {
   isBound: boolean;
 }
 
-/**
- * Escapes characters for safe inclusion inside CSS `content: "..."` strings.
- * Neutralizes quotes, braces, newlines, and early </style> termination.
- */
-export function escapeCssContent(str: string): string {
-  return str
-    .replace(/<\/style/gi, "<\\/style")
-    .replace(/\\/g, "\\\\")
-    .replace(/"/g, '\\"')
-    .replace(/[{}]/g, "")
-    .replace(/[\r\n\t]/g, " ");
+interface RemoteCursorActivity {
+  seenSelectionKey: string;
+  seenLastEditAt: number | undefined;
+  lastActionLocalMs: number;
+}
+
+function serializeSelection(selection: unknown): string {
+  if (!selection || typeof selection !== "object") return "";
+  try {
+    return JSON.stringify(selection);
+  } catch {
+    return String(selection);
+  }
 }
 
 /**
  * Generates dynamic CSS stylesheet content for remote cursor heads and selections
  * tracked in Hocuspocus / Yjs awareness.
+ *
+ * Refinement 1 (LIVE-2): Active vs. idle cursor name flag visibility is controlled
+ * inside this rAF-batched stylesheet (never by mutating Monaco's recycled DOM nodes).
  */
-function buildAwarenessCss(
+export function buildAwarenessCss(
   awareness: NonNullable<HocuspocusProvider["awareness"]>,
-  localClientId: number
+  localClientId: number,
+  activityMap: Map<number, RemoteCursorActivity>,
+  now = Date.now()
 ): string {
   const rules: string[] = [];
 
@@ -71,9 +85,22 @@ function buildAwarenessCss(
     const color =
       typeof user?.color === "string" && /^#[0-9a-fA-F]{6}$/.test(user.color)
         ? user.color
-        : PARTICIPANT_PALETTE[Math.abs(clientId) % PARTICIPANT_PALETTE.length];
+        : (PARTICIPANT_PALETTE[Math.abs(clientId) % PARTICIPANT_PALETTE.length] ??
+          PARTICIPANT_PALETTE[0]);
 
+    const fgColor = getReadableForeground(color);
     const escapedName = escapeCssContent(name);
+    const activity = activityMap.get(clientId);
+    const isActive =
+      activity !== undefined && now - activity.lastActionLocalMs < CURSOR_FLAG_IDLE_MS;
+
+    const flagRules = isActive
+      ? `/* flag-state: active */
+  display: block;
+  opacity: 1;`
+      : `/* flag-state: idle */
+  display: none;
+  opacity: 0;`;
 
     rules.push(`
 .yRemoteSelection-${clientId} {
@@ -81,6 +108,7 @@ function buildAwarenessCss(
 }
 .yRemoteSelectionHead-${clientId} {
   border-left: 2px solid ${color} !important;
+  --pairprep-cursor-flag-state: ${isActive ? "active" : "idle"};
 }
 .yRemoteSelectionHead-${clientId}::after {
   content: "${escapedName}";
@@ -88,7 +116,7 @@ function buildAwarenessCss(
   top: -1.35em;
   left: -2px;
   background-color: ${color};
-  color: #ffffff;
+  color: ${fgColor};
   font-size: 10px;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   font-weight: 600;
@@ -98,6 +126,7 @@ function buildAwarenessCss(
   pointer-events: none;
   z-index: 20;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+  ${flagRules}
 }
 `);
   });
@@ -112,7 +141,10 @@ function buildAwarenessCss(
  * Implements:
  * - Shared text binding: doc.getText(fieldName || "code")
  * - Conflict-free bidirectional synchronization via y-monaco
- * - Awareness remote cursor & selection rendering with distinguishable colors & labels
+ * - Single binding lifecycle per (editor, doc, provider, fieldName) — user metadata
+ *   updates never tear down or recreate MonacoBinding
+ * - 200ms-throttled local `lastEditAt` awareness publishing (PRD §13.2.5 / LIVE-3)
+ * - rAF-batched awareness CSS with WCAG AA foreground contrast and 3s flag shrink (LIVE-2)
  * - Idempotent resource disposal and React StrictMode resilience
  */
 export function useMonacoBinding(
@@ -123,6 +155,17 @@ export function useMonacoBinding(
   const [binding, setBinding] = useState<MonacoBinding | null>(null);
   const [isBound, setIsBound] = useState(false);
   const styleElementRef = useRef<HTMLStyleElement | null>(null);
+
+  // Separate effect: publish local user metadata to awareness without recreating MonacoBinding
+  useEffect(() => {
+    const awareness = provider?.awareness ?? null;
+    if (!awareness || !user) return;
+    awareness.setLocalStateField("user", {
+      name: user.name,
+      color: user.color,
+      ...(user.memberId ? { memberId: user.memberId } : {}),
+    });
+  }, [provider, user?.name, user?.color, user?.memberId]);
 
   useEffect(() => {
     if (!editor || !doc) {
@@ -154,15 +197,89 @@ export function useMonacoBinding(
     const ytext = doc.getText(fieldName);
     const awareness = provider?.awareness ?? null;
 
-    // 1. Publish local user presentation metadata to awareness
-    if (awareness && user) {
-      awareness.setLocalStateField("user", {
-        name: user.name,
-        color: user.color,
-      });
-    }
+    // Track remote cursor activity timestamps using the receiver's local clock (clock-skew safe)
+    const activityMap = new Map<number, RemoteCursorActivity>();
+    let rafId: number | null = null;
+    let idleTimerId: ReturnType<typeof setTimeout> | null = null;
 
-    // 2. Set up dynamic awareness CSS stylesheet for remote cursors
+    const recordAwarenessSnapshot = (now: number) => {
+      if (!awareness) return;
+      const seenIds = new Set<number>();
+      awareness.getStates().forEach((state, clientId) => {
+        if (clientId === doc.clientID) return;
+        seenIds.add(clientId);
+        const selKey = serializeSelection(state["selection"]);
+        const editAt =
+          typeof state["lastEditAt"] === "number" ? state["lastEditAt"] : undefined;
+        const existing = activityMap.get(clientId);
+        if (!existing) {
+          activityMap.set(clientId, {
+            seenSelectionKey: selKey,
+            seenLastEditAt: editAt,
+            lastActionLocalMs: now,
+          });
+        } else {
+          if (selKey !== existing.seenSelectionKey || editAt !== existing.seenLastEditAt) {
+            existing.seenSelectionKey = selKey;
+            existing.seenLastEditAt = editAt;
+            existing.lastActionLocalMs = now;
+          }
+        }
+      });
+      for (const clientId of Array.from(activityMap.keys())) {
+        if (!seenIds.has(clientId)) {
+          activityMap.delete(clientId);
+        }
+      }
+    };
+
+    const scheduleIdleTimer = (now: number) => {
+      if (idleTimerId !== null) {
+        clearTimeout(idleTimerId);
+        idleTimerId = null;
+      }
+      let nextDelay: number | null = null;
+      activityMap.forEach((activity) => {
+        const remaining = CURSOR_FLAG_IDLE_MS - (now - activity.lastActionLocalMs);
+        if (remaining > 0) {
+          nextDelay = nextDelay === null ? remaining : Math.min(nextDelay, remaining);
+        }
+      });
+      if (nextDelay !== null) {
+        idleTimerId = setTimeout(() => {
+          idleTimerId = null;
+          if (!isCurrent) return;
+          flushStyles();
+        }, nextDelay + 10);
+      }
+    };
+
+    const flushStyles = () => {
+      if (!isCurrent || !awareness || !styleElementRef.current) return;
+      const now = Date.now();
+      recordAwarenessSnapshot(now);
+      styleElementRef.current.textContent = buildAwarenessCss(
+        awareness,
+        doc.clientID,
+        activityMap,
+        now
+      );
+      scheduleIdleTimer(now);
+    };
+
+    const scheduleStyleFlush = () => {
+      if (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
+        if (rafId !== null) return;
+        rafId = window.requestAnimationFrame(() => {
+          rafId = null;
+          flushStyles();
+        });
+      } else {
+        flushStyles();
+      }
+    };
+
+    // 1. Set up dynamic awareness CSS stylesheet for remote cursors
     let styleEl = styleElementRef.current;
     if (typeof document !== "undefined") {
       if (!styleEl) {
@@ -173,21 +290,62 @@ export function useMonacoBinding(
       }
 
       if (awareness) {
-        styleEl.textContent = buildAwarenessCss(awareness, doc.clientID);
+        flushStyles();
       }
     }
 
     const handleAwarenessChange = () => {
-      if (!isCurrent || !awareness || !styleElementRef.current) return;
-      styleElementRef.current.textContent = buildAwarenessCss(awareness, doc.clientID);
+      if (!isCurrent) return;
+      scheduleStyleFlush();
     };
 
     if (awareness) {
       awareness.on("change", handleAwarenessChange);
     }
 
-    // 3. Construct MonacoBinding connecting Y.Text, Monaco ITextModel, editor, and awareness
+    // 2. Construct MonacoBinding connecting Y.Text, Monaco ITextModel, editor, and awareness
     const activeBinding = new MonacoBinding(ytext, model, new Set([editor]), awareness);
+
+    // 3. Throttled local `lastEditAt` awareness publishing (200 ms, leading + trailing)
+    let lastPublishedEditMs = 0;
+    let trailingEditTimer: ReturnType<typeof setTimeout> | null = null;
+    let hasPendingTrailingEdit = false;
+
+    const publishLocalEdit = () => {
+      if (!isCurrent || !awareness) return;
+      lastPublishedEditMs = Date.now();
+      awareness.setLocalStateField("lastEditAt", lastPublishedEditMs);
+    };
+
+    const handleLocalEditForAwareness = (_event: Y.YTextEvent, tx: Y.Transaction) => {
+      if (!isCurrent || !awareness) return;
+      // Only fire on genuine local Monaco user edits, never remote updates or legacy migration
+      if (!tx.local || tx.origin !== activeBinding) return;
+
+      const now = Date.now();
+      const elapsed = now - lastPublishedEditMs;
+      if (elapsed >= LOCAL_EDIT_THROTTLE_MS) {
+        if (trailingEditTimer !== null) {
+          clearTimeout(trailingEditTimer);
+          trailingEditTimer = null;
+          hasPendingTrailingEdit = false;
+        }
+        publishLocalEdit();
+      } else {
+        hasPendingTrailingEdit = true;
+        if (trailingEditTimer === null) {
+          trailingEditTimer = setTimeout(() => {
+            trailingEditTimer = null;
+            if (hasPendingTrailingEdit) {
+              hasPendingTrailingEdit = false;
+              publishLocalEdit();
+            }
+          }, LOCAL_EDIT_THROTTLE_MS - elapsed);
+        }
+      }
+    };
+
+    ytext.observe(handleLocalEditForAwareness);
 
     let isBindingDestroyed = false;
     const safeDestroyBinding = () => {
@@ -213,6 +371,23 @@ export function useMonacoBinding(
     return () => {
       isCurrent = false;
 
+      if (rafId !== null && typeof window !== "undefined") {
+        window.cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+
+      if (idleTimerId !== null) {
+        clearTimeout(idleTimerId);
+        idleTimerId = null;
+      }
+
+      if (trailingEditTimer !== null) {
+        clearTimeout(trailingEditTimer);
+        trailingEditTimer = null;
+      }
+
+      ytext.unobserve(handleLocalEditForAwareness);
+
       if (awareness) {
         awareness.off("change", handleAwarenessChange);
       }
@@ -228,7 +403,7 @@ export function useMonacoBinding(
       setBinding(null);
       setIsBound(false);
     };
-  }, [editor, doc, provider, fieldName, user?.name, user?.color]);
+  }, [editor, doc, provider, fieldName]);
 
   return { binding, isBound };
 }

@@ -17,7 +17,7 @@ import type {
   UserRole,
   RunRecordDto,
 } from "@pairprep/shared";
-import { PARTICIPANT_PALETTE } from "@pairprep/shared";
+import { getParticipantColor } from "@pairprep/shared";
 import { Button } from "../components/ui/Button.js";
 import { Input } from "../components/ui/Input.js";
 import { Skeleton } from "../components/ui/Skeleton.js";
@@ -1589,22 +1589,14 @@ export default function RoomPage() {
                   currentMember?.displayName ||
                   guestName ||
                   "Participant",
-                color:
-                  PARTICIPANT_PALETTE[
-                    members.length > 0
-                      ? Math.max(
-                          0,
-                          members.findIndex((m) =>
-                            currentMember?.id
-                              ? m.id === currentMember.id
-                              : m.displayName ===
-                                (user?.displayName ||
-                                  currentMember?.displayName ||
-                                  guestName)
-                          )
-                        ) % PARTICIPANT_PALETTE.length
-                      : 0
-                  ] || (PARTICIPANT_PALETTE[0] as string),
+                color: getParticipantColor(
+                  currentMember?.memberId ||
+                    currentMember?.id ||
+                    user?.id ||
+                    guestName ||
+                    "Participant"
+                ),
+                memberId: currentMember?.memberId || currentMember?.id,
               }}
             />
           </Suspense>

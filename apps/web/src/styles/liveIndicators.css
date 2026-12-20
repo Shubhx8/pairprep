@@ -1,0 +1,55 @@
+/* Live change indicators (T13 / PRD LIVE-1..8) */
+
+@keyframes pairprep-remote-fade {
+  0% {
+    opacity: 1;
+  }
+  65% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Remote edit highlight decoration (normal animated fade over 2s) */
+.pairprep-remote-edit {
+  border-radius: 2px;
+  pointer-events: none;
+  animation: pairprep-remote-fade 2000ms ease-out forwards;
+}
+
+/* Static marker used when prefers-reduced-motion: reduce is active (no fade animation).
+   Does not depend on CSS animation so the global index.css 0.01ms rule cannot collapse it. */
+.pairprep-remote-edit--static {
+  border-radius: 2px;
+  pointer-events: none;
+  animation: none !important;
+  opacity: 1 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pairprep-remote-edit {
+    animation: none !important;
+    opacity: 1 !important;
+  }
+}
+
+/* Glyph margin bar + initial badge (LIVE-4) */
+.pairprep-remote-gutter {
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  width: 18px !important;
+  margin-left: 2px;
+  border-radius: 2px;
+  font-family: var(--font-sans);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.pairprep-remote-gutter::after {
+  line-height: 1;
+}

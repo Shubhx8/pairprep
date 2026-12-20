@@ -394,4 +394,27 @@ describe("MembersPanel component", () => {
     expect(screen.queryByTestId("kick-member-modal")).toBeNull();
     expect(onKickMember).not.toHaveBeenCalled();
   });
+
+  it("renders per-row Typing indicator and LIVE-3 typing summary footer", () => {
+    render(
+      <MembersPanel
+        members={sampleMembers}
+        currentMember={currentMember}
+        isLocalConnected={true}
+        onlineCount={2}
+        totalMembersCount={3}
+        isMemberOnline={(m) => m.isOnline === true}
+        isOpen={true}
+        onToggle={vi.fn()}
+        typingMemberIds={new Set(["mem-2"])}
+        typingMemberNames={["Bob Candidate", "Charlie Observer"]}
+      />
+    );
+
+    expect(screen.getByTestId("participant-typing-mem-2")).toHaveTextContent("Typing…");
+    expect(screen.queryByTestId("participant-typing-mem-1")).toBeNull();
+    expect(screen.getByTestId("members-typing-indicator")).toHaveTextContent(
+      "Bob Candidate and Charlie Observer are typing"
+    );
+  });
 });

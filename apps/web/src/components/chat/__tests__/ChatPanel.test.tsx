@@ -1554,4 +1554,48 @@ describe("ChatPanel component", () => {
       vi.useRealTimers();
     }
   });
+
+  it("renders LIVE-3 typing indicator in chat footer and hides it when empty", () => {
+    const { rerender } = render(
+      <ChatPanel
+        messages={sampleMessages}
+        currentUserId={currentUserId}
+        isOpen={true}
+        onToggle={onToggleMock}
+        onSendMessage={onSendMessageMock}
+        connectionStatus="connected"
+        isRateLimited={false}
+        rateLimitCountdown={0}
+        isRoomEnded={false}
+        isLoadingHistory={false}
+        loadHistoryError={null}
+        hasEarlierMessages={false}
+        typingMemberNames={["Meera"]}
+      />
+    );
+
+    expect(screen.getByTestId("chat-typing-indicator")).toHaveTextContent(
+      "Meera is typing"
+    );
+
+    rerender(
+      <ChatPanel
+        messages={sampleMessages}
+        currentUserId={currentUserId}
+        isOpen={true}
+        onToggle={onToggleMock}
+        onSendMessage={onSendMessageMock}
+        connectionStatus="connected"
+        isRateLimited={false}
+        rateLimitCountdown={0}
+        isRoomEnded={false}
+        isLoadingHistory={false}
+        loadHistoryError={null}
+        hasEarlierMessages={false}
+        typingMemberNames={[]}
+      />
+    );
+
+    expect(screen.queryByTestId("chat-typing-indicator")).toBeNull();
+  });
 });

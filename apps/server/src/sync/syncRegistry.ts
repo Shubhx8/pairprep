@@ -108,6 +108,7 @@ export class SyncRegistry {
     }
   >();
   private isShuttingDownState = false;
+  private backpressureReleasedHook: ((roomId: string) => void) | null = null;
 
   private makeKey(roomId: string, socketId: string): string {
     return `${roomId}:${socketId}`;
@@ -1112,15 +1113,24 @@ export class SyncRegistry {
   }
 
   /**
+   * Registers a callback fired when a room transitions out of transient persistence backpressure
+   * so writable connections can be sent a server-initiated SyncStep1 resync.
+   */
+  setBackpressureReleasedHook(hook: ((roomId: string) => void) | null): void {
+    this.backpressureReleasedHook = hook;
+  }
+
+  /**
    * Engages or releases persistence backpressure for a room.
    * When engaged or released, recalculates effective read-only state for every connection.
    * Never blindly clears readOnly = false.
    */
   setRoomBackpressure(roomId: string, backpressured: boolean): void {
+    let released = false;
     if (backpressured) {
       this.backpressuredRooms.add(roomId);
     } else {
-      this.backpressuredRooms.delete(roomId);
+      released = this.backpressuredRooms.delete(roomId);
     }
 
     const sockets = this.roomActiveSockets.get(roomId);
@@ -1132,6 +1142,41 @@ export class SyncRegistry {
         }
       }
     }
+
+    if (released && this.backpressureReleasedHook) {
+      this.backpressureReleasedHook(roomId);
+    }
+  }
+
+  /**
+   * Returns active writable (non-readOnly) connections for a room.
+   */
+  getWritableConnectionsForRoom(roomId: string): ActiveConnection[] {
+    const result: ActiveConnection[] = [];
+    const sockets = this.roomActiveSockets.get(roomId);
+    if (!sockets) return result;
+    for (const socketId of sockets) {
+      const active = this.activeConnections.get(this.makeKey(roomId, socketId));
+      if (active && !active.connection.readOnly) {
+        result.push(active);
+      }
+    }
+    return result;
+  }
+
+  /**
+   * Checks if a room is permanently read-only (shutdown/ended/2 MB cap),
+   * excluding transient persistence backpressure.
+   */
+  isRoomPermanentlyReadOnly(roomId: string): boolean {
+    if (this.isShuttingDownState || this.readOnlyRooms.has(roomId)) {
+      return true;
+    }
+    const roomMeta = this.roomMetadata.get(roomId);
+    if (roomMeta && (roomMeta.status === "ended" || roomMeta.status === "archived")) {
+      return true;
+    }
+    return false;
   }
 
   /**

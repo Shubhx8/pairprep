@@ -147,16 +147,17 @@ describe("T07 Persistence Retry & Snapshot Consistency Hardening (Commit 5)", ()
       queueUpdate(roomId, "author2", bin2, doc);
       queueUpdate(roomId, "author3", bin3, doc);
 
-      // Mock DocUpdateModel.create to succeed on the 1st call, but fail on the 2nd call
-      let callCount = 0;
-      const originalCreate = DocUpdateModel.create.bind(DocUpdateModel);
-      vi.spyOn(DocUpdateModel, "create").mockImplementation(
-        async (...args: unknown[]) => {
-          callCount++;
-          if (callCount === 2) {
-            throw new Error("Simulated partial write failure on item 2");
+      // Mock DocUpdateModel.insertMany to commit the 1st item (partial write) and fail on item 2
+      const originalInsertMany = DocUpdateModel.insertMany.bind(DocUpdateModel);
+      vi.spyOn(DocUpdateModel, "insertMany").mockImplementationOnce(
+        async (docs: unknown) => {
+          const items = Array.isArray(docs) ? docs : [docs];
+          if (items.length > 0) {
+            await originalInsertMany([items[0]] as Parameters<
+              typeof DocUpdateModel.insertMany
+            >[0]);
           }
-          return originalCreate(...(args as Parameters<typeof DocUpdateModel.create>));
+          throw new Error("Simulated partial write failure on item 2");
         }
       );
 
@@ -200,17 +201,19 @@ describe("T07 Persistence Retry & Snapshot Consistency Hardening (Commit 5)", ()
 
       // Simulate ambiguous write: record is actually written, but MongoDB client receives timeout
       let simulatedTimeoutOnce = false;
-      const originalCreate = DocUpdateModel.create.bind(DocUpdateModel);
-      vi.spyOn(DocUpdateModel, "create").mockImplementation(
+      const originalInsertMany = DocUpdateModel.insertMany.bind(DocUpdateModel);
+      vi.spyOn(DocUpdateModel, "insertMany").mockImplementation(
         async (...args: unknown[]) => {
-          await originalCreate(...(args as Parameters<typeof DocUpdateModel.create>));
+          const result = await originalInsertMany(
+            ...(args as Parameters<typeof DocUpdateModel.insertMany>)
+          );
           if (!simulatedTimeoutOnce) {
             simulatedTimeoutOnce = true;
             throw new Error(
               "MongoNetworkTimeoutError: connection timed out waiting for write ack"
             );
           }
-          return originalCreate(...(args as Parameters<typeof DocUpdateModel.create>));
+          return result;
         }
       );
 
@@ -292,7 +295,7 @@ describe("T07 Persistence Retry & Snapshot Consistency Hardening (Commit 5)", ()
       queueUpdate(roomId, "author_pres", Y.encodeStateAsUpdate(doc), doc);
 
       const spy = vi
-        .spyOn(DocUpdateModel, "create")
+        .spyOn(DocUpdateModel, "insertMany")
         .mockRejectedValueOnce(new Error("Transient write failure"));
 
       await expect(flushRoom(roomId)).rejects.toThrow("Transient write failure");
@@ -576,7 +579,7 @@ describe("T07 Persistence Retry & Snapshot Consistency Hardening (Commit 5)", ()
       const doc = new Y.Doc();
       queueUpdate(roomId, "user_fail", new Uint8Array([1, 2, 3]), doc);
 
-      vi.spyOn(DocUpdateModel, "create").mockRejectedValue(
+      vi.spyOn(DocUpdateModel, "insertMany").mockRejectedValue(
         new Error("Fatal disk write error")
       );
 

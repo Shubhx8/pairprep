@@ -1,19 +1,24 @@
+// Quiet expected pino noise during high-concurrency fuzz trials (never affects prod logging).
+// Dynamic imports below ensure LOG_LEVEL is set before logger.ts is evaluated in ESM.
+process.env["LOG_LEVEL"] = process.env["LOG_LEVEL"] || "error";
+
 import { createServer, type Server as HttpServer } from "node:http";
 import mongoose from "mongoose";
 import * as Y from "yjs";
 import WebSocket from "ws";
 import { HocuspocusProvider, HocuspocusProviderWebsocket } from "@hocuspocus/provider";
-import { config } from "../../apps/server/src/config.js";
-import "../../apps/server/src/models/index.js";
-import { docSnapshotRepo } from "../../apps/server/src/repos/docSnapshotRepo.js";
-import { docUpdateRepo } from "../../apps/server/src/repos/docUpdateRepo.js";
-import { ConnectionRateLimiter } from "../../apps/server/src/sync/connectionRateLimiter.js";
-import {
-  attachSyncServer,
-  createSyncServer,
-  type SyncServerInstance,
-} from "../../apps/server/src/sync/hocuspocus.js";
-import { syncRegistry } from "../../apps/server/src/sync/syncRegistry.js";
+import type { SyncServerInstance } from "../../apps/server/src/sync/hocuspocus.js";
+
+const { config } = await import("../../apps/server/src/config.js");
+await import("../../apps/server/src/models/index.js");
+const { docSnapshotRepo } =
+  await import("../../apps/server/src/repos/docSnapshotRepo.js");
+const { docUpdateRepo } = await import("../../apps/server/src/repos/docUpdateRepo.js");
+const { ConnectionRateLimiter } =
+  await import("../../apps/server/src/sync/connectionRateLimiter.js");
+const { attachSyncServer, createSyncServer } =
+  await import("../../apps/server/src/sync/hocuspocus.js");
+const { syncRegistry } = await import("../../apps/server/src/sync/syncRegistry.js");
 
 /**
  * Seeded Mulberry32 PRNG for deterministic, replayable fuzz trials.
@@ -93,13 +98,19 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function waitForProviderSync(
   provider: HocuspocusProvider,
-  timeoutMs = 15_000
+  timeoutMs = 15_000,
+  label = "provider"
 ): Promise<void> {
   if (provider.isSynced) return;
   await new Promise<void>((resolve, reject) => {
     const timer = setTimeout(() => {
       provider.off("synced", onSync);
-      reject(new Error(`Timed out waiting for provider sync after ${timeoutMs}ms`));
+      const wsStatus = provider.configuration.websocketProvider?.status ?? "unknown";
+      reject(
+        new Error(
+          `Timed out waiting for provider sync after ${timeoutMs}ms (${label}, isSynced=${provider.isSynced}, wsStatus=${wsStatus})`
+        )
+      );
     }, timeoutMs);
     const onSync = () => {
       if (provider.isSynced) {
@@ -176,12 +187,17 @@ async function runSingleTrial(params: {
         websocketProvider: ws,
         name: roomId,
         document: doc,
+        token: `fuzz-${params.trialIndex}-${c}`,
       });
       provider.attach();
       handles.push({ ws, provider, doc, connected: true });
     }
 
-    await Promise.all(handles.map((h) => waitForProviderSync(h.provider)));
+    await Promise.all(
+      handles.map((h, c) =>
+        waitForProviderSync(h.provider, 15_000, `trial=${params.trialIndex} c=${c} init`)
+      )
+    );
 
     const endAt = Date.now() + params.durationMs;
     const pasteBlocks = [
@@ -204,7 +220,11 @@ async function runSingleTrial(params: {
         } else if (roll < 0.18 && !h.connected) {
           h.ws.connect();
           h.connected = true;
-          await waitForProviderSync(h.provider, 10_000).catch(() => {});
+          await waitForProviderSync(
+            h.provider,
+            10_000,
+            `trial=${params.trialIndex} c=${cIdx} reconnect`
+          ).catch(() => {});
         } else if (roll < 0.32 && len > 8) {
           const pos = Math.floor(rand() * (len - 1));
           const delLen = 1 + Math.floor(rand() * Math.min(10, len - pos));
@@ -228,14 +248,37 @@ async function runSingleTrial(params: {
 
     await Promise.all(workers);
 
-    // Reconnect any disconnected clients and wait deterministically for full convergence
+    // Reconnect any disconnected clients and wait deterministically for full convergence.
+    // Check actual websocket status too, because an async close can flip status back to
+    // "disconnected" right around endAt even when h.connected was already set to true.
     for (const h of handles) {
-      if (!h.connected) {
-        h.ws.connect();
+      if (!h.connected || h.ws.status === "disconnected") {
         h.connected = true;
+        h.ws.connect();
       }
     }
-    await Promise.all(handles.map((h) => waitForProviderSync(h.provider, 15_000)));
+    await Promise.all(
+      handles.map(async (h, c) => {
+        if (!h.provider.isSynced && h.ws.status === "disconnected") {
+          h.ws.connect();
+        }
+        try {
+          await waitForProviderSync(
+            h.provider,
+            15_000,
+            `trial=${params.trialIndex} c=${c} final`
+          );
+        } catch {
+          // One clean reconnect attempt in case close event raced with final connect()
+          h.ws.connect();
+          await waitForProviderSync(
+            h.provider,
+            15_000,
+            `trial=${params.trialIndex} c=${c} final-retry`
+          );
+        }
+      })
+    );
 
     const { converged, texts } = await waitUntilAllConverged(
       handles.map((h) => h.doc),
@@ -373,8 +416,9 @@ async function main(): Promise<void> {
     }
 
     const elapsedSec = ((Date.now() - startMs) / 1000).toFixed(2);
+    const passed = args.trials - divergences;
     console.log(
-      `[test:fuzz] summary: ${divergences} divergences in ${args.trials - divergences} of ${args.trials} trials (totalOps=${totalOps}, elapsed=${elapsedSec}s, baseSeed=${args.seed})`
+      `[test:fuzz] summary: ${divergences} divergence(s) across ${args.trials} trials (${passed}/${args.trials} passed, totalOps=${totalOps}, elapsed=${elapsedSec}s, baseSeed=${args.seed})`
     );
 
     if (failures.length > 0) {

@@ -1,0 +1,47 @@
+name: Nightly Yjs Convergence Fuzz
+
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fuzz:
+    name: 100-Trial Real-Stack Yjs Convergence Fuzz
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+
+    services:
+      mongodb:
+        image: mongo:7.0
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --eval 'db.runCommand({ ping: 1 })' || exit 1"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build shared workspace
+        run: npm run build:shared
+
+      - name: Run 100-trial convergence fuzz (60s per trial, concurrency 5)
+        env:
+          MONGODB_URI: "mongodb://127.0.0.1:27017/pairprep_fuzz"
+        run: npm run test:fuzz -- --trials=100 --duration-ms=60000 --concurrency=5

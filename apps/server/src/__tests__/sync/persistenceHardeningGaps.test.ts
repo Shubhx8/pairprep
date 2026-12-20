@@ -114,7 +114,7 @@ describe("T07 Persistence Hardening Verification Gaps (Commit 5 Corrective)", ()
       expect(countBefore).toBe(10);
 
       // 2. Pause the MongoDB flush for snapshot using a deferred barrier
-      let resumeFlush: () => void = () => { };
+      let resumeFlush: () => void = () => {};
       const pausePromise = new Promise<void>((resolve) => {
         resumeFlush = resolve;
       });
@@ -667,8 +667,8 @@ describe("T07 Persistence Hardening Verification Gaps (Commit 5 Corrective)", ()
       expect(syncRegistry.isRoomBackpressured(roomId)).toBe(false);
 
       // 2. Begin a flush and keep it in-flight using a deferred promise
-      let releaseFlush: () => void = () => { };
-      let flushStarted: () => void = () => { };
+      let releaseFlush: () => void = () => {};
+      let flushStarted: () => void = () => {};
       const flushStartedPromise = new Promise<void>((resolve) => {
         flushStarted = resolve;
       });
@@ -800,7 +800,7 @@ describe("T07 Persistence Hardening Verification Gaps (Commit 5 Corrective)", ()
       providers.length = 0;
       wsProviders.length = 0;
       if (syncServer) {
-        await syncServer.drainAndShutdown({ drainTimeoutMs: 1000 }).catch(() => { });
+        await syncServer.drainAndShutdown({ drainTimeoutMs: 1000 }).catch(() => {});
         syncServer = null;
       }
       if (httpServer) {
@@ -868,11 +868,11 @@ describe("T07 Persistence Hardening Verification Gaps (Commit 5 Corrective)", ()
       });
 
       // 6. Set up snapshot barrier hook to pause right before state capture
-      let barrierReached: () => void = () => { };
+      let barrierReached: () => void = () => {};
       const barrierReachedPromise = new Promise<void>((r) => {
         barrierReached = r;
       });
-      let resumeBarrier: () => void = () => { };
+      let resumeBarrier: () => void = () => {};
       const resumeBarrierPromise = new Promise<void>((r) => {
         resumeBarrier = r;
       });
@@ -959,7 +959,7 @@ describe("T07 Persistence Hardening Verification Gaps (Commit 5 Corrective)", ()
     }, 15000);
 
     it("rejects real WebSocket edit before Yjs application when queue capacity is saturated and preserves awareness/read-only", async () => {
-      let pauseBarrierResolve: () => void = () => { };
+      let pauseBarrierResolve: () => void = () => {};
       const pauseBarrierPromise = new Promise<void>((r) => {
         pauseBarrierResolve = r;
       });

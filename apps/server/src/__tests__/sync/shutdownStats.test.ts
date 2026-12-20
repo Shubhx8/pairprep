@@ -272,7 +272,7 @@ describe("T07 Sync Statistics & Graceful Shutdown Drain", () => {
 
       // Instrument DocUpdateModel.create to hold flush while asserting physical capacity release
       let writeStarted = false;
-      let releaseBarrier: () => void = () => { };
+      let releaseBarrier: () => void = () => {};
       const barrier = new Promise<void>((r) => {
         releaseBarrier = r;
       });
@@ -769,7 +769,7 @@ describe("T07 Sync Statistics & Graceful Shutdown Drain", () => {
 
       // Set barrier on DocUpdateModel.create during Alice's disconnect flush
       let aliceWriteStarted = false;
-      let releaseBarrier: () => void = () => { };
+      let releaseBarrier: () => void = () => {};
       const barrier = new Promise<void>((r) => {
         releaseBarrier = r;
       });

@@ -146,6 +146,7 @@ test.describe("Live Change Indicators (T13 / LIVE-1..8)", () => {
     browser,
     baseURL,
   }) => {
+    test.setTimeout(60_000);
     await ensureDbAvailable();
     const { hostPage, guestPage, cleanup } = await setupTwoParticipants(
       browser,
@@ -178,6 +179,21 @@ test.describe("Live Change Indicators (T13 / LIVE-1..8)", () => {
         { timeout: 3500 }
       );
 
+      // Read Rohan's exact Okabe-Ito color from awareness CSS to verify LIVE-1 highlight color
+      const rohanColorRgb = await hostPage.evaluate(() => {
+        const css =
+          document.querySelector('style[data-pairprep-awareness="true"]')?.textContent ??
+          "";
+        const match = css.match(/border-left:\s*2px solid (#[0-9a-fA-F]{6})/);
+        if (!match) return null;
+        const hex = match[1]!.slice(1);
+        const r = parseInt(hex.slice(0, 2), 16);
+        const g = parseInt(hex.slice(2, 4), 16);
+        const b = parseInt(hex.slice(4, 6), 16);
+        return `rgb(${r}, ${g}, ${b})`;
+      });
+      expect(rohanColorRgb).not.toBeNull();
+
       // 3. Measure 6 keystrokes for LIVE-1 P95 <= 200ms
       const samples: number[] = [];
       for (const ch of ["a", "b", "c", "d", "e", "f"]) {
@@ -185,6 +201,12 @@ test.describe("Live Change Indicators (T13 / LIVE-1..8)", () => {
           await guestPage.keyboard.type(ch);
         });
         samples.push(latency);
+        // Verify highlight decoration carries Rohan's exact author color
+        const highlightBorderColor = await hostPage
+          .locator(".monaco-editor .pairprep-remote-edit")
+          .first()
+          .evaluate((el) => getComputedStyle(el).borderBottomColor);
+        expect(highlightBorderColor).toBe(rohanColorRgb);
         // Confirm typing indicators appeared in Members panel immediately
         await expect(hostPage.getByTestId("members-typing-indicator")).toContainText(
           "Rohan Peer is typing",
@@ -196,7 +218,7 @@ test.describe("Live Change Indicators (T13 / LIVE-1..8)", () => {
         ).toBeAttached({ timeout: 1000 });
         await expect(
           hostPage.locator(".monaco-editor .pairprep-remote-edit")
-        ).toHaveCount(0, { timeout: 3200 });
+        ).toHaveCount(0, { timeout: 3000 });
       }
 
       samples.sort((a, b) => a - b);
@@ -296,6 +318,31 @@ test.describe("Live Change Indicators (T13 / LIVE-1..8)", () => {
       });
       expect(beforeOffset).toBeGreaterThan(0);
 
+      // Capture TARGET_SENTINEL viewport position, line number, and vertical scrollbar offset
+      const beforeViewport = await hostPage.evaluate(() => {
+        const lines = Array.from(document.querySelectorAll(".monaco-editor .view-line"));
+        const sentinelLine = lines.find((el) =>
+          el.textContent?.includes("TARGET_SENTINEL")
+        );
+        const sentinelTop = sentinelLine?.getBoundingClientRect().top ?? -1;
+        const lineNumEls = Array.from(
+          document.querySelectorAll(".monaco-editor .margin-view-overlays .line-numbers")
+        );
+        const matchingNum = lineNumEls.find(
+          (el) => Math.abs(el.getBoundingClientRect().top - sentinelTop) <= 4
+        );
+        const slider = document.querySelector(
+          ".monaco-editor .scrollbar.vertical .slider"
+        );
+        return {
+          sentinelTop,
+          lineNumber: matchingNum ? parseInt(matchingNum.textContent || "0", 10) : -1,
+          sliderTop: slider?.getBoundingClientRect().top ?? -1,
+        };
+      });
+      expect(beforeViewport.sentinelTop).toBeGreaterThanOrEqual(0);
+      expect(beforeViewport.lineNumber).toBe(20);
+
       // Peer inserts 10 lines at the very top (line 1)
       await guestPage.evaluate(() => {
         const sync = (
@@ -325,8 +372,48 @@ test.describe("Live Change Indicators (T13 / LIVE-1..8)", () => {
         )
         .toContain("// top");
 
-      // Viewport must NOT have jumped: TARGET_SENTINEL stays visible on Host
+      // Viewport must NOT have jumped: TARGET_SENTINEL stays anchored (<= 2px)
+      // while its line number shifts 20 -> 30 and the vertical scroll thumb moves down to compensate
       await expect(hostPage.locator(".monaco-editor")).toContainText("TARGET_SENTINEL");
+      await expect
+        .poll(async () =>
+          hostPage.evaluate(() => {
+            const lines = Array.from(
+              document.querySelectorAll(".monaco-editor .view-line")
+            );
+            const sentinelLine = lines.find((el) =>
+              el.textContent?.includes("TARGET_SENTINEL")
+            );
+            return sentinelLine?.getBoundingClientRect().top ?? -1;
+          })
+        )
+        .toBeGreaterThanOrEqual(0);
+      const afterViewport = await hostPage.evaluate(() => {
+        const lines = Array.from(document.querySelectorAll(".monaco-editor .view-line"));
+        const sentinelLine = lines.find((el) =>
+          el.textContent?.includes("TARGET_SENTINEL")
+        );
+        const sentinelTop = sentinelLine?.getBoundingClientRect().top ?? -1;
+        const lineNumEls = Array.from(
+          document.querySelectorAll(".monaco-editor .margin-view-overlays .line-numbers")
+        );
+        const matchingNum = lineNumEls.find(
+          (el) => Math.abs(el.getBoundingClientRect().top - sentinelTop) <= 4
+        );
+        const slider = document.querySelector(
+          ".monaco-editor .scrollbar.vertical .slider"
+        );
+        return {
+          sentinelTop,
+          lineNumber: matchingNum ? parseInt(matchingNum.textContent || "0", 10) : -1,
+          sliderTop: slider?.getBoundingClientRect().top ?? -1,
+        };
+      });
+      expect(
+        Math.abs(afterViewport.sentinelTop - beforeViewport.sentinelTop)
+      ).toBeLessThanOrEqual(2);
+      expect(afterViewport.lineNumber).toBe(30);
+      expect(afterViewport.sliderTop).toBeGreaterThan(beforeViewport.sliderTop);
 
       // Type "X" on Host — must land right inside TARGET_SENTINEL (same text position!)
       await hostPage.keyboard.type("X");
@@ -387,9 +474,12 @@ test.describe("Live Change Indicators (T13 / LIVE-1..8)", () => {
       await guestPage.keyboard.type("hello");
 
       // Reduced motion uses static marker class with no fade animation
-      await expect(
-        hostPage.locator(".monaco-editor .pairprep-remote-edit--static").first()
-      ).toBeAttached({ timeout: 5000 });
+      const staticMarker = hostPage
+        .locator(".monaco-editor .pairprep-remote-edit--static")
+        .first();
+      await expect(staticMarker).toBeAttached({ timeout: 5000 });
+      await expect(staticMarker).toHaveCSS("animation-name", "none");
+      await expect(staticMarker).toHaveCSS("opacity", "1");
       await expect(hostPage.getByTestId("live-edit-announcer")).toContainText(
         "Rohan Peer edited line 1",
         { timeout: 5000 }
@@ -398,7 +488,7 @@ test.describe("Live Change Indicators (T13 / LIVE-1..8)", () => {
       // Clear before bulk paste test
       await expect(
         hostPage.locator(".monaco-editor .pairprep-remote-edit--static")
-      ).toHaveCount(0, { timeout: 3200 });
+      ).toHaveCount(0, { timeout: 3000 });
 
       // LIVE-8: Paste 40 lines -> single bulk notice, zero range flash decorations
       await guestPage.evaluate(() => {
@@ -418,7 +508,48 @@ test.describe("Live Change Indicators (T13 / LIVE-1..8)", () => {
       await expect(
         hostPage.locator(".monaco-editor .pairprep-remote-edit--static")
       ).toHaveCount(0);
-      await expect(hostPage.getByTestId("bulk-edit-jump-button")).toBeVisible();
+      const jumpBtn = hostPage.getByTestId("bulk-edit-jump-button");
+      await expect(jumpBtn).toBeVisible();
+
+      // Scroll Host away to the bottom (wait for Monaco to actually scroll), then click Jump
+      const sliderAtTop = await hostPage.evaluate(() => {
+        const slider = document.querySelector(
+          ".monaco-editor .scrollbar.vertical .slider"
+        );
+        return slider?.getBoundingClientRect().top ?? -1;
+      });
+      await hostPage.locator(".monaco-editor textarea.inputarea").focus();
+      await hostPage.keyboard.press("Control+End");
+      await expect
+        .poll(async () =>
+          hostPage.evaluate(() => {
+            const slider = document.querySelector(
+              ".monaco-editor .scrollbar.vertical .slider"
+            );
+            return slider?.getBoundingClientRect().top ?? -1;
+          })
+        )
+        .toBeGreaterThan(sliderAtTop);
+      const sliderAfterEnd = await hostPage.evaluate(() => {
+        const slider = document.querySelector(
+          ".monaco-editor .scrollbar.vertical .slider"
+        );
+        return slider?.getBoundingClientRect().top ?? -1;
+      });
+      await jumpBtn.click();
+      await expect
+        .poll(async () =>
+          hostPage.evaluate(() => {
+            const slider = document.querySelector(
+              ".monaco-editor .scrollbar.vertical .slider"
+            );
+            return slider?.getBoundingClientRect().top ?? -1;
+          })
+        )
+        .toBeLessThan(sliderAfterEnd);
+      await expect(hostPage.locator(".monaco-editor")).toContainText("print('bulk')", {
+        timeout: 5000,
+      });
 
       // LIVE-7: Toggle highlights off -> subsequent peer edits do not flash
       const toggle = hostPage.getByTestId("toggle-live-highlights");

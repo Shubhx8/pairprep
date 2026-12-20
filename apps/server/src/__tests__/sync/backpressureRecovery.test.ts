@@ -353,7 +353,7 @@ describe("Sync Backpressure Recovery & Batched insertMany Regression", () => {
       releaseDb();
       insertManySpy.mockRestore();
     }
-  });
+  }, 15_000);
 
   it("re-throws non-11000 MongoBulkWriteError and reconciles matching code 11000 duplicate-key errors", async () => {
     const roomId = "507f1f77bcf86cd799439099";

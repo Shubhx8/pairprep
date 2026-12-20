@@ -1,6 +1,6 @@
 import type { Socket } from "socket.io";
 import {
-  PARTICIPANT_PALETTE,
+  getParticipantColor,
   type UserRole,
   type PresenceMemberDto,
 } from "@pairprep/shared";
@@ -55,13 +55,7 @@ export class RoomPresenceTracker {
    * Assigns a deterministic color from PARTICIPANT_PALETTE based on string hash.
    */
   public static getDeterministicColor(identifier: string): string {
-    let hash = 0;
-    for (let i = 0; i < identifier.length; i++) {
-      hash = (hash << 5) - hash + identifier.charCodeAt(i);
-      hash |= 0;
-    }
-    const index = Math.abs(hash) % PARTICIPANT_PALETTE.length;
-    return PARTICIPANT_PALETTE[index] || "#3b82f6";
+    return getParticipantColor(identifier);
   }
 
   /**

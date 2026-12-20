@@ -695,6 +695,31 @@ export async function flushRoom(roomId: string, forceSnapshot = false): Promise<
   }
 }
 
+interface BulkWriteErrorEntry {
+  code?: number;
+  index?: number;
+}
+
+function extractBulkWriteErrors(err: unknown): BulkWriteErrorEntry[] | null {
+  if (!err || typeof err !== "object") return null;
+  if (
+    "writeErrors" in err &&
+    Array.isArray((err as { writeErrors?: unknown }).writeErrors)
+  ) {
+    return (err as { writeErrors: BulkWriteErrorEntry[] }).writeErrors;
+  }
+  if (
+    "result" in err &&
+    (err as { result?: unknown }).result &&
+    typeof (err as { result: unknown }).result === "object" &&
+    "writeErrors" in (err as { result: Record<string, unknown> }).result &&
+    Array.isArray((err as { result: { writeErrors?: unknown } }).result.writeErrors)
+  ) {
+    return (err as { result: { writeErrors: BulkWriteErrorEntry[] } }).result.writeErrors;
+  }
+  return null;
+}
+
 /**
  * Internal locked flush implementation: assumes caller holds roomMutex.
  * Assigns sequence numbers stably, reconciles existing DB records to guarantee
@@ -908,49 +933,59 @@ async function flushRoomLocked(roomId: string, forceSnapshot = false): Promise<v
         rootLogger.info({ roomId }, "Aborting DocUpdate insertion: room was deleted");
         return;
       }
-      for (const item of toInsert) {
-        if (
-          syncRegistry.isRoomDeleted(roomId) ||
-          !roomMutationBarrier.isRoomOpen(roomId)
-        ) {
-          return;
+      try {
+        await DocUpdateModel.insertMany(toInsert, { ordered: false });
+      } catch (bulkErr: unknown) {
+        // Under mongoose@9 / mongodb@7, unordered bulk insert failures surface as
+        // MongoBulkWriteError with a writeErrors array (partial non-failing inserts may succeed).
+        const writeErrors = extractBulkWriteErrors(bulkErr);
+        if (!writeErrors || writeErrors.length === 0) {
+          throw bulkErr;
         }
-        try {
-          await DocUpdateModel.create({
-            roomId,
-            seq: item.seq,
-            authorId: item.authorId,
-            update: item.update,
-            size: item.size,
-            ts: item.ts,
-          });
-        } catch (createErr: unknown) {
-          const isDupKey =
-            typeof createErr === "object" &&
-            createErr !== null &&
-            "code" in createErr &&
-            (createErr as { code?: number }).code === 11000;
 
-          if (isDupKey) {
-            const existingRec = await DocUpdateModel.findOne({
-              roomId,
-              seq: item.seq,
-            }).exec();
-            if (existingRec) {
-              const itemBuf = Buffer.from(item.update);
-              const isMatch =
-                existingRec.authorId === item.authorId &&
-                Buffer.compare(existingRec.update, itemBuf) === 0;
-              if (!isMatch) {
-                throw new Error(
-                  `Consistency failure: conflicting record in roomId=${roomId} at seq=${item.seq}`
-                );
-              }
-              // Matching duplicate: reconciled successfully
-              continue;
-            }
+        // Re-throw immediately if ANY write error is not a duplicate key (11000)
+        // so failed writes are never silently dropped.
+        for (const we of writeErrors) {
+          if (we.code !== 11000) {
+            throw bulkErr;
           }
-          throw createErr;
+        }
+
+        const dupSeqs = writeErrors
+          .map((we) =>
+            typeof we.index === "number" ? toInsert[we.index]?.seq : undefined
+          )
+          .filter((seq): seq is number => seq !== undefined);
+
+        const existingDups =
+          dupSeqs.length > 0
+            ? await DocUpdateModel.find({
+                roomId,
+                seq: { $in: dupSeqs },
+              }).exec()
+            : [];
+        const dupMap = new Map<number, IDocUpdate>();
+        for (const d of existingDups) {
+          dupMap.set(d.seq, d);
+        }
+
+        for (const we of writeErrors) {
+          const item = typeof we.index === "number" ? toInsert[we.index] : undefined;
+          if (!item) {
+            throw bulkErr;
+          }
+          const existingRec = dupMap.get(item.seq);
+          if (!existingRec) {
+            throw bulkErr;
+          }
+          const isMatch =
+            existingRec.authorId === item.authorId &&
+            Buffer.compare(existingRec.update, item.update) === 0;
+          if (!isMatch) {
+            throw new Error(
+              `Consistency failure: conflicting record in roomId=${roomId} at seq=${item.seq}`
+            );
+          }
         }
       }
     }

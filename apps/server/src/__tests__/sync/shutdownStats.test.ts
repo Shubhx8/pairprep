@@ -277,16 +277,21 @@ describe("T07 Sync Statistics & Graceful Shutdown Drain", () => {
         releaseBarrier = r;
       });
 
-      const origCreate = DocUpdateModel.create.bind(DocUpdateModel);
+      const origInsertMany = DocUpdateModel.insertMany.bind(DocUpdateModel) as (
+        docs: unknown,
+        options?: unknown
+      ) => Promise<unknown>;
       const writeSpy = vi
-        .spyOn(DocUpdateModel, "create")
+        .spyOn(
+          DocUpdateModel as unknown as {
+            insertMany: (docs: unknown, options?: unknown) => Promise<unknown>;
+          },
+          "insertMany"
+        )
         .mockImplementation(async (docs: unknown, options?: unknown) => {
           writeStarted = true;
           await barrier;
-          return origCreate(
-            docs as Parameters<typeof origCreate>[0],
-            options as Parameters<typeof origCreate>[1]
-          );
+          return origInsertMany(docs, options);
         });
 
       try {
@@ -376,9 +381,17 @@ describe("T07 Sync Statistics & Graceful Shutdown Drain", () => {
 
       // Force persistence failure on disconnect once, then allow retry to succeed
       let hasFailed = false;
-      const origCreate = DocUpdateModel.create.bind(DocUpdateModel);
+      const origInsertMany = DocUpdateModel.insertMany.bind(DocUpdateModel) as (
+        docs: unknown,
+        options?: unknown
+      ) => Promise<unknown>;
       const writeSpy = vi
-        .spyOn(DocUpdateModel, "create")
+        .spyOn(
+          DocUpdateModel as unknown as {
+            insertMany: (docs: unknown, options?: unknown) => Promise<unknown>;
+          },
+          "insertMany"
+        )
         .mockImplementation(async (docs: unknown, options?: unknown) => {
           if (!hasFailed) {
             hasFailed = true;
@@ -386,10 +399,7 @@ describe("T07 Sync Statistics & Graceful Shutdown Drain", () => {
               "Simulated transient database write failure during disconnect"
             );
           }
-          return origCreate(
-            docs as Parameters<typeof origCreate>[0],
-            options as Parameters<typeof origCreate>[1]
-          );
+          return origInsertMany(docs, options);
         });
 
       try {
@@ -555,18 +565,23 @@ describe("T07 Sync Statistics & Graceful Shutdown Drain", () => {
 
       // Force initial disconnect flush to fail
       let initialFailed = false;
-      const origCreate = DocUpdateModel.create.bind(DocUpdateModel);
+      const origInsertMany = DocUpdateModel.insertMany.bind(DocUpdateModel) as (
+        docs: unknown,
+        options?: unknown
+      ) => Promise<unknown>;
       const writeSpy = vi
-        .spyOn(DocUpdateModel, "create")
+        .spyOn(
+          DocUpdateModel as unknown as {
+            insertMany: (docs: unknown, options?: unknown) => Promise<unknown>;
+          },
+          "insertMany"
+        )
         .mockImplementation(async (docs: unknown, options?: unknown) => {
           if (!initialFailed) {
             initialFailed = true;
             throw new Error("Initial flush error triggering retry");
           }
-          return origCreate(
-            docs as Parameters<typeof origCreate>[0],
-            options as Parameters<typeof origCreate>[1]
-          );
+          return origInsertMany(docs, options);
         });
 
       try {
@@ -759,16 +774,21 @@ describe("T07 Sync Statistics & Graceful Shutdown Drain", () => {
         releaseBarrier = r;
       });
 
-      const origCreate = DocUpdateModel.create.bind(DocUpdateModel);
+      const origInsertMany = DocUpdateModel.insertMany.bind(DocUpdateModel) as (
+        docs: unknown,
+        options?: unknown
+      ) => Promise<unknown>;
       const writeSpy = vi
-        .spyOn(DocUpdateModel, "create")
+        .spyOn(
+          DocUpdateModel as unknown as {
+            insertMany: (docs: unknown, options?: unknown) => Promise<unknown>;
+          },
+          "insertMany"
+        )
         .mockImplementation(async (docs: unknown, options?: unknown) => {
           aliceWriteStarted = true;
           await barrier;
-          return origCreate(
-            docs as Parameters<typeof origCreate>[0],
-            options as Parameters<typeof origCreate>[1]
-          );
+          return origInsertMany(docs, options);
         });
 
       let bobWs: HocuspocusProviderWebsocket | null = null;
@@ -1115,9 +1135,9 @@ describe("T07 Sync Statistics & Graceful Shutdown Drain", () => {
       const doc = new Y.Doc();
       queueUpdate(roomId, "user_fail", new Uint8Array([1, 2, 3]), doc);
 
-      // Force failure by mocking DocUpdateModel.create to throw
+      // Force failure by mocking DocUpdateModel.insertMany to throw
       const createSpy = vi
-        .spyOn(DocUpdateModel, "create")
+        .spyOn(DocUpdateModel, "insertMany")
         .mockRejectedValueOnce(new Error("Simulated DB connection failure"));
 
       await expect(flushRoom(roomId)).rejects.toThrow("Simulated DB connection failure");
@@ -1523,7 +1543,7 @@ describe("T07 Sync Statistics & Graceful Shutdown Drain", () => {
 
       // Mock DocUpdateModel.create to simulate unrecoverable DB error
       const createSpy = vi
-        .spyOn(DocUpdateModel, "create")
+        .spyOn(DocUpdateModel, "insertMany")
         .mockRejectedValue(new Error("Permanent disk full error"));
 
       await expect(
@@ -1813,7 +1833,7 @@ describe("T07 Sync Statistics & Graceful Shutdown Drain", () => {
 
       // Simulate MongoDB failure during shutdown persistence flush
       const createSpy = vi
-        .spyOn(DocUpdateModel, "create")
+        .spyOn(DocUpdateModel, "insertMany")
         .mockRejectedValue(new Error("Database write error during shutdown"));
 
       await expect(syncServer.drainAndShutdown({ drainTimeoutMs: 50 })).rejects.toThrow(

@@ -1,4 +1,4 @@
-import { Server as HocuspocusServer } from "@hocuspocus/server";
+import { OutgoingMessage, Server as HocuspocusServer } from "@hocuspocus/server";
 import type { Server as HttpServer, IncomingMessage } from "node:http";
 import type { Duplex } from "node:stream";
 import * as Y from "yjs";
@@ -33,6 +33,7 @@ import {
   registerLoadedDocument,
   unregisterLoadedDocument,
   setDocumentFinalizeHook,
+  getActiveLoadedDocuments,
   isRoomPersistencePending,
   hasSnapshotInterval,
   tryReserveAdmission,
@@ -396,9 +397,9 @@ export function createSyncServer(
             throw err;
           }
 
-          // 4. Server-enforced read-only check
-          let isReadOnly =
-            syncRegistry.isRoomReadOnly(roomId) ||
+          // 4. Server-enforced read-only check (separate permanent read-only from transient backpressure)
+          let isPermanentlyReadOnly =
+            syncRegistry.isRoomPermanentlyReadOnly(roomId) ||
             room.status === "ended" ||
             room.status === "archived" ||
             member.role === "viewer";
@@ -409,10 +410,10 @@ export function createSyncServer(
             member.role === "candidate" &&
             (!room.startedAt || room.status !== "live")
           ) {
-            isReadOnly = true;
+            isPermanentlyReadOnly = true;
           }
 
-          if (isReadOnly) {
+          if (isPermanentlyReadOnly || syncRegistry.isRoomBackpressured(roomId)) {
             data.connectionConfig.readOnly = true;
           }
 
@@ -427,14 +428,19 @@ export function createSyncServer(
           context.principal = principal;
           context.member = member;
           context.room = room;
-          context.readOnly = isReadOnly;
+          context.readOnly = isPermanentlyReadOnly;
         } else {
           if (isShuttingDown) {
             throw new Error("Server is shutting down");
           }
 
-          // If auth is disabled (e.g. mock/spike/test), assign mock principal
-          const mockMemberId = `anon_${data.socketId}`;
+          // If auth is disabled (e.g. mock/spike/test), assign mock principal.
+          // Preserve a deterministic identity across reconnects when a safe client token is supplied.
+          const rawToken =
+            typeof data.token === "string" && /^[A-Za-z0-9_.:-]{1,64}$/.test(data.token)
+              ? data.token
+              : undefined;
+          const mockMemberId = `anon_${rawToken ?? data.socketId}`;
           syncRegistry.assignMemberToReservation(
             data.socketId,
             mockMemberId,
@@ -454,6 +460,10 @@ export function createSyncServer(
           };
           if (syncRegistry.isRoomReadOnly(roomId)) {
             data.connectionConfig.readOnly = true;
+          }
+          // Only mark context.readOnly permanently when the room itself is permanently read-only,
+          // never for transient persistence backpressure.
+          if (syncRegistry.isRoomPermanentlyReadOnly(roomId)) {
             context.readOnly = true;
           }
         }
@@ -912,6 +922,45 @@ export function createSyncServer(
         throw new Error(`Cannot unload document ${roomId}: persistence pending`);
       }
     },
+  });
+
+  // Server-initiated SyncStep1 resync when transient backpressure clears so writable
+  // clients immediately re-send any edits dropped while backpressure was active,
+  // without closing WebSockets (preserving live awareness) or unlocking Viewers.
+  syncRegistry.setBackpressureReleasedHook((roomId) => {
+    if (isShuttingDown) return;
+    const hocuspocusInstance = (
+      server as unknown as {
+        hocuspocus?: {
+          documents?: Map<string, Y.Doc>;
+        };
+      }
+    ).hocuspocus;
+    const doc =
+      getActiveLoadedDocuments().get(roomId) ??
+      hocuspocusInstance?.documents?.get(roomId);
+    if (!doc) return;
+
+    const writableConnections = syncRegistry.getWritableConnectionsForRoom(roomId);
+    if (writableConnections.length === 0) return;
+
+    const syncStep1Frame = new OutgoingMessage(roomId)
+      .createSyncMessage()
+      .writeFirstSyncStepFor(
+        doc as unknown as Parameters<OutgoingMessage["writeFirstSyncStepFor"]>[0]
+      )
+      .toUint8Array();
+
+    for (const active of writableConnections) {
+      const conn = active.connection as { send?: (payload: Uint8Array) => void };
+      if (typeof conn.send === "function") {
+        try {
+          conn.send(syncStep1Frame);
+        } catch {
+          // Ignore send failures on closing sockets
+        }
+      }
+    }
   });
 
   setDocumentFinalizeHook(async (roomId, doc) => {

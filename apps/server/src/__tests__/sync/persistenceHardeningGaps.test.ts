@@ -119,17 +119,19 @@ describe("T07 Persistence Hardening Verification Gaps (Commit 5 Corrective)", ()
         resumeFlush = resolve;
       });
 
-      const originalCreate = DocUpdateModel.create.bind(DocUpdateModel);
+      const originalInsertMany = DocUpdateModel.insertMany.bind(DocUpdateModel);
       let pauseTriggered = false;
 
-      // Spy on DocUpdateModel.create to pause during subsequent write
-      vi.spyOn(DocUpdateModel, "create").mockImplementation(
+      // Spy on DocUpdateModel.insertMany to pause during subsequent write
+      vi.spyOn(DocUpdateModel, "insertMany").mockImplementation(
         async (...args: unknown[]) => {
           if (!pauseTriggered) {
             pauseTriggered = true;
             await pausePromise;
           }
-          return originalCreate(...(args as Parameters<typeof DocUpdateModel.create>));
+          return originalInsertMany(
+            ...(args as Parameters<typeof DocUpdateModel.insertMany>)
+          );
         }
       );
 
@@ -425,20 +427,31 @@ describe("T07 Persistence Hardening Verification Gaps (Commit 5 Corrective)", ()
         queueUpdate(roomId, `author_${i}`, bin, doc);
       }
 
-      const originalCreate = DocUpdateModel.create.bind(DocUpdateModel);
+      const originalInsertMany = DocUpdateModel.insertMany.bind(DocUpdateModel) as (
+        docs: unknown,
+        options?: unknown
+      ) => Promise<unknown>;
       let attempts = 0;
 
       // Fail 3 times on the 2nd record, but allow 1st record to succeed/reconcile
-      vi.spyOn(DocUpdateModel, "create").mockImplementation(
-        async (...args: unknown[]) => {
-          const item = args[0] as { seq: number };
-          if (item?.seq === 2 && attempts < 3) {
-            attempts++;
-            throw new Error(`Simulated partial write failure on attempt ${attempts}`);
+      vi.spyOn(
+        DocUpdateModel as unknown as {
+          insertMany: (docs: unknown, options?: unknown) => Promise<unknown>;
+        },
+        "insertMany"
+      ).mockImplementation(async (docs: unknown, options?: unknown) => {
+        const items = Array.isArray(docs) ? (docs as Array<{ seq: number }>) : [];
+        const hasSeq2 = items.some((item) => item?.seq === 2);
+        if (hasSeq2 && attempts < 3) {
+          const seq1 = items.find((item) => item?.seq === 1);
+          if (seq1) {
+            await originalInsertMany([seq1]);
           }
-          return originalCreate(...(args as Parameters<typeof DocUpdateModel.create>));
+          attempts++;
+          throw new Error(`Simulated partial write failure on attempt ${attempts}`);
         }
-      );
+        return originalInsertMany(docs, options);
+      });
 
       // Attempt 1 fails
       await expect(flushRoom(roomId)).rejects.toThrow(
@@ -663,12 +676,14 @@ describe("T07 Persistence Hardening Verification Gaps (Commit 5 Corrective)", ()
         releaseFlush = resolve;
       });
 
-      const originalCreate = DocUpdateModel.create.bind(DocUpdateModel);
-      vi.spyOn(DocUpdateModel, "create").mockImplementation(
+      const originalInsertMany = DocUpdateModel.insertMany.bind(DocUpdateModel);
+      vi.spyOn(DocUpdateModel, "insertMany").mockImplementation(
         async (...args: unknown[]) => {
           flushStarted();
           await flushPause;
-          return originalCreate(...(args as Parameters<typeof DocUpdateModel.create>));
+          return originalInsertMany(
+            ...(args as Parameters<typeof DocUpdateModel.insertMany>)
+          );
         }
       );
 
@@ -714,17 +729,23 @@ describe("T07 Persistence Hardening Verification Gaps (Commit 5 Corrective)", ()
       queueUpdate(roomId, "author_a", Y.encodeStateAsUpdate(docA), docA);
       queueUpdate(roomBId, "author_b", Y.encodeStateAsUpdate(docB), docB);
 
-      // Simulate Room A failure on DocUpdateModel.create
-      const originalCreate = DocUpdateModel.create.bind(DocUpdateModel);
-      vi.spyOn(DocUpdateModel, "create").mockImplementation(
-        async (...args: unknown[]) => {
-          const item = args[0] as { roomId: string };
-          if (item?.roomId === roomId) {
-            throw new Error("Simulated disk error in Room A during shutdown");
-          }
-          return originalCreate(...(args as Parameters<typeof DocUpdateModel.create>));
+      // Simulate Room A failure on DocUpdateModel.insertMany
+      const originalInsertMany = DocUpdateModel.insertMany.bind(DocUpdateModel) as (
+        docs: unknown,
+        options?: unknown
+      ) => Promise<unknown>;
+      vi.spyOn(
+        DocUpdateModel as unknown as {
+          insertMany: (docs: unknown, options?: unknown) => Promise<unknown>;
+        },
+        "insertMany"
+      ).mockImplementation(async (docs: unknown, options?: unknown) => {
+        const items = Array.isArray(docs) ? (docs as Array<{ roomId: string }>) : [];
+        if (items.some((item) => item?.roomId === roomId)) {
+          throw new Error("Simulated disk error in Room A during shutdown");
         }
-      );
+        return originalInsertMany(docs, options);
+      });
 
       // Execute drainPersistenceAndSnapshot
       await expect(
@@ -944,13 +965,15 @@ describe("T07 Persistence Hardening Verification Gaps (Commit 5 Corrective)", ()
       });
       let pauseDb = true;
 
-      const origCreate = DocUpdateModel.create.bind(DocUpdateModel);
-      vi.spyOn(DocUpdateModel, "create").mockImplementation(
+      const origInsertMany = DocUpdateModel.insertMany.bind(DocUpdateModel);
+      vi.spyOn(DocUpdateModel, "insertMany").mockImplementation(
         async (...args: unknown[]) => {
           if (pauseDb) {
             await pauseBarrierPromise;
           }
-          return origCreate(...(args as Parameters<typeof DocUpdateModel.create>));
+          return origInsertMany(
+            ...(args as Parameters<typeof DocUpdateModel.insertMany>)
+          );
         }
       );
 

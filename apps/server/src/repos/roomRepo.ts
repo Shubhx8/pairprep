@@ -226,7 +226,11 @@ export class RoomRepo {
         { new: true }
       ).exec();
       if (!room) {
-        throw new Error("Cannot allocate sequence number: room not found or closed");
+        throw new AppError(
+          "Cannot allocate sequence number: room not found or closed",
+          404,
+          "ROOM_NOT_FOUND"
+        );
       }
       return room.messageSeq ?? 1;
     });

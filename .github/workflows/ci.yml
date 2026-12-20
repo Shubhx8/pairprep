@@ -57,6 +57,11 @@ jobs:
           MONGODB_URI: "mongodb://127.0.0.1:27017/pairprep_test"
         run: npm run test
 
+      - name: Run Yjs convergence fuzz (PR CI, 3 trials x 5s)
+        env:
+          MONGODB_URI: "mongodb://127.0.0.1:27017/pairprep_test"
+        run: npm run test:fuzz -- --trials=3 --duration-ms=5000
+
       - name: Build all workspaces
         run: npm run build
 
@@ -138,6 +143,12 @@ jobs:
 
       - name: Run 10-attack sandbox escape suite
         run: npm run test:sandbox
+
+      - name: Run runner concurrency & server contract integration tests
+        run: npm run test:runner:integration
+
+      - name: Run local runner-stop resilience check
+        run: npm run test:runner-resilience
 
       - name: Verify zero leftover sandbox containers
         if: always()

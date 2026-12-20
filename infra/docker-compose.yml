@@ -43,6 +43,8 @@ services:
       - NODE_OPTIONS=--max-old-space-size=64
       - DOCKER_SOCKET_PATH=/var/run/docker.sock
       - RUNNER_SECRET=${RUNNER_SECRET:-}
+      - JANITOR_INTERVAL_MS=${JANITOR_INTERVAL_MS:-10000}
+      - JANITOR_MAX_AGE_MS=${JANITOR_MAX_AGE_MS:-30000}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - runner_lock:/var/run/pairprep-runner

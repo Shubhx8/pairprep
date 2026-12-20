@@ -78,6 +78,18 @@ export class RunStore {
     return record;
   }
 
+  updateQueuePosition(runId: string, queuePosition: number): RunRecordDto | null {
+    const existing = this.entries.get(runId);
+    if (!existing || existing.record.status !== "queued") return null;
+
+    const updated: RunRecordDto = {
+      ...existing.record,
+      queuePosition,
+    };
+    existing.record = updated;
+    return updated;
+  }
+
   markStarted(runId: string, startedAt: Date = new Date()): RunRecordDto | null {
     const existing = this.entries.get(runId);
     if (!existing) return null;

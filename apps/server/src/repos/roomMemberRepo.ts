@@ -36,19 +36,24 @@ export class RoomMemberRepo {
       }).exec();
 
       if (existing) {
-        existing.lastSeenAt = new Date();
+        const setFields: Record<string, unknown> = {
+          lastSeenAt: new Date(),
+        };
         if (data.displayName && existing.displayName !== data.displayName) {
-          existing.displayName = data.displayName;
+          setFields["displayName"] = data.displayName;
         }
+        const updateOps: Record<string, unknown> = { $set: setFields };
         if (data.opId) {
-          existing.lastOpId = data.opId;
-          existing.joinOpId = data.opId;
-          if (!existing.appliedOpIds) existing.appliedOpIds = [];
-          if (!existing.appliedOpIds.includes(data.opId)) {
-            existing.appliedOpIds.push(data.opId);
-          }
+          setFields["lastOpId"] = data.opId;
+          setFields["joinOpId"] = data.opId;
+          updateOps["$addToSet"] = { appliedOpIds: data.opId };
         }
-        return existing.save();
+        const updated = await RoomMemberModel.findOneAndUpdate(
+          { roomId: data.roomId, memberId: data.memberId },
+          updateOps,
+          { new: true }
+        ).exec();
+        return updated ?? existing;
       }
 
       // Owner member slot is pre-allocated on createRoom (memberCount: 1)
@@ -146,6 +151,14 @@ export class RoomMemberRepo {
         }
 
         if (!updatedRoom) {
+          // Concurrent duplicate join for the same memberId may have claimed the final slot.
+          const concurrentWinner = await RoomMemberModel.findOne({
+            roomId: data.roomId,
+            memberId: data.memberId,
+          }).exec();
+          if (concurrentWinner) {
+            return concurrentWinner;
+          }
           throw new RoomFullError();
         }
       }

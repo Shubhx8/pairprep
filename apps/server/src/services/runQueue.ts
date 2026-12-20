@@ -15,6 +15,7 @@ import {
   truncateUtf8ToBytes,
 } from "@pairprep/shared";
 import { AppError } from "../errors/AppError.js";
+import { roomMutationBarrier } from "../events/roomMutationBarrier.js";
 import { rootLogger } from "../middleware/logger.js";
 import type { RunnerClient } from "./runnerClient.js";
 import type { RunStore } from "./runStore.js";
@@ -183,6 +184,7 @@ export class RunQueue {
     }
 
     this.pendingUsers.delete(job.runBy.id);
+    this.refreshQueuePositions();
 
     const finishedAt = new Date();
     this.finishWithInternalError(
@@ -192,18 +194,42 @@ export class RunQueue {
     );
   }
 
+  private refreshQueuePositions(): void {
+    this.waiting.forEach((waitingJob, idx) => {
+      this.runStore.updateQueuePosition(waitingJob.runId, idx + 1);
+    });
+  }
+
   private dispatchNext(): void {
     if (this.shuttingDown) return;
     if (this.activeJob !== null) return;
-    if (this.waiting.length === 0) return;
 
-    const job = this.waiting.shift();
-    if (!job) return;
+    let job: QueuedRunJob | undefined;
+    while (this.waiting.length > 0) {
+      const candidate = this.waiting.shift();
+      if (!candidate) continue;
 
-    if (job.queueTimer) {
-      clearTimeout(job.queueTimer);
-      job.queueTimer = null;
+      if (candidate.queueTimer) {
+        clearTimeout(candidate.queueTimer);
+        candidate.queueTimer = null;
+      }
+
+      if (!roomMutationBarrier.isRoomOpen(candidate.roomId)) {
+        this.pendingUsers.delete(candidate.runBy.id);
+        this.finishWithInternalError(
+          candidate,
+          "Room is no longer available; run cancelled.",
+          new Date()
+        );
+        continue;
+      }
+
+      job = candidate;
+      break;
     }
+
+    this.refreshQueuePositions();
+    if (!job) return;
 
     this.activeJob = job;
     this.activeAbortController = new AbortController();

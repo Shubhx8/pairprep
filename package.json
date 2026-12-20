@@ -27,6 +27,8 @@
     "sandbox:verify-fixes": "node infra/sandbox/verify_fixes.mjs",
     "test:runner:integration": "vitest run --config vitest.sandbox.config.ts",
     "test:sandbox": "node infra/sandbox/attacks/run_escape_suite.mjs",
+    "test:fuzz": "tsx test/concurrency/convergenceFuzz.ts",
+    "test:runner-resilience": "node infra/sandbox/runner_resilience.mjs",
     "compose:prod:check": "docker compose -f infra/docker-compose.prod.yml config",
     "compose:smoke": "node infra/sandbox/compose_smoke.mjs",
     "ci": "npm run format:check && npm run lint && npm run typecheck && npm run test && npm run build"

@@ -7,6 +7,7 @@ import {
 } from "@pairprep/shared";
 import { config } from "../config.js";
 import { AppError } from "../errors/AppError.js";
+import { roomMutationBarrier } from "../events/roomMutationBarrier.js";
 import { getSocketServer } from "../events/socketServer.js";
 import { idempotencyMiddleware } from "../middleware/idempotency.js";
 import { requirePrincipal } from "../middleware/identity.js";
@@ -82,6 +83,52 @@ export function createRunsRouter(deps: CreateRunsRouterDeps = {}): Router {
   const isRunnerEnabled = deps.isRunnerEnabled ?? (() => config.RUNNER_ENABLED);
   const limiters = deps.rateLimiters ?? defaultRunRateLimiters;
 
+  async function verifyRunRoomPermissions(
+    room: { id: string; status: string },
+    principal: NonNullable<Request["principal"]>
+  ): Promise<NonNullable<Request["roomMember"]>> {
+    const isBanned = await roomBanRepo.isBanned(room.id, principal.type, principal.id);
+    if (isBanned) {
+      throw new AppError(
+        "You have been removed from this room by the host and cannot access it",
+        403,
+        "MEMBER_BANNED"
+      );
+    }
+
+    const isKicked = await roomKickRepo.isKicked(room.id, principal.type, principal.id);
+    if (isKicked) {
+      throw new AppError(
+        "You have been temporarily removed from this room. Please try again later.",
+        403,
+        "MEMBER_KICKED"
+      );
+    }
+
+    const member = await roomMemberRepo.findMember(room.id, principal.id);
+    if (!member) {
+      throw new AppError(
+        "Access denied: you are not a member of this room",
+        403,
+        "FORBIDDEN"
+      );
+    }
+
+    if (member.role !== "owner" && member.role !== "editor") {
+      throw new AppError("Insufficient permissions for code execution", 403, "FORBIDDEN");
+    }
+
+    if (room.status === "ended" || room.status === "archived") {
+      throw new AppError(
+        "This room is ended or archived and cannot be modified",
+        409,
+        "ROOM_CLOSED"
+      );
+    }
+
+    return member;
+  }
+
   // Middleware: Room lookup by slug (deleted -> 404), then T09 ban/kick, member, role (owner/editor), status (ended/archived -> 409)
   const authorizeRunRoomAccess: RequestHandler = async (
     req: Request,
@@ -104,50 +151,7 @@ export function createRunsRouter(deps: CreateRunsRouterDeps = {}): Router {
         throw new AppError("Room not found", 404, "ROOM_NOT_FOUND");
       }
       req.room = room;
-
-      const isBanned = await roomBanRepo.isBanned(room.id, principal.type, principal.id);
-      if (isBanned) {
-        throw new AppError(
-          "You have been removed from this room by the host and cannot access it",
-          403,
-          "MEMBER_BANNED"
-        );
-      }
-
-      const isKicked = await roomKickRepo.isKicked(room.id, principal.type, principal.id);
-      if (isKicked) {
-        throw new AppError(
-          "You have been temporarily removed from this room. Please try again later.",
-          403,
-          "MEMBER_KICKED"
-        );
-      }
-
-      const member = await roomMemberRepo.findMember(room.id, principal.id);
-      if (!member) {
-        throw new AppError(
-          "Access denied: you are not a member of this room",
-          403,
-          "FORBIDDEN"
-        );
-      }
-      req.roomMember = member;
-
-      if (member.role !== "owner" && member.role !== "editor") {
-        throw new AppError(
-          "Insufficient permissions for code execution",
-          403,
-          "FORBIDDEN"
-        );
-      }
-
-      if (room.status === "ended" || room.status === "archived") {
-        throw new AppError(
-          "This room is ended or archived and cannot be modified",
-          409,
-          "ROOM_CLOSED"
-        );
-      }
+      req.roomMember = await verifyRunRoomPermissions(room, principal);
 
       next();
     } catch (err) {
@@ -188,7 +192,7 @@ export function createRunsRouter(deps: CreateRunsRouterDeps = {}): Router {
     limiters.ipLimiter,
     limiters.roomLimiter,
     idempotencyMiddleware,
-    (req: Request, res: Response, next: NextFunction): void => {
+    async (req: Request, res: Response, next: NextFunction): Promise<void> => {
       try {
         if (!isRunnerEnabled()) {
           throw new AppError(
@@ -199,25 +203,38 @@ export function createRunsRouter(deps: CreateRunsRouterDeps = {}): Router {
         }
 
         const principal = req.principal!;
-        const room = req.room!;
+        const initialRoom = req.room!;
         const body = RunRequestBodySchema.parse(req.body);
 
-        const enqueued = queue.enqueue({
-          roomId: room.id,
-          language: body.language,
-          source: body.source,
-          stdin: body.stdin,
-          runBy: {
-            id: principal.id,
-            displayName: principal.displayName,
-            type: principal.type,
-          },
-        });
+        // Re-verify room state, ban/kick, membership, and role inside the room mutation barrier
+        // immediately before enqueueing to close the TOCTOU gap across idempotencyMiddleware.
+        const enqueued = await roomMutationBarrier.withAdmission(
+          initialRoom.id,
+          async () => {
+            const freshRoom = await roomRepo.findById(initialRoom.id);
+            if (!freshRoom || freshRoom.status === "deleted") {
+              throw new AppError("Room not found", 404, "ROOM_NOT_FOUND");
+            }
+            await verifyRunRoomPermissions(freshRoom, principal);
+
+            return queue.enqueue({
+              roomId: freshRoom.id,
+              language: body.language,
+              source: body.source,
+              stdin: body.stdin,
+              runBy: {
+                id: principal.id,
+                displayName: principal.displayName,
+                type: principal.type,
+              },
+            });
+          }
+        );
 
         rootLogger.info(
           {
             runId: enqueued.runId,
-            roomId: room.id,
+            roomId: initialRoom.id,
             language: body.language,
             queuePosition: enqueued.queuePosition,
           },

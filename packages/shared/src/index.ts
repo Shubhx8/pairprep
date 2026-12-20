@@ -185,17 +185,63 @@ export const RoomStatusSchema = z.enum(["open", "live", "ended", "archived", "de
 export type RoomStatus = z.infer<typeof RoomStatusSchema>;
 
 /**
- * PRD 6.7 / 7.6: Color-blind-safe palette for participants and cursors (max 6)
+ * PRD 6.7 / 7.6: Okabe-Ito color-blind-safe palette for participants and cursors (max 6).
+ * Every color achieves >= 5.0:1 WCAG AA contrast when paired with getReadableForeground().
  * Note: Colors are ephemeral UI/awareness state in Yjs, not persisted in the database model.
  */
 export const PARTICIPANT_PALETTE = [
-  "#3B82F6", // Blue
-  "#10B981", // Emerald
-  "#F59E0B", // Amber
-  "#8B5CF6", // Purple
-  "#EC4899", // Pink
-  "#14B8A6", // Teal
+  "#0072B2", // Blue (5.19:1 vs #FFFFFF)
+  "#009E73", // Bluish green (5.68:1 vs #090D16)
+  "#E69F00", // Orange (8.63:1 vs #090D16)
+  "#CC79A7", // Reddish purple (6.35:1 vs #090D16)
+  "#56B4E9", // Sky blue (8.42:1 vs #090D16)
+  "#D55E00", // Vermilion (5.02:1 vs #090D16)
 ] as const;
+
+/**
+ * Deterministic color assignment from PARTICIPANT_PALETTE using a stable 32-bit string hash.
+ * Ensures a participant keeps the same color even when other members join or leave.
+ */
+export function getParticipantColor(identifier: string): string {
+  let hash = 0;
+  for (let i = 0; i < identifier.length; i++) {
+    hash = (hash << 5) - hash + identifier.charCodeAt(i);
+    hash |= 0;
+  }
+  const index = Math.abs(hash) % PARTICIPANT_PALETTE.length;
+  return PARTICIPANT_PALETTE[index] ?? PARTICIPANT_PALETTE[0];
+}
+
+function relativeLuminanceHex(hex: string): number {
+  const clean = hex.trim().replace("#", "");
+  const expanded =
+    clean.length === 3
+      ? clean
+          .split("")
+          .map((c) => c + c)
+          .join("")
+      : clean;
+  if (!/^[0-9a-fA-F]{6}$/.test(expanded)) return 0;
+  const num = parseInt(expanded, 16);
+  const channels = [(num >> 16) & 255, (num >> 8) & 255, num & 255].map((c) => {
+    const s = c / 255;
+    return s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * channels[0]! + 0.7152 * channels[1]! + 0.0722 * channels[2]!;
+}
+
+/**
+ * Picks a WCAG AA high-contrast foreground (#090d16 or #ffffff) for a given hex background.
+ */
+export function getReadableForeground(bgHex: string): "#090d16" | "#ffffff" {
+  const bgLum = relativeLuminanceHex(bgHex);
+  const darkLum = relativeLuminanceHex("#090d16");
+  const whiteLum = 1.0;
+  const darkRatio = (Math.max(bgLum, darkLum) + 0.05) / (Math.min(bgLum, darkLum) + 0.05);
+  const whiteRatio =
+    (Math.max(bgLum, whiteLum) + 0.05) / (Math.min(bgLum, whiteLum) + 0.05);
+  return darkRatio >= whiteRatio ? "#090d16" : "#ffffff";
+}
 
 /**
  * PRD 6.2 / 12: Room Member Schema (UI representation)

@@ -11,6 +11,7 @@ import { ErrorState } from "../ui/ErrorState.js";
 import { Button } from "../ui/Button.js";
 import { ArrowDown, X, MessageSquare } from "lucide-react";
 import { cn } from "../../lib/utils.js";
+import { formatTypingLabel } from "../../lib/liveIndicatorHelpers.js";
 
 export interface ChatUnreadBadgeProps {
   count: number;
@@ -92,6 +93,7 @@ export interface ChatPanelProps {
   className?: string;
   style?: React.CSSProperties;
   width?: number;
+  typingMemberNames?: readonly string[];
 }
 
 /**
@@ -156,6 +158,7 @@ export function ChatPanel({
   className,
   style,
   width,
+  typingMemberNames = [],
 }: ChatPanelProps) {
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const composerInputRef = useRef<HTMLTextAreaElement | null>(null);
@@ -780,6 +783,17 @@ export function ChatPanel({
             <span>New messages</span>
             <ArrowDown className="h-3.5 w-3.5" />
           </button>
+        </div>
+      )}
+
+      {/* Typing Indicator Footer (PRD LIVE-3) */}
+      {typingMemberNames.length > 0 && (
+        <div
+          data-testid="chat-typing-indicator"
+          aria-live="polite"
+          className="px-3.5 py-1 border-t border-border-subtle bg-surface-subtle/60 text-[11px] text-text-secondary font-medium truncate shrink-0"
+        >
+          {formatTypingLabel(typingMemberNames)}
         </div>
       )}
 

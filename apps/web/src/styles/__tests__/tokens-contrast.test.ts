@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { PARTICIPANT_PALETTE, getReadableForeground } from "@pairprep/shared";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -151,6 +152,15 @@ describe("TOKENS-CONTRAST: Design Tokens & WCAG AA Contrast Ratios", () => {
     for (const bg of backgrounds) {
       const ratio = contrastRatio(ring, bg.hex);
       expect(ratio).toBeGreaterThanOrEqual(3.0);
+    }
+  });
+
+  it("contrast: all Okabe-Ito PARTICIPANT_PALETTE colors achieve >= 5.0:1 with getReadableForeground", () => {
+    expect(PARTICIPANT_PALETTE).toHaveLength(6);
+    for (const color of PARTICIPANT_PALETTE) {
+      const fg = getReadableForeground(color);
+      const ratio = contrastRatio(fg, color);
+      expect(ratio).toBeGreaterThanOrEqual(5.0);
     }
   });
 });

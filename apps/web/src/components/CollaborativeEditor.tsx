@@ -10,8 +10,18 @@ import {
 } from "./CodeEditor.js";
 import { SyncStatusIndicator } from "./SyncStatusIndicator.js";
 import { useMonacoBinding, type AwarenessUser } from "../hooks/useMonacoBinding.js";
+import {
+  useLiveChangeIndicators,
+  type TypingUserInfo,
+} from "../hooks/useLiveChangeIndicators.js";
+import { OffscreenActivityCue } from "./workspace/OffscreenActivityCue.js";
+import { BulkEditNotice } from "./workspace/BulkEditNotice.js";
+import {
+  loadHighlightsEnabled,
+  saveHighlightsEnabled,
+} from "../lib/liveIndicatorHelpers.js";
 import type { RoomSyncStatus } from "../hooks/useRoomSync.js";
-import { FileCode, Lock, Code2, Activity } from "lucide-react";
+import { FileCode, Lock, Code2, Activity, Sparkles } from "lucide-react";
 
 export interface CollaborativeEditorProps {
   doc: Y.Doc | null;
@@ -22,6 +32,7 @@ export interface CollaborativeEditorProps {
   language: SupportedEditorLanguage;
   onLanguageChange?: (newLanguage: SupportedEditorLanguage) => void;
   onRun?: () => void;
+  onTypingUsersChange?: (users: TypingUserInfo[]) => void;
   readOnly?: boolean;
   user?: AwarenessUser | null;
   className?: string;
@@ -51,14 +62,26 @@ export const CollaborativeEditor: FC<CollaborativeEditorProps> = ({
   language,
   onLanguageChange,
   onRun,
+  onTypingUsersChange,
   readOnly = false,
   user,
   className = "",
 }) => {
   const [editor, setEditor] = useState<monaco.editor.IStandaloneCodeEditor | null>(null);
   const [monacoApi, setMonacoApi] = useState<typeof monaco | null>(null);
+  const [highlightsEnabled, setHighlightsEnabled] = useState<boolean>(() =>
+    loadHighlightsEnabled()
+  );
   const onRunRef = useRef(onRun);
   onRunRef.current = onRun;
+
+  const handleToggleHighlights = useCallback(() => {
+    setHighlightsEnabled((prev) => {
+      const next = !prev;
+      saveHighlightsEnabled(next);
+      return next;
+    });
+  }, []);
 
   const handleMount = useCallback(
     (
@@ -85,13 +108,28 @@ export const CollaborativeEditor: FC<CollaborativeEditorProps> = ({
   }, [editor, monacoApi]);
 
   // Bind Monaco to shared Y.Doc (doc.getText("code")) and provider awareness
-  const { isBound } = useMonacoBinding({
+  const { binding, isBound } = useMonacoBinding({
     editor,
     doc,
     provider,
     fieldName: "code",
     user,
   });
+
+  // Live change indicators (PRD LIVE-1..8): client-only, zero server storage
+  const liveIndicators = useLiveChangeIndicators({
+    editor,
+    doc,
+    provider,
+    binding,
+    isSynced,
+    fieldName: "code",
+    highlightsEnabled,
+  });
+
+  useEffect(() => {
+    onTypingUsersChange?.(liveIndicators.typingUsers);
+  }, [liveIndicators.typingUsers, onTypingUsersChange]);
 
   // Room-shared language preference synchronized via Yjs Y.Map ("roomConfig" -> "language")
   useEffect(() => {
@@ -367,6 +405,27 @@ export const CollaborativeEditor: FC<CollaborativeEditorProps> = ({
             </span>
           )}
 
+          <button
+            type="button"
+            onClick={handleToggleHighlights}
+            aria-pressed={highlightsEnabled}
+            aria-label="Toggle remote edit highlights"
+            title={
+              highlightsEnabled
+                ? "Remote edit highlights on (click to turn off)"
+                : "Remote edit highlights off (click to turn on)"
+            }
+            data-testid="toggle-live-highlights"
+            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+              highlightsEnabled
+                ? "bg-primary/10 text-primary border-primary/30 hover:bg-primary/20"
+                : "bg-surface text-text-subtle border-border-subtle hover:text-text-primary hover:bg-surface-hover"
+            }`}
+          >
+            <Sparkles className="h-3 w-3" aria-hidden="true" />
+            <span className="hidden md:inline">Highlights</span>
+          </button>
+
           <SyncStatusIndicator
             status={status}
             isSynced={isSynced && isBound}
@@ -375,8 +434,35 @@ export const CollaborativeEditor: FC<CollaborativeEditorProps> = ({
         </div>
       </div>
 
+      {/* Screen-reader polite announcer (LIVE-7, throttled <= 1 per 5s).
+          Uses aria-live="polite" without role="status" so getByRole("status") remains
+          uniquely bound to SyncStatusIndicator. */}
+      <div
+        aria-live="polite"
+        aria-atomic="true"
+        data-testid="live-edit-announcer"
+        className="sr-only"
+      >
+        {liveIndicators.announcement}
+      </div>
+
+      {/* Bulk edit notice banner (LIVE-8: > 20 lines pasted) */}
+      {liveIndicators.bulkNotice && (
+        <BulkEditNotice
+          notice={liveIndicators.bulkNotice}
+          onJump={liveIndicators.jumpToLine}
+          onDismiss={liveIndicators.dismissBulkNotice}
+        />
+      )}
+
       {/* Editor Body */}
       <div className="flex-1 relative min-h-[350px]">
+        {liveIndicators.topCue && (
+          <OffscreenActivityCue
+            cue={liveIndicators.topCue}
+            onJump={liveIndicators.jumpToLine}
+          />
+        )}
         <CodeEditor
           language={language}
           readOnly={readOnly}
@@ -384,6 +470,12 @@ export const CollaborativeEditor: FC<CollaborativeEditorProps> = ({
           onDispose={handleDispose}
           className="absolute inset-0 w-full h-full"
         />
+        {liveIndicators.bottomCue && (
+          <OffscreenActivityCue
+            cue={liveIndicators.bottomCue}
+            onJump={liveIndicators.jumpToLine}
+          />
+        )}
       </div>
     </div>
   );

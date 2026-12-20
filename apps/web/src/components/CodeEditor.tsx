@@ -93,6 +93,7 @@ export const CodeEditor: FC<CodeEditorProps> = ({
         fontFamily: "'JetBrains Mono', monospace",
         tabSize: 2,
         minimap: { enabled: false },
+        glyphMargin: true,
         scrollBeyondLastLine: false,
         padding: { top: 12, bottom: 12 },
         overviewRulerLanes: 0,

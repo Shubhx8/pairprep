@@ -262,4 +262,126 @@ describe("useMonacoBinding", () => {
 
     unmount();
   });
+
+  it("throttles local lastEditAt awareness updates to 200ms and does not recreate binding when user changes", () => {
+    vi.useFakeTimers();
+    try {
+      const localState: Record<string, unknown> = {};
+      const setLocalStateField = vi.fn((field: string, value: unknown) => {
+        localState[field] = value;
+      });
+      const fakeAwareness = {
+        states: new Map<number, Record<string, unknown>>(),
+        localState,
+        setLocalStateField,
+        getLocalState: () => localState,
+        getStates: () => fakeAwareness.states,
+        on: vi.fn(),
+        off: vi.fn(),
+      };
+      const mockProvider = { awareness: fakeAwareness } as unknown as HocuspocusProvider;
+
+      const { result, rerender, unmount } = renderHook(
+        (props: { name: string; color: string; memberId: string }) =>
+          useMonacoBinding({
+            editor,
+            doc,
+            provider: mockProvider,
+            user: props,
+          }),
+        { initialProps: { name: "Meera", color: "#0072B2", memberId: "m-1" } }
+      );
+
+      const firstBinding = result.current.binding;
+      expect(firstBinding).not.toBeNull();
+      expect(localState["user"]).toEqual({
+        name: "Meera",
+        color: "#0072B2",
+        memberId: "m-1",
+      });
+
+      // Changing user metadata MUST NOT recreate MonacoBinding
+      rerender({ name: "Meera K", color: "#009E73", memberId: "m-1" });
+      expect(result.current.binding).toBe(firstBinding);
+      expect(localState["user"]).toEqual({
+        name: "Meera K",
+        color: "#009E73",
+        memberId: "m-1",
+      });
+
+      // Rapid local edits trigger leading + trailing lastEditAt updates (throttled to 200ms)
+      setLocalStateField.mockClear();
+      const model = editor.getModel()!;
+      act(() => {
+        model.applyEdits([{ range: new monaco.Range(1, 1, 1, 1), text: "a" }]);
+        model.applyEdits([{ range: new monaco.Range(1, 2, 1, 2), text: "b" }]);
+        model.applyEdits([{ range: new monaco.Range(1, 3, 1, 3), text: "c" }]);
+      });
+      const immediateCalls = setLocalStateField.mock.calls.filter(
+        (c) => c[0] === "lastEditAt"
+      );
+      expect(immediateCalls).toHaveLength(1);
+
+      act(() => {
+        vi.advanceTimersByTime(210);
+      });
+      const totalCalls = setLocalStateField.mock.calls.filter(
+        (c) => c[0] === "lastEditAt"
+      );
+      expect(totalCalls).toHaveLength(2);
+
+      unmount();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("shrinks remote cursor name flag to idle via stylesheet after 3s without mutating DOM", () => {
+    vi.useFakeTimers();
+    try {
+      const states = new Map<number, Record<string, unknown>>();
+      const fakeAwareness = {
+        states,
+        localState: {},
+        setLocalStateField: vi.fn(),
+        getLocalState: () => ({}),
+        getStates: () => states,
+        on: vi.fn(),
+        off: vi.fn(),
+      };
+      states.set(888, {
+        user: { name: "Rohan", color: "#E69F00" },
+        selection: {
+          anchor: Y.createRelativePositionFromTypeIndex(doc.getText("code"), 0),
+          head: Y.createRelativePositionFromTypeIndex(doc.getText("code"), 0),
+        },
+      });
+      const mockProvider = { awareness: fakeAwareness } as unknown as HocuspocusProvider;
+
+      const { unmount } = renderHook(() =>
+        useMonacoBinding({
+          editor,
+          doc,
+          provider: mockProvider,
+          user: { name: "Meera", color: "#0072B2" },
+        })
+      );
+
+      const styleEl = document.querySelector('style[data-pairprep-awareness="true"]');
+      expect(styleEl?.textContent).toContain("flag-state: active");
+      expect(styleEl?.textContent).toContain('content: "Rohan"');
+      // High contrast dark text (#090d16) selected for #E69F00 (8.63:1)
+      expect(styleEl?.textContent).toContain("color: #090d16");
+
+      act(() => {
+        vi.advanceTimersByTime(3050);
+      });
+      expect(styleEl?.textContent).toContain("flag-state: idle");
+      expect(styleEl?.textContent).toContain("display: none");
+
+      unmount();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

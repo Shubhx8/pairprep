@@ -2,6 +2,7 @@ import {
   useState,
   useEffect,
   useCallback,
+  useMemo,
   useRef,
   lazy,
   Suspense,
@@ -35,6 +36,7 @@ import type { SupportedEditorLanguage } from "../components/CodeEditor.js";
 import { useRoomSync } from "../hooks/useRoomSync.js";
 import { useParticipantSync } from "../hooks/useParticipantSync.js";
 import { useRoomSocket } from "../hooks/useRoomSocket.js";
+import type { TypingUserInfo } from "../hooks/useLiveChangeIndicators.js";
 import { ChatPanel, ChatUnreadBadge } from "../components/chat/index.js";
 import { MembersPanel } from "../components/workspace/MembersPanel.js";
 import { ResizeHandle } from "../components/workspace/ResizeHandle.js";
@@ -120,6 +122,18 @@ export default function RoomPage() {
   const myPendingRunIdRef = useRef<string | null>(null);
   const hydratedLatestRunKeyRef = useRef<string | null>(null);
   const [isSubmittingRun, setIsSubmittingRun] = useState(false);
+  const [typingUsers, setTypingUsers] = useState<TypingUserInfo[]>([]);
+  const typingMemberIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const u of typingUsers) {
+      if (u.memberId) ids.add(u.memberId);
+    }
+    return ids;
+  }, [typingUsers]);
+  const typingMemberNames = useMemo(
+    () => typingUsers.map((u) => u.name),
+    [typingUsers]
+  );
 
   // Leave & End Session state
   const [isLeaveModalOpen, setIsLeaveModalOpen] = useState(false);
@@ -1544,6 +1558,8 @@ export default function RoomPage() {
             triggerRef={membersTriggerRef}
             width={membersWidth}
             socketStatus={roomSocket.connectionStatus}
+            typingMemberIds={typingMemberIds}
+            typingMemberNames={typingMemberNames}
             className="fixed inset-y-0 left-0 z-50 w-full sm:w-80 lg:static lg:shrink-0 lg:z-auto h-full"
           />
         )}
@@ -1582,6 +1598,7 @@ export default function RoomPage() {
               language={selectedLanguage ?? fullRoom.language}
               onLanguageChange={setSelectedLanguage}
               onRun={() => void handleRunCode()}
+              onTypingUsersChange={setTypingUsers}
               readOnly={isEnded || currentMember?.role === "viewer"}
               user={{
                 name:
@@ -1668,6 +1685,7 @@ export default function RoomPage() {
           triggerRef={chatTriggerRef}
           onUnreadCountChange={setUnreadCount}
           width={chatWidth}
+          typingMemberNames={typingMemberNames}
           className="fixed inset-y-0 right-0 z-50 w-full sm:w-80 lg:static lg:shrink-0 lg:z-auto h-full"
         />
 

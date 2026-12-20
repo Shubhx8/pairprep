@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
-import { type RoomMemberDetailDto, PARTICIPANT_PALETTE } from "@pairprep/shared";
+import { type RoomMemberDetailDto, getParticipantColor } from "@pairprep/shared";
+import { formatTypingLabel } from "../../lib/liveIndicatorHelpers.js";
 import {
   Users,
   X,
@@ -49,6 +50,8 @@ export interface MembersPanelProps {
   width?: number;
   style?: React.CSSProperties;
   socketStatus?: string;
+  typingMemberIds?: ReadonlySet<string>;
+  typingMemberNames?: readonly string[];
 }
 
 /**
@@ -75,6 +78,8 @@ export function MembersPanel({
   width,
   style,
   socketStatus = "connected",
+  typingMemberIds,
+  typingMemberNames = [],
 }: MembersPanelProps) {
   const panelRef = useRef<HTMLElement | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
@@ -288,7 +293,7 @@ export function MembersPanel({
       {/* Independently Scrollable Participant List */}
       <div className="flex-1 overflow-y-auto overscroll-contain custom-scroll p-3 space-y-2 text-xs">
         {members.length > 0 ? (
-          (filteredMembers.length > 0 ? filteredMembers : members).map((m, idx) => {
+          (filteredMembers.length > 0 ? filteredMembers : members).map((m) => {
             const isCurrent = currentMember?.id
               ? m.id === currentMember.id ||
                 Boolean(
@@ -306,9 +311,12 @@ export function MembersPanel({
               : isCurrent
                 ? "Offline"
                 : "Unavailable";
-            const participantColor =
-              PARTICIPANT_PALETTE[idx % PARTICIPANT_PALETTE.length] ||
-              (PARTICIPANT_PALETTE[0] as string);
+            const participantColor = getParticipantColor(m.memberId || m.id);
+            const isTypingRow = Boolean(
+              typingMemberIds &&
+              (typingMemberIds.has(m.id) ||
+                (m.memberId ? typingMemberIds.has(m.memberId) : false))
+            );
 
             const isOwnerViewer = currentMember?.role === "owner";
             const canManage = isOwnerViewer && !isCurrent && m.role !== "owner";
@@ -359,6 +367,14 @@ export function MembersPanel({
                     >
                       {statusLabel}
                     </span>
+                    {isTypingRow && (
+                      <span
+                        data-testid={`participant-typing-${m.id}`}
+                        className="text-[10px] font-medium text-primary leading-tight mt-0.5"
+                      >
+                        Typing…
+                      </span>
+                    )}
                   </div>
                 </div>
 
@@ -604,6 +620,17 @@ export function MembersPanel({
           </div>
         )}
       </div>
+
+      {/* Typing Indicator Summary (PRD LIVE-3) */}
+      {typingMemberNames.length > 0 && (
+        <div
+          data-testid="members-typing-indicator"
+          aria-live="polite"
+          className="px-3.5 py-1.5 border-t border-border-subtle bg-surface-subtle/60 text-[11px] text-primary font-medium truncate shrink-0"
+        >
+          {formatTypingLabel(typingMemberNames)}
+        </div>
+      )}
 
       {/* Pinned Footer: Session Security & Sync Stats */}
       <div className="p-3 border-t border-border-subtle bg-surface shrink-0">

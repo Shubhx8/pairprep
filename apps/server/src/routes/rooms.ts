@@ -835,7 +835,11 @@ roomsRouter.post(
           messageText: "The room session was ended by the owner",
           io,
           mutation: async () => {
-            return roomRepo.updateStatus(room.slug, "ended", opId);
+            const updated = await roomRepo.updateStatus(room.slug, "ended", opId);
+            if (!updated) {
+              throw new AppError("Room not found", 404, "ROOM_NOT_FOUND");
+            }
+            return updated;
           },
         });
 

@@ -22,7 +22,7 @@ export const BulkEditNotice: FC<BulkEditNoticeProps> = ({
 
   return (
     <div
-      role="status"
+      aria-live="polite"
       data-testid="bulk-edit-notice"
       className="border-b border-border-subtle bg-surface-hover/80 px-3 py-1.5 flex items-center justify-between gap-2 text-xs text-text-primary shrink-0"
     >

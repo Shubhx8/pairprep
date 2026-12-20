@@ -219,7 +219,10 @@ export function useMonacoBinding(
             lastActionLocalMs: now,
           });
         } else {
-          if (selKey !== existing.seenSelectionKey || editAt !== existing.seenLastEditAt) {
+          if (
+            selKey !== existing.seenSelectionKey ||
+            editAt !== existing.seenLastEditAt
+          ) {
             existing.seenSelectionKey = selKey;
             existing.seenLastEditAt = editAt;
             existing.lastActionLocalMs = now;
@@ -268,7 +271,10 @@ export function useMonacoBinding(
     };
 
     const scheduleStyleFlush = () => {
-      if (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
+      if (
+        typeof window !== "undefined" &&
+        typeof window.requestAnimationFrame === "function"
+      ) {
         if (rafId !== null) return;
         rafId = window.requestAnimationFrame(() => {
           rafId = null;

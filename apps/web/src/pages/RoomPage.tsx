@@ -130,10 +130,7 @@ export default function RoomPage() {
     }
     return ids;
   }, [typingUsers]);
-  const typingMemberNames = useMemo(
-    () => typingUsers.map((u) => u.name),
-    [typingUsers]
-  );
+  const typingMemberNames = useMemo(() => typingUsers.map((u) => u.name), [typingUsers]);
 
   // Leave & End Session state
   const [isLeaveModalOpen, setIsLeaveModalOpen] = useState(false);

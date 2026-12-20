@@ -343,18 +343,22 @@ export function useLiveChangeIndicators(
   const reducedMotionRef = useRef(reducedMotion);
   reducedMotionRef.current = reducedMotion;
 
-  // Latch initial sync to true for the lifetime of a (editor, doc, provider) session
-  const hasInitialSyncRef = useRef(false);
-  useEffect(() => {
-    if (isSynced || provider === null) {
-      hasInitialSyncRef.current = true;
-    }
-  }, [isSynced, provider]);
+  // Latch initial sync to true for the lifetime of a (doc, provider) session
+  const hasInitialSyncRef = useRef(provider === null || isSynced);
+  const latchedSessionRef = useRef<{
+    doc: Y.Doc | null;
+    provider: HocuspocusProvider | null;
+  }>({ doc, provider });
 
-  // Reset initial-sync latch only when doc/provider identity changes
-  useEffect(() => {
-    hasInitialSyncRef.current = provider === null;
-  }, [doc, provider]);
+  if (
+    latchedSessionRef.current.doc !== doc ||
+    latchedSessionRef.current.provider !== provider
+  ) {
+    latchedSessionRef.current = { doc, provider };
+    hasInitialSyncRef.current = provider === null || isSynced;
+  } else if (isSynced || provider === null) {
+    hasInitialSyncRef.current = true;
+  }
 
   const clearDecorationsRef = useRef<() => void>(() => {});
 
@@ -456,9 +460,7 @@ export function useLiveChangeIndicators(
               color,
             });
             nextExpiryDelay =
-              nextExpiryDelay === null
-                ? remaining
-                : Math.min(nextExpiryDelay, remaining);
+              nextExpiryDelay === null ? remaining : Math.min(nextExpiryDelay, remaining);
           }
         }
       });
@@ -534,11 +536,14 @@ export function useLiveChangeIndicators(
     const authorStyleMap = new Map<string, AuthorMeta>();
     let nextEntryId = 1;
 
-    // Transaction state across beforeTransaction -> ytext.observe -> afterTransaction
-    let currentScrollSnapshot: ScrollSnapshot | null = null;
-    let pendingInserts: PendingInsertIntent[] = [];
-    let pendingHasChanges = false;
-    let preDocLineDeltaAboveTop = 0;
+    // Transaction state keyed by Y.Transaction because Y.applyUpdate nests transactions
+    interface TxAccum {
+      scrollSnapshot: ScrollSnapshot | null;
+      inserts: PendingInsertIntent[];
+      hasChanges: boolean;
+      lineDeltaAboveTop: number;
+    }
+    const txMap = new Map<Y.Transaction, TxAccum>();
 
     // Timers & rAF handles
     let cleanupTimer: ReturnType<typeof setTimeout> | null = null;
@@ -762,11 +767,6 @@ export function useLiveChangeIndicators(
     };
 
     const handleBeforeTransaction = (tr: Y.Transaction) => {
-      pendingInserts = [];
-      pendingHasChanges = false;
-      preDocLineDeltaAboveTop = 0;
-      currentScrollSnapshot = null;
-
       if (!isCurrent || !isRemoteTx(tr)) return;
       if (!hasInitialSyncRef.current) return;
       const currentModel = editor.getModel();
@@ -780,20 +780,36 @@ export function useLiveChangeIndicators(
           ? editor.getTopForLineNumber(topVisibleLine)
           : 0;
 
-      currentScrollSnapshot = {
-        topVisibleLine,
-        prevScrollTop,
-        preAnchorTop,
-        preLineOffsets: [],
-      };
+      txMap.set(tr, {
+        scrollSnapshot: {
+          topVisibleLine,
+          prevScrollTop,
+          preAnchorTop,
+          preLineOffsets: [],
+        },
+        inserts: [],
+        hasChanges: false,
+        lineDeltaAboveTop: 0,
+      });
     };
 
     const handleYTextObserve = (event: Y.YTextEvent, tr: Y.Transaction) => {
       if (!isCurrent || !isRemoteTx(tr)) return;
       if (!hasInitialSyncRef.current) return;
 
+      let accum = txMap.get(tr);
+      if (!accum) {
+        accum = {
+          scrollSnapshot: null,
+          inserts: [],
+          hasChanges: false,
+          lineDeltaAboveTop: 0,
+        };
+        txMap.set(tr, accum);
+      }
+
       const advancingClients = getAdvancingClients(tr);
-      const snapshot = currentScrollSnapshot;
+      const snapshot = accum.scrollSnapshot;
       const currentModel = editor.getModel();
 
       let postOffset = 0;
@@ -806,20 +822,23 @@ export function useLiveChangeIndicators(
           postOffset += op.retain;
           preOffset += op.retain;
         } else if (op.delete !== undefined) {
-          pendingHasChanges = true;
+          accum.hasChanges = true;
           // Track deleted newlines above viewport for LIVE-6 scroll anchoring
           if (snapshot && currentModel && !currentModel.isDisposed()) {
             const delStartPos = currentModel.getPositionAt(preOffset);
             const delEndPos = currentModel.getPositionAt(preOffset + op.delete);
-            const deletedLines = Math.max(0, delEndPos.lineNumber - delStartPos.lineNumber);
+            const deletedLines = Math.max(
+              0,
+              delEndPos.lineNumber - delStartPos.lineNumber
+            );
             if (deletedLines > 0 && delStartPos.lineNumber < snapshot.topVisibleLine) {
-              preDocLineDeltaAboveTop -= Math.min(deletedLines, preLineCount);
+              accum.lineDeltaAboveTop -= Math.min(deletedLines, preLineCount);
             }
           }
           preOffset += op.delete;
           // NOTE: Do NOT advance postOffset for deletes (Refinement 5)
         } else if (typeof op.insert === "string") {
-          pendingHasChanges = true;
+          accum.hasChanges = true;
           const insertedLines = countNewlines(op.insert);
           if (
             snapshot &&
@@ -829,7 +848,7 @@ export function useLiveChangeIndicators(
           ) {
             const insPos = currentModel.getPositionAt(preOffset);
             if (insPos.lineNumber < snapshot.topVisibleLine) {
-              preDocLineDeltaAboveTop += insertedLines;
+              accum.lineDeltaAboveTop += insertedLines;
             }
           }
 
@@ -844,7 +863,7 @@ export function useLiveChangeIndicators(
               seg.offset - postOffset,
               seg.offset - postOffset + seg.length
             );
-            pendingInserts.push({
+            accum.inserts.push({
               postOffset: seg.offset,
               length: seg.length,
               text: slice,
@@ -857,21 +876,11 @@ export function useLiveChangeIndicators(
     };
 
     const handleAfterTransaction = (tr: Y.Transaction) => {
-      if (!isCurrent || !pendingHasChanges) {
-        currentScrollSnapshot = null;
-        pendingInserts = [];
-        pendingHasChanges = false;
-        return;
-      }
+      const accum = txMap.get(tr);
+      txMap.delete(tr);
+      if (!isCurrent || !accum || !accum.hasChanges) return;
 
-      const snapshot = currentScrollSnapshot;
-      const inserts = pendingInserts;
-      const lineDeltaAboveTop = preDocLineDeltaAboveTop;
-
-      currentScrollSnapshot = null;
-      pendingInserts = [];
-      pendingHasChanges = false;
-      preDocLineDeltaAboveTop = 0;
+      const { scrollSnapshot: snapshot, inserts, lineDeltaAboveTop } = accum;
 
       if (!isRemoteTx(tr) || !hasInitialSyncRef.current) return;
 
@@ -913,7 +922,13 @@ export function useLiveChangeIndicators(
 
       for (const intent of inserts) {
         const startPos = currentModel.getPositionAt(intent.postOffset);
-        const endPos = currentModel.getPositionAt(intent.postOffset + intent.length);
+        const rawEndPos = currentModel.getPositionAt(intent.postOffset + intent.length);
+        // Trailing newline ends at col 1 of the next line; exclude that untouched line from gutter/announcement
+        const endLine =
+          rawEndPos.column === 1 && rawEndPos.lineNumber > startPos.lineNumber
+            ? rawEndPos.lineNumber - 1
+            : rawEndPos.lineNumber;
+        const endPos: monaco.IPosition = rawEndPos;
         const key = intent.clientId;
         let group = authorGroups.get(key);
         if (!group) {
@@ -921,14 +936,14 @@ export function useLiveChangeIndicators(
             author: resolveAuthor(intent.clientId, awareness),
             totalLines: 0,
             minStartLine: startPos.lineNumber,
-            maxEndLine: endPos.lineNumber,
+            maxEndLine: endLine,
             items: [],
           };
           authorGroups.set(key, group);
         }
         group.totalLines += countInsertedLines(intent.text);
         group.minStartLine = Math.min(group.minStartLine, startPos.lineNumber);
-        group.maxEndLine = Math.max(group.maxEndLine, endPos.lineNumber);
+        group.maxEndLine = Math.max(group.maxEndLine, endLine);
         group.items.push({ startPos, endPos });
       }
 
@@ -1023,9 +1038,13 @@ export function useLiveChangeIndicators(
           }
 
           // LIVE-4: Gutter bar + initial on edited lines (cleared after 3s)
+          const gutterEndLine =
+            item.endPos.column === 1 && item.endPos.lineNumber > item.startPos.lineNumber
+              ? item.endPos.lineNumber - 1
+              : item.endPos.lineNumber;
           for (
             let line = item.startPos.lineNumber;
-            line <= Math.min(item.endPos.lineNumber, item.startPos.lineNumber + 20);
+            line <= Math.min(gutterEndLine, item.startPos.lineNumber + 20);
             line++
           ) {
             const existing = activeGutters.get(line);

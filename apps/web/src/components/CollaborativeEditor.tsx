@@ -434,9 +434,10 @@ export const CollaborativeEditor: FC<CollaborativeEditorProps> = ({
         </div>
       </div>
 
-      {/* Screen-reader polite announcer (LIVE-7, throttled <= 1 per 5s) */}
+      {/* Screen-reader polite announcer (LIVE-7, throttled <= 1 per 5s).
+          Uses aria-live="polite" without role="status" so getByRole("status") remains
+          uniquely bound to SyncStatusIndicator. */}
       <div
-        role="status"
         aria-live="polite"
         aria-atomic="true"
         data-testid="live-edit-announcer"

@@ -707,3 +707,6 @@ export * from "./events/index.js";
 
 // Re-export sandbox runner execution schemas and sanitization helpers (T10)
 export * from "./runs/index.js";
+
+// Re-export user layout & editor settings schemas (T14)
+export * from "./settings/index.js";

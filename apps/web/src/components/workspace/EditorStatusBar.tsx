@@ -1,0 +1,195 @@
+import type { FC } from "react";
+import type { TabSize, UserEditorSettings } from "@pairprep/shared";
+import type { SupportedEditorLanguage } from "../CodeEditor.js";
+import type { RoomSyncStatus } from "../../hooks/useRoomSync.js";
+import { Users, Wifi, WifiOff, WrapText, Map, Hash } from "lucide-react";
+
+export interface EditorStatusBarProps {
+  line: number;
+  column: number;
+  language: SupportedEditorLanguage;
+  syncStatus: RoomSyncStatus;
+  isSynced: boolean;
+  presentCount: number;
+  editorSettings: UserEditorSettings;
+  onUpdateEditorSettings?: (patch: Partial<UserEditorSettings>) => void;
+  className?: string;
+}
+
+const LANGUAGE_LABELS: Record<SupportedEditorLanguage, string> = {
+  python: "Python",
+  cpp: "C++",
+  javascript: "JavaScript",
+};
+
+const TAB_SIZE_CYCLE: readonly TabSize[] = [2, 4, 8];
+
+export const EditorStatusBar: FC<EditorStatusBarProps> = ({
+  line,
+  column,
+  language,
+  syncStatus,
+  isSynced,
+  presentCount,
+  editorSettings,
+  onUpdateEditorSettings,
+  className = "",
+}) => {
+  const isConnected = syncStatus === "connected";
+  const connectionLabel =
+    syncStatus === "error"
+      ? "Sync error"
+      : isConnected && isSynced
+        ? "Connected"
+        : isConnected
+          ? "Syncing"
+          : syncStatus === "connecting"
+            ? "Connecting"
+            : "Disconnected";
+
+  const handleCycleTabSize = () => {
+    if (!onUpdateEditorSettings) return;
+    const idx = TAB_SIZE_CYCLE.indexOf(editorSettings.tabSize);
+    const next = TAB_SIZE_CYCLE[(idx + 1) % TAB_SIZE_CYCLE.length];
+    onUpdateEditorSettings({ tabSize: next });
+  };
+
+  return (
+    <div
+      data-testid="editor-status-bar"
+      aria-label="Editor status bar"
+      className={`border-t border-border-subtle bg-surface-subtle px-3 py-1 flex items-center justify-between gap-2 text-[11px] font-mono text-text-secondary shrink-0 flex-wrap select-none ${className}`}
+    >
+      {/* Left group: Cursor position, Language, Connection, People present */}
+      <div className="flex items-center gap-3 min-w-0 flex-wrap">
+        <span data-testid="status-bar-cursor" className="text-text-primary tabular-nums">
+          Ln {line}, Col {column}
+        </span>
+
+        <span className="text-border-subtle" aria-hidden="true">
+          |
+        </span>
+
+        <span data-testid="status-bar-language" className="text-text-secondary">
+          {LANGUAGE_LABELS[language] ?? language}
+        </span>
+
+        <span className="text-border-subtle" aria-hidden="true">
+          |
+        </span>
+
+        <span
+          data-testid="status-bar-connection"
+          className={`inline-flex items-center gap-1 ${
+            isConnected ? "text-success" : "text-warning"
+          }`}
+        >
+          {isConnected ? (
+            <Wifi className="h-3 w-3 shrink-0" aria-hidden="true" />
+          ) : (
+            <WifiOff className="h-3 w-3 shrink-0" aria-hidden="true" />
+          )}
+          <span>{connectionLabel}</span>
+        </span>
+
+        <span className="text-border-subtle" aria-hidden="true">
+          |
+        </span>
+
+        <span
+          data-testid="status-bar-present"
+          className="inline-flex items-center gap-1 text-text-secondary tabular-nums"
+        >
+          <Users className="h-3 w-3 shrink-0" aria-hidden="true" />
+          <span>
+            {presentCount} {presentCount === 1 ? "person" : "people"} present
+          </span>
+        </span>
+      </div>
+
+      {/* Right group: Quick Monaco option controls */}
+      {onUpdateEditorSettings && (
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <button
+            type="button"
+            onClick={handleCycleTabSize}
+            data-testid="status-bar-tabsize"
+            title="Cycle tab size (2, 4, 8)"
+            className="px-1.5 py-0.5 rounded hover:bg-surface-hover text-text-secondary hover:text-text-primary transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            Tab: {editorSettings.tabSize}
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              onUpdateEditorSettings({ insertSpaces: !editorSettings.insertSpaces })
+            }
+            data-testid="status-bar-indent-mode"
+            aria-pressed={editorSettings.insertSpaces}
+            title="Toggle Spaces or Tabs"
+            className="px-1.5 py-0.5 rounded hover:bg-surface-hover text-text-secondary hover:text-text-primary transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {editorSettings.insertSpaces ? "Spaces" : "Tabs"}
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              onUpdateEditorSettings({
+                wordWrap: editorSettings.wordWrap === "on" ? "off" : "on",
+              })
+            }
+            data-testid="status-bar-wordwrap"
+            aria-pressed={editorSettings.wordWrap === "on"}
+            title="Toggle word wrap (Alt+Z)"
+            className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+              editorSettings.wordWrap === "on"
+                ? "bg-primary/15 text-primary"
+                : "text-text-secondary hover:bg-surface-hover hover:text-text-primary"
+            }`}
+          >
+            <WrapText className="h-3 w-3" aria-hidden="true" />
+            <span>Wrap</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onUpdateEditorSettings({ minimap: !editorSettings.minimap })}
+            data-testid="status-bar-minimap"
+            aria-pressed={editorSettings.minimap}
+            title="Toggle minimap"
+            className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+              editorSettings.minimap
+                ? "bg-primary/15 text-primary"
+                : "text-text-secondary hover:bg-surface-hover hover:text-text-primary"
+            }`}
+          >
+            <Map className="h-3 w-3" aria-hidden="true" />
+            <span>Minimap</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              onUpdateEditorSettings({
+                lineNumbers: editorSettings.lineNumbers === "on" ? "off" : "on",
+              })
+            }
+            data-testid="status-bar-linenumbers"
+            aria-pressed={editorSettings.lineNumbers === "on"}
+            title="Toggle line numbers"
+            className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+              editorSettings.lineNumbers === "on"
+                ? "bg-primary/15 text-primary"
+                : "text-text-secondary hover:bg-surface-hover hover:text-text-primary"
+            }`}
+          >
+            <Hash className="h-3 w-3" aria-hidden="true" />
+            <span>Lines</span>
+          </button>
+        </div>
+      )}
+    </div>
+  );
+};

@@ -1,4 +1,5 @@
 import { UserModel, IUser } from "../models/users.js";
+import { mergeUserSettings, type UserSettings } from "@pairprep/shared";
 
 export class UserRepo {
   public async findById(id: string): Promise<IUser | null> {
@@ -74,6 +75,36 @@ export class UserRepo {
       { $set: { displayName } },
       { new: true, runValidators: true }
     ).exec();
+  }
+
+  public async getSettings(
+    id: string
+  ): Promise<{ found: boolean; settings: UserSettings }> {
+    const doc = await UserModel.findById(id).select("settings").lean().exec();
+    if (!doc) {
+      return { found: false, settings: mergeUserSettings(undefined) };
+    }
+    return { found: true, settings: mergeUserSettings(doc.settings) };
+  }
+
+  public async updateSettings(
+    id: string,
+    settings: UserSettings
+  ): Promise<UserSettings | null> {
+    const doc = await UserModel.findByIdAndUpdate(
+      id,
+      { $set: { settings } },
+      { returnDocument: "after", runValidators: true }
+    )
+      .select("settings")
+      .lean()
+      .exec();
+
+    if (!doc) {
+      return null;
+    }
+
+    return mergeUserSettings(doc.settings);
   }
 }
 

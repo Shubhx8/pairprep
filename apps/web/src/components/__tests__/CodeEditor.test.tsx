@@ -152,4 +152,59 @@ describe("CodeEditor", () => {
     expect(onDispose).toHaveBeenCalledTimes(1);
     expect(disposeSpy).toHaveBeenCalledTimes(1);
   });
+
+  it("applies editorOptions and model tabSize/insertSpaces dynamically without remounting", () => {
+    let editorInstance: monaco.editor.IStandaloneCodeEditor | null = null;
+    const onCursorPositionChange = vi.fn();
+
+    const { rerender } = render(
+      <CodeEditor
+        defaultValue={"def f():\n  pass"}
+        editorOptions={{
+          minimap: false,
+          wordWrap: "off",
+          tabSize: 2,
+          insertSpaces: true,
+          lineNumbers: "on",
+          liveHighlights: true,
+        }}
+        onCursorPositionChange={onCursorPositionChange}
+        onMount={(e) => {
+          editorInstance = e;
+        }}
+      />
+    );
+
+    const initialEditor =
+      editorInstance as unknown as monaco.editor.IStandaloneCodeEditor;
+    expect(initialEditor.getModel()?.getOptions().tabSize).toBe(2);
+    expect(initialEditor.getModel()?.getOptions().insertSpaces).toBe(true);
+    expect(onCursorPositionChange).toHaveBeenCalledWith({ line: 1, column: 1 });
+
+    rerender(
+      <CodeEditor
+        defaultValue={"def f():\n  pass"}
+        editorOptions={{
+          minimap: true,
+          wordWrap: "on",
+          tabSize: 4,
+          insertSpaces: false,
+          lineNumbers: "off",
+          liveHighlights: true,
+        }}
+        onCursorPositionChange={onCursorPositionChange}
+        onMount={(e) => {
+          editorInstance = e;
+        }}
+      />
+    );
+
+    expect(editorInstance).toBe(initialEditor);
+    expect(initialEditor.getModel()?.getOptions().tabSize).toBe(4);
+    expect(initialEditor.getModel()?.getOptions().insertSpaces).toBe(false);
+    expect(initialEditor.getOption(monaco.editor.EditorOption.minimap).enabled).toBe(
+      true
+    );
+    expect(initialEditor.getOption(monaco.editor.EditorOption.wordWrap)).toBe("on");
+  });
 });

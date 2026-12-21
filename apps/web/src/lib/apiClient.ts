@@ -43,6 +43,14 @@ export interface ApiRequestOptions extends RequestInit {
   idempotencyKey?: string;
 }
 
+export function resolveApiUrl(path: string): string {
+  return path.startsWith("http")
+    ? path
+    : path.startsWith("/api/")
+      ? path
+      : `/api/v1${path.startsWith("/") ? path : `/${path}`}`;
+}
+
 export async function apiRequest<T>(
   path: string,
   options: ApiRequestOptions = {}
@@ -66,11 +74,7 @@ export async function apiRequest<T>(
   }
 
   // Resolve API path with /api/v1 prefix if relative
-  const url = path.startsWith("http")
-    ? path
-    : path.startsWith("/api/")
-      ? path
-      : `/api/v1${path.startsWith("/") ? path : `/${path}`}`;
+  const url = resolveApiUrl(path);
 
   const res = await fetch(url, {
     ...options,

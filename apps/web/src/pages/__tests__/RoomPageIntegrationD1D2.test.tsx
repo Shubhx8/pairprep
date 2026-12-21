@@ -130,6 +130,7 @@ describe("RoomPage Integration — Phase D1 & D2", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    window.localStorage.clear();
     lastEditorProps = null;
     mockSocket.connected = false;
     Object.keys(registeredHandlers).forEach((k) => delete registeredHandlers[k]);

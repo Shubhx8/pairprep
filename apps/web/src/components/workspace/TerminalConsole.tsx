@@ -155,6 +155,7 @@ export interface TerminalConsoleProps {
   onStdinChange?: (value: string) => void;
   onRun?: (stdin: string) => void;
   onClear?: () => void;
+  fillContainer?: boolean;
   className?: string;
 }
 
@@ -171,6 +172,7 @@ export function TerminalConsole({
   onStdinChange,
   onRun,
   onClear,
+  fillContainer = false,
   className,
 }: TerminalConsoleProps) {
   const [activeTab, setActiveTab] = useState<TabType>("output");
@@ -335,8 +337,12 @@ export function TerminalConsole({
     <div
       data-testid="terminal-console"
       className={cn(
-        "bg-surface border border-border-subtle rounded-xl flex flex-col overflow-hidden shrink-0 shadow-xs transition-all duration-200 motion-reduce:transition-none",
-        isExpanded ? "h-64 sm:h-72" : "h-36 lg:h-40",
+        "bg-surface border border-border-subtle rounded-xl flex flex-col overflow-hidden shadow-xs transition-all duration-200 motion-reduce:transition-none",
+        fillContainer
+          ? "h-full min-h-0"
+          : isExpanded
+            ? "h-64 sm:h-72 shrink-0"
+            : "h-36 lg:h-40 shrink-0",
         className
       )}
     >

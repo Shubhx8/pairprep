@@ -1,4 +1,5 @@
 import mongoose, { Schema, Document, Model } from "mongoose";
+import type { UserSettings } from "@pairprep/shared";
 
 export interface IUser extends Document {
   id: string;
@@ -11,6 +12,7 @@ export interface IUser extends Document {
   createdAt: Date;
   lastLoginAt?: Date;
   disabled: boolean;
+  settings?: UserSettings;
 }
 
 const UserSchema = new Schema<IUser>(
@@ -32,6 +34,7 @@ const UserSchema = new Schema<IUser>(
     createdAt: { type: Date, default: Date.now },
     lastLoginAt: { type: Date },
     disabled: { type: Boolean, default: false },
+    settings: { type: Schema.Types.Mixed, required: false },
   },
   { collection: "users" }
 );

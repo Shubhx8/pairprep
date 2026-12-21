@@ -142,6 +142,7 @@ describe("User Settings Endpoints (/api/v1/me/settings)", () => {
         editor: {
           ...DEFAULT_USER_SETTINGS.editor,
           bracketPairColorization: false,
+          keymap: "vim",
         },
         appearance: {
           theme: "dracula",
@@ -157,6 +158,7 @@ describe("User Settings Endpoints (/api/v1/me/settings)", () => {
     expect(putAppearanceRes.body.appearance.fontFamily).toBe("fira-code");
     expect(putAppearanceRes.body.appearance.fontSize).toBe(18);
     expect(putAppearanceRes.body.editor.bracketPairColorization).toBe(false);
+    expect(putAppearanceRes.body.editor.keymap).toBe("vim");
 
     const putCatppuccin = await agentA
       .put("/api/v1/me/settings")
@@ -270,5 +272,15 @@ describe("User Settings Endpoints (/api/v1/me/settings)", () => {
       });
     expect(badTabRes.status).toBe(400);
     expect(badTabRes.body.error.code).toBe("VALIDATION_ERROR");
+
+    const badKeymapRes = await agent
+      .put("/api/v1/me/settings")
+      .set("X-Requested-With", "pairprep")
+      .send({
+        ...DEFAULT_USER_SETTINGS,
+        editor: { ...DEFAULT_USER_SETTINGS.editor, keymap: "emacs" },
+      });
+    expect(badKeymapRes.status).toBe(400);
+    expect(badKeymapRes.body.error.code).toBe("VALIDATION_ERROR");
   });
 });

@@ -15,6 +15,9 @@ export type WordWrap = z.infer<typeof WordWrapSchema>;
 export const LineNumbersSchema = z.enum(["on", "off"]);
 export type LineNumbers = z.infer<typeof LineNumbersSchema>;
 
+export const EditorKeymapSchema = z.enum(["vscode", "vim"]);
+export type EditorKeymap = z.infer<typeof EditorKeymapSchema>;
+
 export const ThemeIdSchema = z.enum([
   "system",
   "dark",
@@ -66,6 +69,7 @@ export const DEFAULT_EDITOR_SETTINGS = {
   lineNumbers: "on" as LineNumbers,
   bracketPairColorization: true,
   liveHighlights: true,
+  keymap: "vscode" as EditorKeymap,
 };
 
 export const DEFAULT_APPEARANCE_SETTINGS = {
@@ -117,6 +121,7 @@ export const UserEditorSettingsSchema = z
       .boolean()
       .default(DEFAULT_EDITOR_SETTINGS.bracketPairColorization),
     liveHighlights: z.boolean().default(DEFAULT_EDITOR_SETTINGS.liveHighlights),
+    keymap: EditorKeymapSchema.default(DEFAULT_EDITOR_SETTINGS.keymap),
   })
   .strict();
 
@@ -281,6 +286,11 @@ export function mergeUserSettings(raw: unknown): UserSettings {
         editorShape.liveHighlights,
         rawEditor["liveHighlights"],
         DEFAULT_EDITOR_SETTINGS.liveHighlights
+      ),
+      keymap: pickValidField(
+        editorShape.keymap,
+        rawEditor["keymap"],
+        DEFAULT_EDITOR_SETTINGS.keymap
       ),
     },
     appearance: {

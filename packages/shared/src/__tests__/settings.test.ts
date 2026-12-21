@@ -18,6 +18,7 @@ describe("UserSettingsSchema & mergeUserSettings", () => {
     expect(parsed.editor.insertSpaces).toBe(true);
     expect(parsed.editor.bracketPairColorization).toBe(true);
     expect(parsed.editor.liveHighlights).toBe(true);
+    expect(parsed.editor.keymap).toBe("vscode");
     expect(parsed.appearance.theme).toBe("dark");
     expect(parsed.appearance.fontFamily).toBe("jetbrains-mono");
     expect(parsed.appearance.fontSize).toBe(14);
@@ -56,6 +57,12 @@ describe("UserSettingsSchema & mergeUserSettings", () => {
       editor: { ...DEFAULT_USER_SETTINGS.editor, themeHack: "x" },
     });
     expect(badEditor.success).toBe(false);
+
+    const badKeymap = UserSettingsSchema.safeParse({
+      ...DEFAULT_USER_SETTINGS,
+      editor: { ...DEFAULT_USER_SETTINGS.editor, keymap: "emacs" },
+    });
+    expect(badKeymap.success).toBe(false);
   });
 
   it("enforces bounds on tabSize and panel percentages", () => {
@@ -120,6 +127,7 @@ describe("UserSettingsSchema & mergeUserSettings", () => {
         minimap: true,
         tabSize: 99, // invalid -> falls back to default 2
         wordWrap: "on",
+        keymap: "emacs", // invalid -> falls back to vscode
       },
       appearance: {
         theme: "nord",
@@ -137,6 +145,7 @@ describe("UserSettingsSchema & mergeUserSettings", () => {
     expect(merged.editor.wordWrap).toBe("on");
     expect(merged.editor.insertSpaces).toBe(true);
     expect(merged.editor.bracketPairColorization).toBe(true);
+    expect(merged.editor.keymap).toBe("vscode");
     expect(merged.appearance.theme).toBe("nord");
     expect(merged.appearance.fontSize).toBe(14);
     expect(merged.appearance.fontFamily).toBe("jetbrains-mono");
@@ -154,6 +163,11 @@ describe("UserSettingsSchema & mergeUserSettings", () => {
   });
 
   it("keeps 16 KB max byte cap constant", () => {
+    const vimParsed = UserSettingsSchema.parse({
+      ...DEFAULT_USER_SETTINGS,
+      editor: { ...DEFAULT_USER_SETTINGS.editor, keymap: "vim" },
+    });
+    expect(vimParsed.editor.keymap).toBe("vim");
     expect(USER_SETTINGS_MAX_BYTES).toBe(16 * 1024);
   });
 });

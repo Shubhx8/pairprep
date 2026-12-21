@@ -77,7 +77,7 @@ describe("User Settings Endpoints (/api/v1/me/settings)", () => {
     expect(initialGet.body).toEqual(DEFAULT_USER_SETTINGS);
 
     const updatedPayload = {
-      version: 1,
+      ...DEFAULT_USER_SETTINGS,
       layout: {
         ...DEFAULT_USER_SETTINGS.layout,
         problemCollapsed: false,
@@ -132,6 +132,31 @@ describe("User Settings Endpoints (/api/v1/me/settings)", () => {
     expect(resB.status).toBe(200);
     expect(resB.body.editor.minimap).toBe(false);
     expect(resB.body.editor.tabSize).toBe(2);
+    expect(resB.body.appearance.theme).toBe("dark");
+
+    const putAppearanceRes = await agentA
+      .put("/api/v1/me/settings")
+      .set("X-Requested-With", "pairprep")
+      .send({
+        ...DEFAULT_USER_SETTINGS,
+        editor: {
+          ...DEFAULT_USER_SETTINGS.editor,
+          bracketPairColorization: false,
+        },
+        appearance: {
+          theme: "dracula",
+          fontFamily: "fira-code",
+          fontSize: 18,
+          fontLigatures: false,
+          lineSpacing: "relaxed",
+          uiScale: 115,
+        },
+      });
+    expect(putAppearanceRes.status).toBe(200);
+    expect(putAppearanceRes.body.appearance.theme).toBe("dracula");
+    expect(putAppearanceRes.body.appearance.fontFamily).toBe("fira-code");
+    expect(putAppearanceRes.body.appearance.fontSize).toBe(18);
+    expect(putAppearanceRes.body.editor.bracketPairColorization).toBe(false);
   });
 
   it("rejects payloads exceeding 16 KB with 413 PAYLOAD_TOO_LARGE", async () => {
@@ -168,10 +193,20 @@ describe("User Settings Endpoints (/api/v1/me/settings)", () => {
       .set("X-Requested-With", "pairprep")
       .send({
         ...DEFAULT_USER_SETTINGS,
-        appearance: { theme: "dark" },
+        appearance: { ...DEFAULT_USER_SETTINGS.appearance, theme: "midnight" },
       });
     expect(appearanceRes.status).toBe(400);
     expect(appearanceRes.body.error.code).toBe("VALIDATION_ERROR");
+
+    const appearanceExtraRes = await agent
+      .put("/api/v1/me/settings")
+      .set("X-Requested-With", "pairprep")
+      .send({
+        ...DEFAULT_USER_SETTINGS,
+        appearance: { ...DEFAULT_USER_SETTINGS.appearance, unknownKey: 123 },
+      });
+    expect(appearanceExtraRes.status).toBe(400);
+    expect(appearanceExtraRes.body.error.code).toBe("VALIDATION_ERROR");
 
     const nestedLayoutRes = await agent
       .put("/api/v1/me/settings")

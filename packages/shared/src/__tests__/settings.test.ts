@@ -15,21 +15,34 @@ describe("UserSettingsSchema & mergeUserSettings", () => {
     expect(parsed.editor.minimap).toBe(false);
     expect(parsed.editor.tabSize).toBe(2);
     expect(parsed.editor.insertSpaces).toBe(true);
+    expect(parsed.editor.bracketPairColorization).toBe(true);
     expect(parsed.editor.liveHighlights).toBe(true);
+    expect(parsed.appearance.theme).toBe("dark");
+    expect(parsed.appearance.fontFamily).toBe("jetbrains-mono");
+    expect(parsed.appearance.fontSize).toBe(14);
+    expect(parsed.appearance.fontLigatures).toBe(true);
+    expect(parsed.appearance.lineSpacing).toBe("normal");
+    expect(parsed.appearance.uiScale).toBe(100);
   });
 
-  it("rejects unknown top-level keys (including unvalidated appearance) and nested keys via strict()", () => {
+  it("rejects unknown top-level keys and nested keys (including appearance) via strict()", () => {
     const badTop = UserSettingsSchema.safeParse({
       ...DEFAULT_USER_SETTINGS,
       extraKey: "nope",
     });
     expect(badTop.success).toBe(false);
 
-    const unvalidatedAppearance = UserSettingsSchema.safeParse({
+    const invalidAppearanceTheme = UserSettingsSchema.safeParse({
       ...DEFAULT_USER_SETTINGS,
-      appearance: { theme: "midnight" },
+      appearance: { ...DEFAULT_USER_SETTINGS.appearance, theme: "midnight" },
     });
-    expect(unvalidatedAppearance.success).toBe(false);
+    expect(invalidAppearanceTheme.success).toBe(false);
+
+    const extraAppearanceKey = UserSettingsSchema.safeParse({
+      ...DEFAULT_USER_SETTINGS,
+      appearance: { ...DEFAULT_USER_SETTINGS.appearance, evil: true },
+    });
+    expect(extraAppearanceKey.success).toBe(false);
 
     const badLayout = UserSettingsSchema.safeParse({
       ...DEFAULT_USER_SETTINGS,
@@ -65,9 +78,37 @@ describe("UserSettingsSchema & mergeUserSettings", () => {
         layout: { ...DEFAULT_USER_SETTINGS.layout, problemWidthPct: 99 },
       }).success
     ).toBe(false);
+
+    expect(
+      UserSettingsSchema.safeParse({
+        ...DEFAULT_USER_SETTINGS,
+        appearance: { ...DEFAULT_USER_SETTINGS.appearance, fontSize: 9 },
+      }).success
+    ).toBe(false);
+
+    expect(
+      UserSettingsSchema.safeParse({
+        ...DEFAULT_USER_SETTINGS,
+        appearance: { ...DEFAULT_USER_SETTINGS.appearance, fontSize: 33 },
+      }).success
+    ).toBe(false);
+
+    expect(
+      UserSettingsSchema.safeParse({
+        ...DEFAULT_USER_SETTINGS,
+        appearance: { ...DEFAULT_USER_SETTINGS.appearance, uiScale: 75 },
+      }).success
+    ).toBe(false);
+
+    expect(
+      UserSettingsSchema.safeParse({
+        ...DEFAULT_USER_SETTINGS,
+        appearance: { ...DEFAULT_USER_SETTINGS.appearance, uiScale: 155 },
+      }).success
+    ).toBe(false);
   });
 
-  it("deep-merges field-by-field so one invalid subfield falls back without wiping valid siblings", () => {
+  it("deep-merges field-by-field so T14 docs without appearance hydrate cleanly and invalid subfields fall back", () => {
     const merged = mergeUserSettings({
       layout: {
         problemCollapsed: false,
@@ -78,6 +119,10 @@ describe("UserSettingsSchema & mergeUserSettings", () => {
         minimap: true,
         tabSize: 99, // invalid -> falls back to default 2
         wordWrap: "on",
+      },
+      appearance: {
+        theme: "nord",
+        fontSize: 999, // invalid -> falls back to 14
       },
     });
     expect(merged.version).toBe(1);
@@ -90,6 +135,10 @@ describe("UserSettingsSchema & mergeUserSettings", () => {
     expect(merged.editor.tabSize).toBe(DEFAULT_USER_SETTINGS.editor.tabSize);
     expect(merged.editor.wordWrap).toBe("on");
     expect(merged.editor.insertSpaces).toBe(true);
+    expect(merged.editor.bracketPairColorization).toBe(true);
+    expect(merged.appearance.theme).toBe("nord");
+    expect(merged.appearance.fontSize).toBe(14);
+    expect(merged.appearance.fontFamily).toBe("jetbrains-mono");
   });
 
   it("keeps 16 KB max byte cap constant", () => {

@@ -15,6 +15,7 @@ export interface EditorStatusBarProps {
   presentCount: number;
   editorSettings: UserEditorSettings;
   onUpdateEditorSettings?: (patch: Partial<UserEditorSettings>) => void;
+  vimStatusBarRef?: (node: HTMLDivElement | null) => void;
   className?: string;
 }
 
@@ -35,6 +36,7 @@ export const EditorStatusBar: FC<EditorStatusBarProps> = ({
   presentCount,
   editorSettings,
   onUpdateEditorSettings,
+  vimStatusBarRef,
   className = "",
 }) => {
   const { settings, openSettings, systemScheme } = useUserSettingsContext();
@@ -112,6 +114,20 @@ export const EditorStatusBar: FC<EditorStatusBarProps> = ({
             {presentCount} {presentCount === 1 ? "person" : "people"} present
           </span>
         </span>
+
+        {editorSettings.keymap === "vim" && (
+          <>
+            <span className="text-border-subtle" aria-hidden="true">
+              |
+            </span>
+            <div
+              ref={vimStatusBarRef}
+              data-testid="status-bar-vim-mode"
+              aria-label="Vim mode status"
+              className="inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded bg-primary/15 text-primary border border-primary/30 text-[10px] font-mono tabular-nums"
+            />
+          </>
+        )}
       </div>
 
       {/* Right group: Quick Monaco option controls */}
@@ -194,6 +210,29 @@ export const EditorStatusBar: FC<EditorStatusBarProps> = ({
           >
             <Hash className="h-3 w-3" aria-hidden="true" />
             <span>Lines</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              onUpdateEditorSettings({
+                keymap: editorSettings.keymap === "vim" ? "vscode" : "vim",
+              })
+            }
+            data-testid="status-bar-keymap"
+            aria-pressed={editorSettings.keymap === "vim"}
+            title={
+              editorSettings.keymap === "vim"
+                ? "Keymap: Vim (click to switch to VS Code)"
+                : "Keymap: VS Code (click to switch to Vim)"
+            }
+            className={`px-1.5 py-0.5 rounded transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+              editorSettings.keymap === "vim"
+                ? "bg-primary/15 text-primary"
+                : "text-text-secondary hover:bg-surface-hover hover:text-text-primary"
+            }`}
+          >
+            {editorSettings.keymap === "vim" ? "Vim" : "VS Code"}
           </button>
 
           <button

@@ -174,6 +174,7 @@ export function ChatPanel({
   // Track previously known message IDs to announce ONLY newly incoming messages from others
   const knownMessageIdsRef = useRef<Set<string>>(new Set());
   const initialLoadDoneRef = useRef(false);
+  const wasOpenRef = useRef(isOpen);
 
   // Acknowledge read for incoming messages when panel is open, window is focused & in foreground,
   // and the message is visible in the chat viewport (Phase 1.3 / Phase 5)
@@ -331,8 +332,11 @@ export function ChatPanel({
     return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   }, []);
 
-  // Reset unread count when panel opens
+  // Reset unread count when panel opens; restore trigger focus only on true -> false close transition
   useEffect(() => {
+    const wasOpen = wasOpenRef.current;
+    wasOpenRef.current = isOpen;
+
     if (isOpen) {
       setUnreadCount(0);
       // Accessibility focus management: focus composer input when panel opens
@@ -340,11 +344,11 @@ export function ChatPanel({
         composerInputRef.current?.focus();
       }, 50);
       return () => clearTimeout(timer);
-    } else {
+    } else if (wasOpen) {
       // Accessibility focus restoration: return focus to trigger toggle on close
       triggerRef?.current?.focus();
-      return undefined;
     }
+    return undefined;
   }, [isOpen, triggerRef]);
 
   // Sync unreadCount with parent callback safely outside render phase

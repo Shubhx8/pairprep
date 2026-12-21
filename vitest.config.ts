@@ -51,7 +51,7 @@ export default defineConfig({
           ],
           server: {
             deps: {
-              inline: ["monaco-editor", "y-monaco"],
+              inline: ["monaco-editor", "y-monaco", "monaco-vim"],
             },
           },
         },
@@ -66,7 +66,7 @@ export default defineConfig({
           exclude: ["**/node_modules/**", "**/*.spec.ts"],
           server: {
             deps: {
-              inline: ["monaco-editor", "y-monaco"],
+              inline: ["monaco-editor", "y-monaco", "monaco-vim"],
             },
           },
         },

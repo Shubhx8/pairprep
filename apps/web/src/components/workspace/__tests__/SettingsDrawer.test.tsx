@@ -116,13 +116,20 @@ describe("SettingsDrawer & ThemeQuickToggle", () => {
     expect(screen.getByTestId("settings-ui-scale-value")).toHaveTextContent("120%");
     expect(document.documentElement.style.fontSize).toBe("19.2px");
 
-    // Toggle bracket pair colors
+    // Toggle bracket pair colors and Vim keymap
     const bracketToggle = screen.getByTestId(
       "drawer-toggle-bracketPairColorization"
     ) as HTMLInputElement;
     expect(bracketToggle.checked).toBe(true);
     fireEvent.click(bracketToggle);
     expect(bracketToggle.checked).toBe(false);
+
+    const vscodeBtn = screen.getByTestId("drawer-keymap-vscode");
+    const vimBtn = screen.getByTestId("drawer-keymap-vim");
+    expect(vscodeBtn).toHaveAttribute("aria-pressed", "true");
+    expect(vimBtn).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(vimBtn);
+    expect(vimBtn).toHaveAttribute("aria-pressed", "true");
 
     // Reset to defaults restores everything
     fireEvent.click(screen.getByTestId("settings-reset-defaults"));
@@ -132,6 +139,7 @@ describe("SettingsDrawer & ThemeQuickToggle", () => {
     expect(screen.getByTestId("settings-ui-scale-value")).toHaveTextContent("100%");
     expect(bracketToggle.checked).toBe(true);
     expect(ligaturesToggle.checked).toBe(true);
+    expect(vscodeBtn).toHaveAttribute("aria-pressed", "true");
 
     // Close drawer
     fireEvent.click(screen.getByTestId("settings-drawer-close"));

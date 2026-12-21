@@ -33,9 +33,13 @@ function siteUrlPlugin(): Plugin {
 export default defineConfig({
   plugins: [react(), tailwindcss(), siteUrlPlugin()],
   build: {
+    manifest: true,
     rollupOptions: {
       output: {
         manualChunks(id) {
+          if (id.includes("monaco-vim")) {
+            return "monaco-vim";
+          }
           if (id.includes("monaco-editor") || id.includes("y-monaco")) {
             return "monaco-editor";
           }

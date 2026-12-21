@@ -102,6 +102,7 @@ export const CollaborativeEditor: FC<CollaborativeEditorProps> = ({
     ((nextSize: number) => settingsCtx.updateAppearance({ fontSize: nextSize }));
   const [editor, setEditor] = useState<monaco.editor.IStandaloneCodeEditor | null>(null);
   const [monacoApi, setMonacoApi] = useState<typeof monaco | null>(null);
+  const [vimStatusNode, setVimStatusNode] = useState<HTMLDivElement | null>(null);
   const [cursorPosition, setCursorPosition] = useState<{ line: number; column: number }>({
     line: 1,
     column: 1,
@@ -548,6 +549,7 @@ export const CollaborativeEditor: FC<CollaborativeEditorProps> = ({
           appearanceSettings={effectiveAppearanceSettings}
           resolvedTheme={effectiveResolvedTheme}
           deferFontLoad={deferFontLoad}
+          vimStatusBarNode={vimStatusNode}
           onFontSizeChange={handleFontSizeChange}
           onCursorPositionChange={setCursorPosition}
           onMount={handleMount}
@@ -572,6 +574,7 @@ export const CollaborativeEditor: FC<CollaborativeEditorProps> = ({
         presentCount={presentCount}
         editorSettings={effectiveEditorSettings}
         onUpdateEditorSettings={onUpdateEditorSettings}
+        vimStatusBarRef={setVimStatusNode}
       />
     </div>
   );

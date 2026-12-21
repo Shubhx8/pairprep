@@ -30,6 +30,7 @@ import type {
 } from "@pairprep/shared";
 import { getParticipantColor } from "@pairprep/shared";
 import { useUserSettingsContext } from "../lib/UserSettingsContext.js";
+import { useCommandPalette } from "../lib/CommandPaletteContext.js";
 import { ThemeQuickToggle } from "../components/workspace/ThemeQuickToggle.js";
 import { ProblemPlaceholderPanel } from "../components/workspace/ProblemPlaceholderPanel.js";
 import { Button } from "../components/ui/Button.js";
@@ -83,6 +84,7 @@ import {
   Terminal,
   PanelRightClose,
   Settings,
+  Command,
 } from "lucide-react";
 
 function toConsoleStateFromRecord(record: RunRecordDto): ConsoleRunState {
@@ -115,6 +117,7 @@ export default function RoomPage() {
   const { user } = useAuth();
   const { settings, updateLayout, updateEditor, resetLayout, openSettings } =
     useUserSettingsContext();
+  const { openPalette, registerCommands } = useCommandPalette();
 
   const [room, setRoom] = useState<RoomDto | PublicRoomDto | null>(null);
   const [currentMember, setCurrentMember] = useState<RoomMemberDetailDto | null>(null);
@@ -1183,6 +1186,101 @@ export default function RoomPage() {
     );
   };
 
+  // Register room-specific Command Palette actions while active in a room; clean up on leave
+  useEffect(() => {
+    if (!currentMember || !room) return;
+    const roomEndedNow = Boolean(
+      roomSocket.isRoomEnded ||
+      ("status" in room && (room.status === "ended" || room.status === "archived")) ||
+      lifecycleNotice?.type === "ended"
+    );
+    const isViewer = currentMember.role === "viewer";
+    const isConsoleOpen = isDesktop
+      ? !settings.layout.consoleCollapsed
+      : mobileTab === "console";
+
+    return registerCommands("room", [
+      {
+        id: "code.run",
+        label: "Run Code in Sandbox",
+        category: "Code",
+        keywords: ["run", "execute", "compile", "test", "sandbox"],
+        shortcut: "Ctrl+Enter",
+        disabled: isViewer || roomEndedNow || isSubmittingRun,
+        run: () => void handleRunCode(),
+      },
+      {
+        id: "panel.problem.toggle",
+        label: isProblemOpen ? "Hide Problem Panel" : "Show Problem Panel",
+        category: "Panels",
+        keywords: ["panel", "problem", "statement", "toggle"],
+        isActive: isProblemOpen,
+        run: toggleProblem,
+      },
+      {
+        id: "panel.members.toggle",
+        label: isMembersOpen ? "Hide Participants Panel" : "Show Participants Panel",
+        category: "Panels",
+        keywords: ["panel", "participants", "members", "toggle"],
+        shortcut: "Ctrl+B",
+        isActive: isMembersOpen,
+        run: toggleMembers,
+      },
+      {
+        id: "panel.chat.toggle",
+        label: isChatOpen ? "Hide Chat Panel" : "Show Chat Panel",
+        category: "Panels",
+        keywords: ["panel", "chat", "messages", "toggle"],
+        shortcut: "Ctrl+J",
+        isActive: isChatOpen,
+        transfersFocus: !isChatOpen,
+        run: toggleChat,
+      },
+      {
+        id: "panel.console.toggle",
+        label: isConsoleOpen ? "Hide Console Panel" : "Show Console Panel",
+        category: "Panels",
+        keywords: ["panel", "console", "terminal", "output", "toggle"],
+        isActive: isConsoleOpen,
+        run: toggleConsole,
+      },
+      {
+        id: "layout.reset",
+        label: "Reset Panel Layout",
+        category: "Workspace",
+        keywords: ["layout", "reset", "panes", "default"],
+        run: handleResetLayout,
+      },
+      {
+        id: "workspace.shortcuts",
+        label: "Show Keyboard Shortcuts",
+        category: "Workspace",
+        keywords: ["shortcuts", "keys", "help", "cheatsheet"],
+        transfersFocus: true,
+        run: () => setIsShortcutsOpen(true),
+      },
+    ]);
+  }, [
+    currentMember,
+    room,
+    roomSocket.isRoomEnded,
+    lifecycleNotice?.type,
+    isDesktop,
+    settings.layout.consoleCollapsed,
+    mobileTab,
+    isSubmittingRun,
+    isProblemOpen,
+    isMembersOpen,
+    isChatOpen,
+    registerCommands,
+    handleRunCode,
+    toggleProblem,
+    toggleMembers,
+    toggleChat,
+    toggleConsole,
+    handleResetLayout,
+  ]);
+
   // 1. Loading State
   if (isLoading) {
     return (
@@ -1685,6 +1783,19 @@ export default function RoomPage() {
               <span className="hidden xl:inline">Reset layout</span>
             </Button>
 
+            {/* Command Palette Trigger */}
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={openPalette}
+              aria-label="Command Palette"
+              title="Command Palette (Ctrl+Shift+P)"
+              data-testid="command-palette-trigger"
+              className="hidden sm:inline-flex gap-1 h-8 px-2 text-xs font-medium text-text-subtle hover:text-text-primary hover:bg-surface transition-colors duration-150"
+            >
+              <Command className="h-3.5 w-3.5" />
+            </Button>
+
             {/* Workspace Settings Drawer Button */}
             <Button
               variant="ghost"
@@ -1693,7 +1804,7 @@ export default function RoomPage() {
               aria-label="Workspace settings"
               title="Workspace settings (Ctrl+,)"
               data-testid="settings-drawer-button"
-              className="inline-flex gap-1 h-8 px-2 text-xs font-medium text-text-subtle hover:text-text-primary hover:bg-surface transition-all"
+              className="inline-flex gap-1 h-8 px-2 text-xs font-medium text-text-subtle hover:text-text-primary hover:bg-surface transition-colors duration-150"
             >
               <Settings className="h-3.5 w-3.5" />
             </Button>

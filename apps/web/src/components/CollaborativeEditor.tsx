@@ -138,12 +138,25 @@ export const CollaborativeEditor: FC<CollaborativeEditorProps> = ({
     setMonacoApi(null);
   }, []);
 
-  // Override Monaco's Ctrl/Cmd+Enter default (newline) with code execution
+  // Override Monaco's Ctrl/Cmd+Enter default (editor.action.insertLineAfter) with code execution
   useEffect(() => {
     if (!editor || !monacoApi) return;
-    editor.addCommand(monacoApi.KeyMod.CtrlCmd | monacoApi.KeyCode.Enter, () => {
-      onRunRef.current?.();
+    const ruleDisposable = monacoApi.editor.addKeybindingRule({
+      keybinding: monacoApi.KeyMod.CtrlCmd | monacoApi.KeyCode.Enter,
+      command: "-editor.action.insertLineAfter",
     });
+    const actionDisposable = editor.addAction({
+      id: "pairprep.runCode",
+      label: "Run Code in Sandbox",
+      keybindings: [monacoApi.KeyMod.CtrlCmd | monacoApi.KeyCode.Enter],
+      run: () => {
+        onRunRef.current?.();
+      },
+    });
+    return () => {
+      actionDisposable.dispose();
+      ruleDisposable.dispose();
+    };
   }, [editor, monacoApi]);
 
   // Bind Monaco to shared Y.Doc (doc.getText("code")) and provider awareness

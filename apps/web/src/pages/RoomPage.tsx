@@ -1991,7 +1991,14 @@ export default function RoomPage() {
                         )}
                       >
                         <span>Chat</span>
-                        <ChatUnreadBadge count={unreadCount} />
+                        {unreadCount > 0 && (
+                          <span
+                            data-testid="right-tab-chat-unread"
+                            className="flex h-4 min-w-[16px] items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-fg"
+                          >
+                            {unreadCount > 99 ? "99+" : unreadCount}
+                          </span>
+                        )}
                       </button>
                     </div>
 
@@ -2119,7 +2126,14 @@ export default function RoomPage() {
                   )}
                 >
                   <span>{tab.label}</span>
-                  {tab.id === "chat" && <ChatUnreadBadge count={unreadCount} />}
+                  {tab.id === "chat" && unreadCount > 0 && (
+                    <span
+                      data-testid="mobile-tab-chat-unread"
+                      className="flex h-4 min-w-[16px] items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-fg"
+                    >
+                      {unreadCount > 99 ? "99+" : unreadCount}
+                    </span>
+                  )}
                 </button>
               ))}
             </div>

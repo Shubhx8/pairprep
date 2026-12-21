@@ -145,16 +145,10 @@ export const CollaborativeEditor: FC<CollaborativeEditorProps> = ({
       keybinding: monacoApi.KeyMod.CtrlCmd | monacoApi.KeyCode.Enter,
       command: "-editor.action.insertLineAfter",
     });
-    const actionDisposable = editor.addAction({
-      id: "pairprep.runCode",
-      label: "Run Code in Sandbox",
-      keybindings: [monacoApi.KeyMod.CtrlCmd | monacoApi.KeyCode.Enter],
-      run: () => {
-        onRunRef.current?.();
-      },
+    editor.addCommand(monacoApi.KeyMod.CtrlCmd | monacoApi.KeyCode.Enter, () => {
+      onRunRef.current?.();
     });
     return () => {
-      actionDisposable.dispose();
       ruleDisposable.dispose();
     };
   }, [editor, monacoApi]);

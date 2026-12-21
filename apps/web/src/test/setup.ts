@@ -6,6 +6,40 @@ afterEach(() => {
   cleanup();
 });
 
+if (
+  typeof document !== "undefined" &&
+  typeof document.queryCommandSupported !== "function"
+) {
+  document.queryCommandSupported = () => false;
+}
+
+if (typeof globalThis.ClipboardItem === "undefined") {
+  globalThis.ClipboardItem = class ClipboardItem {
+    constructor(public items: Record<string, unknown>) {}
+  } as unknown as typeof ClipboardItem;
+}
+
+if (typeof navigator !== "undefined" && !navigator.clipboard) {
+  Object.defineProperty(navigator, "clipboard", {
+    configurable: true,
+    writable: true,
+    value: {
+      writeText: async () => {},
+      write: async (items?: Array<{ items?: Record<string, unknown> }>) => {
+        if (Array.isArray(items)) {
+          for (const item of items) {
+            const p = item?.items?.["text/plain"];
+            if (p && typeof (p as Promise<unknown>).catch === "function") {
+              void (p as Promise<unknown>).catch(() => {});
+            }
+          }
+        }
+      },
+      readText: async () => "",
+    },
+  });
+}
+
 if (typeof window !== "undefined") {
   // Polyfill matchMedia
   Object.defineProperty(window, "matchMedia", {

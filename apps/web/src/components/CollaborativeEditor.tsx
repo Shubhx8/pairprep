@@ -2,10 +2,7 @@ import { useState, useEffect, useCallback, useRef, type FC } from "react";
 import type * as monaco from "monaco-editor";
 import type * as Y from "yjs";
 import type { HocuspocusProvider } from "@hocuspocus/provider";
-import {
-  DEFAULT_EDITOR_SETTINGS,
-  type UserEditorSettings,
-} from "@pairprep/shared";
+import { DEFAULT_EDITOR_SETTINGS, type UserEditorSettings } from "@pairprep/shared";
 import {
   CodeEditor,
   normalizeLanguage,
@@ -92,11 +89,10 @@ export const CollaborativeEditor: FC<CollaborativeEditorProps> = ({
   const [localHighlightsEnabled, setLocalHighlightsEnabled] = useState<boolean>(() =>
     loadHighlightsEnabled()
   );
-  const effectiveEditorSettings: UserEditorSettings =
-    editorSettings ?? {
-      ...DEFAULT_EDITOR_SETTINGS,
-      liveHighlights: localHighlightsEnabled,
-    };
+  const effectiveEditorSettings: UserEditorSettings = editorSettings ?? {
+    ...DEFAULT_EDITOR_SETTINGS,
+    liveHighlights: localHighlightsEnabled,
+  };
   const highlightsEnabled = effectiveEditorSettings.liveHighlights;
 
   const onRunRef = useRef(onRun);

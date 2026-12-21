@@ -1,5 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { buildExportFilename, downloadCodeFile, LANGUAGE_EXTENSIONS } from "../exportCode.js";
+import {
+  buildExportFilename,
+  downloadCodeFile,
+  LANGUAGE_EXTENSIONS,
+} from "../exportCode.js";
 
 describe("exportCode", () => {
   beforeEach(() => {
@@ -18,7 +22,9 @@ describe("exportCode", () => {
 
     expect(buildExportFilename("Two Sum Practice", "python")).toBe("Two-Sum-Practice.py");
     expect(buildExportFilename("Two Sum Practice", "cpp")).toBe("Two-Sum-Practice.cpp");
-    expect(buildExportFilename("Two Sum Practice", "javascript")).toBe("Two-Sum-Practice.js");
+    expect(buildExportFilename("Two Sum Practice", "javascript")).toBe(
+      "Two-Sum-Practice.js"
+    );
   });
 
   it("sanitizes unsafe characters, empty titles, and Windows reserved filenames", () => {

@@ -20,7 +20,9 @@ describe("EditorStatusBar", () => {
     expect(screen.getByTestId("status-bar-cursor")).toHaveTextContent("Ln 14, Col 27");
     expect(screen.getByTestId("status-bar-language")).toHaveTextContent("C++");
     expect(screen.getByTestId("status-bar-connection")).toHaveTextContent("Connected");
-    expect(screen.getByTestId("status-bar-present")).toHaveTextContent("3 people present");
+    expect(screen.getByTestId("status-bar-present")).toHaveTextContent(
+      "3 people present"
+    );
     expect(screen.queryByRole("status")).toBeNull();
   });
 
@@ -37,7 +39,9 @@ describe("EditorStatusBar", () => {
       />
     );
 
-    expect(screen.getByTestId("status-bar-present")).toHaveTextContent("1 person present");
+    expect(screen.getByTestId("status-bar-present")).toHaveTextContent(
+      "1 person present"
+    );
     expect(screen.getByTestId("status-bar-connection")).toHaveTextContent("Connecting");
   });
 

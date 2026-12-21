@@ -75,9 +75,7 @@ export function flushSettingsKeepalive(settings: UserSettings): void {
   }
 }
 
-export type SettingsUpdater =
-  | UserSettings
-  | ((prev: UserSettings) => UserSettings);
+export type SettingsUpdater = UserSettings | ((prev: UserSettings) => UserSettings);
 
 export function applyLayoutPatch(
   prev: UserSettings,

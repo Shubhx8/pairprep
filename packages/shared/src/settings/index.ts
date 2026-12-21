@@ -36,12 +36,27 @@ export const DEFAULT_EDITOR_SETTINGS = {
 
 export const UserLayoutSettingsSchema = z
   .object({
-    problemWidthPct: z.number().finite().min(10).max(45).default(DEFAULT_LAYOUT_SETTINGS.problemWidthPct),
+    problemWidthPct: z
+      .number()
+      .finite()
+      .min(10)
+      .max(45)
+      .default(DEFAULT_LAYOUT_SETTINGS.problemWidthPct),
     problemCollapsed: z.boolean().default(DEFAULT_LAYOUT_SETTINGS.problemCollapsed),
-    rightWidthPct: z.number().finite().min(15).max(50).default(DEFAULT_LAYOUT_SETTINGS.rightWidthPct),
+    rightWidthPct: z
+      .number()
+      .finite()
+      .min(15)
+      .max(50)
+      .default(DEFAULT_LAYOUT_SETTINGS.rightWidthPct),
     rightCollapsed: z.boolean().default(DEFAULT_LAYOUT_SETTINGS.rightCollapsed),
     rightActiveTab: RightPanelTabSchema.default(DEFAULT_LAYOUT_SETTINGS.rightActiveTab),
-    consoleHeightPct: z.number().finite().min(12).max(65).default(DEFAULT_LAYOUT_SETTINGS.consoleHeightPct),
+    consoleHeightPct: z
+      .number()
+      .finite()
+      .min(12)
+      .max(65)
+      .default(DEFAULT_LAYOUT_SETTINGS.consoleHeightPct),
     consoleCollapsed: z.boolean().default(DEFAULT_LAYOUT_SETTINGS.consoleCollapsed),
   })
   .strict();
@@ -94,11 +109,15 @@ export function mergeUserSettings(raw: unknown): UserSettings {
 
   const record = raw as Record<string, unknown>;
   const rawLayout =
-    record["layout"] && typeof record["layout"] === "object" && !Array.isArray(record["layout"])
+    record["layout"] &&
+    typeof record["layout"] === "object" &&
+    !Array.isArray(record["layout"])
       ? (record["layout"] as Record<string, unknown>)
       : {};
   const rawEditor =
-    record["editor"] && typeof record["editor"] === "object" && !Array.isArray(record["editor"])
+    record["editor"] &&
+    typeof record["editor"] === "object" &&
+    !Array.isArray(record["editor"])
       ? (record["editor"] as Record<string, unknown>)
       : {};
 

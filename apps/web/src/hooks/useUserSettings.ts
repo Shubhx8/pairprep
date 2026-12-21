@@ -23,7 +23,7 @@ export interface UseUserSettingsOptions {
 const PUT_DEBOUNCE_MS = 200;
 
 export function useUserSettings({ userId, isAuthenticated }: UseUserSettingsOptions) {
-  const storageScopeId = isAuthenticated ? userId ?? null : null;
+  const storageScopeId = isAuthenticated ? (userId ?? null) : null;
   const [settings, setSettings] = useState<UserSettings>(() =>
     loadLocalUserSettings(storageScopeId)
   );

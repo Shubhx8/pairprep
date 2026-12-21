@@ -175,7 +175,8 @@ describe("CodeEditor", () => {
       />
     );
 
-    const initialEditor = editorInstance as unknown as monaco.editor.IStandaloneCodeEditor;
+    const initialEditor =
+      editorInstance as unknown as monaco.editor.IStandaloneCodeEditor;
     expect(initialEditor.getModel()?.getOptions().tabSize).toBe(2);
     expect(initialEditor.getModel()?.getOptions().insertSpaces).toBe(true);
     expect(onCursorPositionChange).toHaveBeenCalledWith({ line: 1, column: 1 });
@@ -201,7 +202,9 @@ describe("CodeEditor", () => {
     expect(editorInstance).toBe(initialEditor);
     expect(initialEditor.getModel()?.getOptions().tabSize).toBe(4);
     expect(initialEditor.getModel()?.getOptions().insertSpaces).toBe(false);
-    expect(initialEditor.getOption(monaco.editor.EditorOption.minimap).enabled).toBe(true);
+    expect(initialEditor.getOption(monaco.editor.EditorOption.minimap).enabled).toBe(
+      true
+    );
     expect(initialEditor.getOption(monaco.editor.EditorOption.wordWrap)).toBe("on");
   });
 });

@@ -1648,7 +1648,9 @@ export default function RoomPage() {
               size="sm"
               onClick={toggleConsole}
               aria-label="Toggle console panel"
-              aria-expanded={isDesktop ? !settings.layout.consoleCollapsed : mobileTab === "console"}
+              aria-expanded={
+                isDesktop ? !settings.layout.consoleCollapsed : mobileTab === "console"
+              }
               title="Toggle Console Panel"
               data-testid="console-toggle-button"
               className={cn(
@@ -1904,7 +1906,8 @@ export default function RoomPage() {
                           (runState.status === "queued" || runState.status === "running")
                         ) ||
                         Boolean(
-                          (runState.status === "queued" || runState.status === "running") &&
+                          (runState.status === "queued" ||
+                            runState.status === "running") &&
                           runState.runBy &&
                           (runState.runBy.id === user?.id ||
                             runState.runBy.id === currentMember?.id)
@@ -1934,7 +1937,9 @@ export default function RoomPage() {
               collapsible
               collapsedSize="0%"
               defaultSize={
-                settings.layout.rightCollapsed ? "0%" : `${settings.layout.rightWidthPct}%`
+                settings.layout.rightCollapsed
+                  ? "0%"
+                  : `${settings.layout.rightWidthPct}%`
               }
               minSize="15%"
               maxSize="50%"
@@ -2038,7 +2043,10 @@ export default function RoomPage() {
                         currentUserId={user?.id || currentMember?.id || ""}
                         currentMemberId={currentMember?.id}
                         currentUserName={
-                          currentMember?.displayName || user?.displayName || guestName || ""
+                          currentMember?.displayName ||
+                          user?.displayName ||
+                          guestName ||
+                          ""
                         }
                         hasOnlinePeers={Boolean(onlineCount > 1)}
                         roomMembers={members}

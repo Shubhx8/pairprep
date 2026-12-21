@@ -5,7 +5,9 @@ import {
   SESSION_COOKIE_NAME,
 } from "./support/sessionHarness.js";
 
-async function readDownloadText(download: import("@playwright/test").Download): Promise<string> {
+async function readDownloadText(
+  download: import("@playwright/test").Download
+): Promise<string> {
   const stream = await download.createReadStream();
   if (!stream) return "";
   const chunks: Buffer[] = [];
@@ -145,7 +147,9 @@ test.describe("Task 14 — Resizable Layout, Editor Options, Export & Responsive
       await expect(page.getByTestId("right-dock-panel")).toHaveCount(0);
 
       await page.reload();
-      await expect(page.getByTestId("collaborative-editor")).toBeVisible({ timeout: 15000 });
+      await expect(page.getByTestId("collaborative-editor")).toBeVisible({
+        timeout: 15000,
+      });
       await expect(page.getByRole("status")).toContainText("Synced", { timeout: 15000 });
 
       await expect(page.getByText("Problem panel, coming in Phase 2")).toBeVisible();
@@ -160,7 +164,9 @@ test.describe("Task 14 — Resizable Layout, Editor Options, Export & Responsive
       await expect(page.getByTestId("status-bar-cursor")).toContainText("Ln 1, Col 1");
       await expect(page.getByTestId("status-bar-language")).toContainText("Python");
       await expect(page.getByTestId("status-bar-connection")).toContainText("Connected");
-      await expect(page.getByTestId("status-bar-present")).toContainText("1 person present");
+      await expect(page.getByTestId("status-bar-present")).toContainText(
+        "1 person present"
+      );
       await expect(page.getByRole("status")).toHaveCount(1);
 
       // 5. Reset layout restores default collapsed problem + open right dock
@@ -248,7 +254,9 @@ test.describe("Task 14 — Resizable Layout, Editor Options, Export & Responsive
       await putMinimap;
 
       // Fresh browser context for User A (empty localStorage) proves MongoDB round-trip
-      freshContextA = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+      freshContextA = await browser.newContext({
+        viewport: { width: 1280, height: 720 },
+      });
       await freshContextA.addCookies([
         {
           name: SESSION_COOKIE_NAME,
@@ -275,7 +283,9 @@ test.describe("Task 14 — Resizable Layout, Editor Options, Export & Responsive
       // User B in separate context joins same room and keeps default layout
       const pageB: Page = await contextB.newPage();
       await pageB.goto(userA.roomUrl);
-      await expect(pageB.getByTestId("collaborative-editor")).toBeVisible({ timeout: 15000 });
+      await expect(pageB.getByTestId("collaborative-editor")).toBeVisible({
+        timeout: 15000,
+      });
       await expect(pageB.getByTestId("problem-panel")).toHaveCount(0);
       await expect(pageB.getByTestId("status-bar-minimap")).toHaveAttribute(
         "aria-pressed",

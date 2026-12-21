@@ -155,9 +155,7 @@ export const EditorStatusBar: FC<EditorStatusBarProps> = ({
 
           <button
             type="button"
-            onClick={() =>
-              onUpdateEditorSettings({ minimap: !editorSettings.minimap })
-            }
+            onClick={() => onUpdateEditorSettings({ minimap: !editorSettings.minimap })}
             data-testid="status-bar-minimap"
             aria-pressed={editorSettings.minimap}
             title="Toggle minimap"

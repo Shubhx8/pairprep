@@ -37,10 +37,10 @@ export const EditorStatusBar: FC<EditorStatusBarProps> = ({
   onUpdateEditorSettings,
   className = "",
 }) => {
-  const { settings, openSettings } = useUserSettingsContext();
+  const { settings, openSettings, systemScheme } = useUserSettingsContext();
   const activeTheme = settings.appearance.theme;
-  const activeThemeMeta = getThemeMeta(activeTheme);
-  const activeThemeLabel = getThemeDisplayLabel(activeTheme);
+  const activeThemeMeta = getThemeMeta(activeTheme, systemScheme);
+  const activeThemeLabel = getThemeDisplayLabel(activeTheme, systemScheme);
 
   const isConnected = syncStatus === "connected";
   const connectionLabel =

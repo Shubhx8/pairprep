@@ -115,6 +115,7 @@ describe("SettingsDrawer & ThemeQuickToggle", () => {
     // Reset to defaults restores everything
     fireEvent.click(screen.getByTestId("settings-reset-defaults"));
     expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
+    expect(document.documentElement.style.fontSize).toBe("");
     expect(screen.getByTestId("settings-font-size-reset")).toHaveTextContent("14px");
     expect(screen.getByTestId("settings-ui-scale-value")).toHaveTextContent("100%");
     expect(bracketToggle.checked).toBe(true);

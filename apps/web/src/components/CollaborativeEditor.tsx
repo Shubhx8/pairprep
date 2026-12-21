@@ -8,6 +8,7 @@ import {
   type UserEditorSettings,
 } from "@pairprep/shared";
 import { useUserSettingsContext } from "../lib/UserSettingsContext.js";
+import { resolveThemeId } from "../lib/themes.js";
 import {
   CodeEditor,
   normalizeLanguage,
@@ -92,6 +93,10 @@ export const CollaborativeEditor: FC<CollaborativeEditorProps> = ({
   const settingsCtx = useUserSettingsContext();
   const effectiveAppearanceSettings =
     appearanceSettings ?? settingsCtx.settings.appearance;
+  const effectiveResolvedTheme = appearanceSettings?.theme
+    ? resolveThemeId(appearanceSettings.theme, settingsCtx.systemScheme)
+    : settingsCtx.resolvedTheme;
+  const deferFontLoad = !settingsCtx.isAppearanceHydrated;
   const handleFontSizeChange =
     onFontSizeChange ??
     ((nextSize: number) => settingsCtx.updateAppearance({ fontSize: nextSize }));
@@ -541,6 +546,8 @@ export const CollaborativeEditor: FC<CollaborativeEditorProps> = ({
           readOnly={readOnly}
           editorOptions={effectiveEditorSettings}
           appearanceSettings={effectiveAppearanceSettings}
+          resolvedTheme={effectiveResolvedTheme}
+          deferFontLoad={deferFontLoad}
           onFontSizeChange={handleFontSizeChange}
           onCursorPositionChange={setCursorPosition}
           onMount={handleMount}

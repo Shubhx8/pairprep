@@ -178,13 +178,36 @@ test.describe("Task 15 — Real Dark Mode, 14 Themes, Fonts, Size, Quick Toggle 
       // All 14 themes produced distinct App/Monaco surface pairs
       expect(seenCanvasBgs.size).toBe(14);
 
-      // Match system follows prefers-color-scheme
+      // Match system follows prefers-color-scheme on BOTH App (html[data-theme]) and Monaco
       await page.emulateMedia({ colorScheme: "light" });
+      const putSystem = page.waitForResponse(
+        (res) =>
+          res.url().includes("/api/v1/me/settings") &&
+          res.request().method() === "PUT" &&
+          res.status() === 200
+      );
       await page.getByTestId("theme-option-system").click();
+      await putSystem;
       await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+      await expect
+        .poll(() =>
+          page
+            .locator(".monaco-editor")
+            .first()
+            .evaluate((el) => getComputedStyle(el).backgroundColor)
+        )
+        .toBe("rgb(255, 255, 255)");
 
       await page.emulateMedia({ colorScheme: "dark" });
       await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+      await expect
+        .poll(() =>
+          page
+            .locator(".monaco-editor")
+            .first()
+            .evaluate((el) => getComputedStyle(el).backgroundColor)
+        )
+        .toBe("rgb(5, 5, 7)");
 
       // Zero FOUC: save solarized-light, reload, and verify pre-paint theme-boot.js applies it immediately
       const putSol = page.waitForResponse(
@@ -206,10 +229,11 @@ test.describe("Task 15 — Real Dark Mode, 14 Themes, Fonts, Size, Quick Toggle 
     }
   });
 
-  test("only the chosen font is downloaded lazily and document.fonts loads it", async ({
+  test("only the chosen font is downloaded lazily, all 6 load in document.fonts, and reload avoids unselected leaks", async ({
     browser,
     baseURL,
   }) => {
+    test.setTimeout(60_000);
     const { context, page } = await createRoomAsSeededUser(
       browser,
       baseURL,
@@ -226,30 +250,113 @@ test.describe("Task 15 — Real Dark Mode, 14 Themes, Fonts, Size, Quick Toggle 
     });
 
     try {
-      await page.getByTestId("settings-drawer-button").click();
-      await page.getByTestId("font-picker-trigger").click();
-
-      await page.getByTestId("font-option-fira-code").click();
+      // Default JetBrains Mono loads first
       await expect
-        .poll(() => fontRequests.some((u) => u.includes("fira-code")), {
+        .poll(
+          () =>
+            page.evaluate(async () => {
+              await document.fonts.ready;
+              return document.fonts.check('14px "JetBrains Mono"');
+            }),
+          { timeout: 10000 }
+        )
+        .toBe(true);
+
+      await page.getByTestId("settings-drawer-button").click();
+
+      const otherFonts = [
+        { id: "source-code-pro", label: "Source Code Pro" },
+        { id: "cascadia-code", label: "Cascadia Code" },
+        { id: "roboto-mono", label: "Roboto Mono" },
+        { id: "ibm-plex-mono", label: "IBM Plex Mono" },
+        { id: "fira-code", label: "Fira Code" },
+      ] as const;
+
+      for (let i = 0; i < otherFonts.length; i += 1) {
+        const current = otherFonts[i]!;
+        const putFont = page.waitForResponse(
+          (res) =>
+            res.url().includes("/api/v1/me/settings") &&
+            res.request().method() === "PUT" &&
+            res.status() === 200
+        );
+        await page.getByTestId("font-picker-trigger").click();
+        await page.getByTestId(`font-option-${current.id}`).click();
+        await putFont;
+
+        await expect
+          .poll(() => fontRequests.some((u) => u.includes(current.id)), {
+            timeout: 10000,
+          })
+          .toBe(true);
+
+        // Unselected fonts later in the list have NOT been downloaded yet
+        for (let j = i + 1; j < otherFonts.length; j += 1) {
+          expect(fontRequests.some((u) => u.includes(otherFonts[j]!.id))).toBe(false);
+        }
+
+        const loaded = await page.evaluate(async (family) => {
+          await document.fonts.ready;
+          return document.fonts.check(`14px "${family}"`);
+        }, current.label);
+        expect(loaded, `${current.label} should load in document.fonts`).toBe(true);
+      }
+
+      // Switching to system downloads 0 additional font files
+      const countBeforeSystem = fontRequests.length;
+      const putSystem = page.waitForResponse(
+        (res) =>
+          res.url().includes("/api/v1/me/settings") &&
+          res.request().method() === "PUT" &&
+          res.status() === 200
+      );
+      await page.getByTestId("font-picker-trigger").click();
+      await page.getByTestId("font-option-system").click();
+      await putSystem;
+      await page.waitForTimeout(150);
+      expect(fontRequests.length).toBe(countBeforeSystem);
+
+      // Save fira-code again, then reload while recording .woff2 requests from before reload()
+      const putFira = page.waitForResponse(
+        (res) =>
+          res.url().includes("/api/v1/me/settings") &&
+          res.request().method() === "PUT" &&
+          res.status() === 200
+      );
+      await page.getByTestId("font-picker-trigger").click();
+      await page.getByTestId("font-option-fira-code").click();
+      await putFira;
+
+      const reloadWoff2Requests: string[] = [];
+      page.on("request", (req) => {
+        const url = req.url();
+        if (url.includes(".woff2")) {
+          reloadWoff2Requests.push(url);
+        }
+      });
+
+      await page.reload();
+      await expect(page.getByTestId("collaborative-editor")).toBeVisible({
+        timeout: 25000,
+      });
+
+      await expect
+        .poll(() => reloadWoff2Requests.some((u) => u.includes("fira-code")), {
           timeout: 10000,
         })
         .toBe(true);
-      expect(fontRequests.some((u) => u.includes("roboto-mono"))).toBe(false);
-      expect(fontRequests.some((u) => u.includes("cascadia-code"))).toBe(false);
-      expect(fontRequests.some((u) => u.includes("ibm-plex-mono"))).toBe(false);
-
-      const firaLoaded = await page.evaluate(async () => {
-        await document.fonts.ready;
-        return document.fonts.check('14px "Fira Code"');
-      });
-      expect(firaLoaded).toBe(true);
-
-      const countBeforeSystem = fontRequests.length;
-      await page.getByTestId("font-picker-trigger").click();
-      await page.getByTestId("font-option-system").click();
-      await page.waitForTimeout(150);
-      expect(fontRequests.length).toBe(countBeforeSystem);
+      for (const unselected of [
+        "jetbrains-mono",
+        "source-code-pro",
+        "cascadia-code",
+        "roboto-mono",
+        "ibm-plex-mono",
+      ]) {
+        expect(
+          reloadWoff2Requests.some((u) => u.includes(unselected)),
+          `Reload should not request ${unselected}.woff2`
+        ).toBe(false);
+      }
     } finally {
       await context.close().catch(() => {});
     }
@@ -294,15 +401,23 @@ test.describe("Task 15 — Real Dark Mode, 14 Themes, Fonts, Size, Quick Toggle 
       await editorA.click();
       await userA.page.keyboard.type("alpha_beta_gamma");
 
-      // Focus Monaco and test Ctrl+Plus / Ctrl+Minus / Ctrl+0
+      // Focus Monaco and test Ctrl+Plus (14->15->16), Ctrl+Minus (16->15), Ctrl+0 (15->14)
       await userA.page.keyboard.press("Control+Equal");
+      await userA.page.keyboard.press("Control+Equal");
+      await userA.page.getByTestId("settings-drawer-button").click();
+      await expect(userA.page.getByTestId("settings-font-size-reset")).toHaveText("16px");
+      await userA.page.getByTestId("settings-drawer-close").click();
+
+      await editorA.click();
+      await userA.page.keyboard.press("Control+Minus");
       await userA.page.getByTestId("settings-drawer-button").click();
       await expect(userA.page.getByTestId("settings-font-size-reset")).toHaveText("15px");
       await userA.page.getByTestId("settings-drawer-close").click();
 
       await editorA.click();
-      await userA.page.keyboard.press("Control+Minus");
       await userA.page.keyboard.press("Control+0");
+      await userA.page.getByTestId("settings-drawer-button").click();
+      await expect(userA.page.getByTestId("settings-font-size-reset")).toHaveText("14px");
 
       // Verify compact < normal < relaxed line-height strictly on Monaco view-lines
       const getViewLineHeight = () =>
@@ -311,7 +426,6 @@ test.describe("Task 15 — Real Dark Mode, 14 Themes, Fonts, Size, Quick Toggle 
           .first()
           .evaluate((el) => parseFloat(getComputedStyle(el).height));
 
-      await userA.page.getByTestId("settings-drawer-button").click();
       await userA.page.getByTestId("line-spacing-compact").click();
       const compactH = await getViewLineHeight();
       await userA.page.getByTestId("line-spacing-normal").click();
@@ -323,7 +437,7 @@ test.describe("Task 15 — Real Dark Mode, 14 Themes, Fonts, Size, Quick Toggle 
       expect(relaxedH).toBe(24);
       await userA.page.getByTestId("line-spacing-normal").click();
 
-      // Set size 32px, close drawer to focus editor, and verify cursor scales & remote cursor aligns
+      // Set size 32px, close drawer, and verify cursor & userA's remote cursor alignment on line 1
       await userA.page.getByTestId("settings-font-size-slider").fill("32");
       await expect(userA.page.getByTestId("settings-font-size-reset")).toHaveText("32px");
 
@@ -332,6 +446,12 @@ test.describe("Task 15 — Real Dark Mode, 14 Themes, Fonts, Size, Quick Toggle 
       await expect(userA.page.getByTestId("settings-ui-scale-value")).toHaveText("150%");
       await userA.page.getByTestId("settings-drawer-close").click();
 
+      // Place User B's cursor explicitly on line 1
+      const editorB = pageB.locator(".monaco-editor").first();
+      await editorB.click();
+      await pageB.keyboard.press("Home");
+      await pageB.keyboard.press("ArrowRight");
+
       await editorA.click();
       const cursorBox32 = await userA.page
         .locator(".monaco-editor .cursor")
@@ -339,9 +459,25 @@ test.describe("Task 15 — Real Dark Mode, 14 Themes, Fonts, Size, Quick Toggle 
         .boundingBox();
       expect(cursorBox32).not.toBeNull();
       expect(cursorBox32!.height).toBeGreaterThanOrEqual(30);
-      await expect(pageB.locator(".yRemoteSelectionHead").first()).toBeVisible({
-        timeout: 5000,
-      });
+
+      const remoteHeadOnA = userA.page
+        .locator(".monaco-editor .yRemoteSelectionHead")
+        .first();
+      await expect(remoteHeadOnA).toBeVisible({ timeout: 5000 });
+      await expect
+        .poll(
+          async () => {
+            const headBox = await remoteHeadOnA.boundingBox();
+            const lineBox = await userA.page
+              .locator(".monaco-editor .view-line")
+              .first()
+              .boundingBox();
+            if (!headBox || !lineBox) return false;
+            return headBox.height >= 28 && Math.abs(headBox.y - lineBox.y) <= 4;
+          },
+          { timeout: 5000 }
+        )
+        .toBe(true);
 
       await userA.page.setViewportSize({ width: 360, height: 740 });
       const overflow360 = await userA.page.evaluate(
@@ -442,6 +578,32 @@ test.describe("Task 15 — Real Dark Mode, 14 Themes, Fonts, Size, Quick Toggle 
       );
       await freshPageA.getByTestId("settings-drawer-button").click();
       await expect(freshPageA.getByTestId("settings-font-size-reset")).toHaveText("20px");
+
+      // Reset to defaults persists dark / JetBrains Mono / 14px to MongoDB
+      const putReset = freshPageA.waitForResponse(
+        (res) =>
+          res.url().includes("/api/v1/me/settings") &&
+          res.request().method() === "PUT" &&
+          res.status() === 200
+      );
+      await freshPageA.getByTestId("settings-reset-defaults").click();
+      await putReset;
+      await expect(freshPageA.locator("html")).toHaveAttribute("data-theme", "dark");
+      await expect(freshPageA.getByTestId("font-picker-trigger")).toContainText(
+        "JetBrains Mono"
+      );
+      await expect(freshPageA.getByTestId("settings-font-size-reset")).toHaveText("14px");
+
+      await freshPageA.reload();
+      await expect(freshPageA.locator("html")).toHaveAttribute("data-theme", "dark");
+      await expect(freshPageA.getByTestId("collaborative-editor")).toBeVisible({
+        timeout: 25000,
+      });
+      await freshPageA.getByTestId("settings-drawer-button").click();
+      await expect(freshPageA.getByTestId("font-picker-trigger")).toContainText(
+        "JetBrains Mono"
+      );
+      await expect(freshPageA.getByTestId("settings-font-size-reset")).toHaveText("14px");
 
       await freshContextA.close();
       freshContextA = null;

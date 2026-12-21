@@ -128,11 +128,24 @@ export async function loadEditorFont(fontFamily: FontFamily): Promise<void> {
     loadedFonts.add(fontFamily);
   }
 
-  if (typeof document !== "undefined" && document.fonts?.ready) {
-    try {
-      await document.fonts.ready;
-    } catch {
-      // Ignore font readiness errors in headless/jsdom environments
+  if (typeof document !== "undefined" && document.fonts) {
+    const meta = FONT_CATALOG.find((item) => item.id === fontFamily);
+    if (meta && typeof document.fonts.load === "function") {
+      try {
+        await Promise.allSettled([
+          document.fonts.load(`400 14px "${meta.label}"`),
+          document.fonts.load(`500 14px "${meta.label}"`),
+        ]);
+      } catch {
+        // Ignore font load errors in headless/jsdom environments
+      }
+    }
+    if (document.fonts.ready) {
+      try {
+        await document.fonts.ready;
+      } catch {
+        // Ignore font readiness errors in headless/jsdom environments
+      }
     }
   }
 }

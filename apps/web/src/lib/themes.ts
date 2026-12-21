@@ -225,36 +225,49 @@ export const LIGHT_THEMES = THEME_CATALOG.filter((t) => t.polarity === "light");
 
 const LIGHT_THEME_SET = new Set<ResolvedThemeId>(LIGHT_THEMES.map((t) => t.id));
 
-export function resolveThemeId(theme: ThemeId): ResolvedThemeId {
+export function resolveThemeId(
+  theme: ThemeId,
+  systemScheme?: ThemePolarity
+): ResolvedThemeId {
   if (theme !== "system") return theme;
+  if (systemScheme) return systemScheme;
   if (typeof window !== "undefined" && typeof window.matchMedia === "function") {
     return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
   }
   return "dark";
 }
 
-export function getThemePolarity(theme: ThemeId): ThemePolarity {
-  return LIGHT_THEME_SET.has(resolveThemeId(theme)) ? "light" : "dark";
+export function getThemePolarity(
+  theme: ThemeId,
+  systemScheme?: ThemePolarity
+): ThemePolarity {
+  return LIGHT_THEME_SET.has(resolveThemeId(theme, systemScheme)) ? "light" : "dark";
 }
 
-export function getThemeMeta(theme: ThemeId): ThemeMeta {
-  const resolved = resolveThemeId(theme);
+export function getThemeMeta(theme: ThemeId, systemScheme?: ThemePolarity): ThemeMeta {
+  const resolved = resolveThemeId(theme, systemScheme);
   return THEME_CATALOG.find((t) => t.id === resolved) ?? THEME_CATALOG[0]!;
 }
 
-export function getThemeDisplayLabel(theme: ThemeId): string {
+export function getThemeDisplayLabel(
+  theme: ThemeId,
+  systemScheme?: ThemePolarity
+): string {
   if (theme === "system") {
-    return `System (${getThemeMeta(theme).label})`;
+    return `System (${getThemeMeta(theme, systemScheme).label})`;
   }
-  return getThemeMeta(theme).label;
+  return getThemeMeta(theme, systemScheme).label;
 }
 
-export function toggleDarkLightTheme(currentTheme: ThemeId): ResolvedThemeId {
-  return getThemePolarity(currentTheme) === "dark" ? "light" : "dark";
+export function toggleDarkLightTheme(
+  currentTheme: ThemeId,
+  systemScheme?: ThemePolarity
+): ResolvedThemeId {
+  return getThemePolarity(currentTheme, systemScheme) === "dark" ? "light" : "dark";
 }
 
-export function getMonacoThemeName(theme: ThemeId): string {
-  return `pairprep-${resolveThemeId(theme)}`;
+export function getMonacoThemeName(theme: ThemeId, systemScheme?: ThemePolarity): string {
+  return `pairprep-${resolveThemeId(theme, systemScheme)}`;
 }
 
 const MONACO_THEME_DEFINITIONS: Record<
@@ -569,11 +582,15 @@ export function registerPairPrepMonacoThemes(monacoApi: typeof monaco): void {
   themesRegistered = true;
 }
 
-export function applyThemeToDom(theme: ThemeId, suppressTransitions = true): void {
+export function applyThemeToDom(
+  theme: ThemeId,
+  suppressTransitions = true,
+  systemScheme?: ThemePolarity
+): void {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
-  const resolved = resolveThemeId(theme);
-  const polarity = getThemePolarity(resolved);
+  const resolved = resolveThemeId(theme, systemScheme);
+  const polarity = getThemePolarity(resolved, systemScheme);
   const current = root.getAttribute("data-theme");
 
   if (suppressTransitions && current && current !== resolved) {

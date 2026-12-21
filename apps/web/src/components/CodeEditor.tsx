@@ -30,7 +30,13 @@ import {
   type UserEditorSettings,
 } from "@pairprep/shared";
 import { setupMonacoWorkers } from "../lib/monacoWorkers.js";
-import { getMonacoThemeName, registerPairPrepMonacoThemes } from "../lib/themes.js";
+import {
+  getMonacoThemeName,
+  registerPairPrepMonacoThemes,
+  resolveThemeId,
+  type ResolvedThemeId,
+  type ThemePolarity,
+} from "../lib/themes.js";
 import {
   computeEditorLineHeight,
   getFontStack,
@@ -58,6 +64,8 @@ export interface CodeEditorProps extends Omit<
   readOnly?: boolean;
   editorOptions?: Partial<UserEditorSettings>;
   appearanceSettings?: Partial<UserAppearanceSettings>;
+  resolvedTheme?: ResolvedThemeId;
+  deferFontLoad?: boolean;
   onFontSizeChange?: (nextFontSize: number) => void;
   onCursorPositionChange?: (position: { line: number; column: number }) => void;
   onMount?: (
@@ -89,6 +97,8 @@ export const CodeEditor: FC<CodeEditorProps> = ({
   readOnly = false,
   editorOptions,
   appearanceSettings,
+  resolvedTheme,
+  deferFontLoad = false,
   onFontSizeChange,
   onCursorPositionChange,
   onMount,
@@ -100,6 +110,26 @@ export const CodeEditor: FC<CodeEditorProps> = ({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const editorRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
   const [isReady, setIsReady] = useState(false);
+  const [localSystemScheme, setLocalSystemScheme] = useState<ThemePolarity>(() => {
+    if (typeof window !== "undefined" && typeof window.matchMedia === "function") {
+      return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    }
+    return "dark";
+  });
+
+  useEffect(() => {
+    if (resolvedTheme !== undefined) return;
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const mql = window.matchMedia("(prefers-color-scheme: dark)");
+    const onChange = (e: MediaQueryListEvent) => {
+      const matches = typeof e?.matches === "boolean" ? e.matches : mql.matches;
+      setLocalSystemScheme(matches ? "dark" : "light");
+    };
+    mql.addEventListener?.("change", onChange);
+    return () => {
+      mql.removeEventListener?.("change", onChange);
+    };
+  }, [resolvedTheme]);
 
   // Keep latest callbacks in refs to avoid re-triggering effects
   const onMountRef = useRef(onMount);
@@ -131,7 +161,7 @@ export const CodeEditor: FC<CodeEditorProps> = ({
     if (!containerRef.current) return;
 
     try {
-      // Register all 8 PairPrep themes BEFORE monaco.editor.create()
+      // Register all 14 PairPrep themes BEFORE monaco.editor.create()
       registerPairPrepMonacoThemes(monaco);
 
       const normalizedLang = normalizeLanguage(language);
@@ -147,11 +177,13 @@ export const CodeEditor: FC<CodeEditorProps> = ({
       const initialLigatures =
         appearanceSettings?.fontLigatures ?? DEFAULT_APPEARANCE_SETTINGS.fontLigatures;
       const initialTheme = appearanceSettings?.theme ?? DEFAULT_APPEARANCE_SETTINGS.theme;
+      const initialResolvedTheme =
+        resolvedTheme ?? resolveThemeId(initialTheme, localSystemScheme);
 
       const editor = monaco.editor.create(containerRef.current, {
         value: initialText,
         language: normalizedLang,
-        theme: getMonacoThemeName(initialTheme),
+        theme: getMonacoThemeName(initialResolvedTheme),
         readOnly,
         automaticLayout: false, // Managed reliably by our ResizeObserver
         fontSize: initialFontSize,
@@ -346,6 +378,7 @@ export const CodeEditor: FC<CodeEditorProps> = ({
     if (!editor) return;
 
     const theme = appearanceSettings?.theme ?? DEFAULT_APPEARANCE_SETTINGS.theme;
+    const effectiveTheme = resolvedTheme ?? resolveThemeId(theme, localSystemScheme);
     const fontFamily =
       appearanceSettings?.fontFamily ?? DEFAULT_APPEARANCE_SETTINGS.fontFamily;
     const fontSize = appearanceSettings?.fontSize ?? DEFAULT_APPEARANCE_SETTINGS.fontSize;
@@ -356,7 +389,7 @@ export const CodeEditor: FC<CodeEditorProps> = ({
 
     registerPairPrepMonacoThemes(monaco);
     if (typeof monaco.editor.setTheme === "function") {
-      monaco.editor.setTheme(getMonacoThemeName(theme));
+      monaco.editor.setTheme(getMonacoThemeName(effectiveTheme));
     }
 
     editor.updateOptions({
@@ -365,6 +398,8 @@ export const CodeEditor: FC<CodeEditorProps> = ({
       fontLigatures,
       lineHeight: computeEditorLineHeight(fontSize, lineSpacing),
     });
+
+    if (deferFontLoad) return;
 
     let cancelled = false;
     void loadEditorFont(fontFamily).then(() => {
@@ -380,6 +415,9 @@ export const CodeEditor: FC<CodeEditorProps> = ({
     };
   }, [
     appearanceSettings?.theme,
+    resolvedTheme,
+    localSystemScheme,
+    deferFontLoad,
     appearanceSettings?.fontFamily,
     appearanceSettings?.fontSize,
     appearanceSettings?.fontLigatures,

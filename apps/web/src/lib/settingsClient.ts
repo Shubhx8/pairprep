@@ -18,6 +18,15 @@ export function getSettingsStorageKey(userId?: string | null): string {
   return userId ? `${USER_STORAGE_KEY_PREFIX}${userId}` : GUEST_STORAGE_KEY;
 }
 
+export function hasLocalUserSettings(userId?: string | null): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.localStorage.getItem(getSettingsStorageKey(userId)) !== null;
+  } catch {
+    return false;
+  }
+}
+
 export function loadLocalUserSettings(userId?: string | null): UserSettings {
   if (typeof window === "undefined") {
     return mergeUserSettings(undefined);

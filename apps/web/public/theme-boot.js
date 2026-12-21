@@ -12,6 +12,23 @@
         ? data.uiScale
         : 100;
 
+    var validThemes = {
+      dark: "dark",
+      "high-contrast-dark": "dark",
+      "one-dark-pro": "dark",
+      dracula: "dark",
+      "github-dark": "dark",
+      "tokyo-night": "dark",
+      "catppuccin-mocha": "dark",
+      nord: "dark",
+      "solarized-dark": "dark",
+      light: "light",
+      "high-contrast-light": "light",
+      "github-light": "light",
+      "catppuccin-latte": "light",
+      "solarized-light": "light",
+    };
+
     var resolved = theme;
     if (theme === "system") {
       var prefersDark =
@@ -19,15 +36,11 @@
       resolved = prefersDark ? "dark" : "light";
     }
 
-    var lightThemes = {
-      light: true,
-      "high-contrast-light": true,
-      "github-light": true,
-      "catppuccin-latte": true,
-      "solarized-light": true,
-    };
+    if (!Object.prototype.hasOwnProperty.call(validThemes, resolved)) {
+      resolved = "dark";
+    }
 
-    var polarity = lightThemes[resolved] ? "light" : "dark";
+    var polarity = validThemes[resolved];
     var root = document.documentElement;
     root.setAttribute("data-theme", resolved);
     root.setAttribute("data-theme-polarity", polarity);

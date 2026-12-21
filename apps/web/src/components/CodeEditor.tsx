@@ -146,8 +146,7 @@ export const CodeEditor: FC<CodeEditorProps> = ({
         appearanceSettings?.lineSpacing ?? DEFAULT_APPEARANCE_SETTINGS.lineSpacing;
       const initialLigatures =
         appearanceSettings?.fontLigatures ?? DEFAULT_APPEARANCE_SETTINGS.fontLigatures;
-      const initialTheme =
-        appearanceSettings?.theme ?? DEFAULT_APPEARANCE_SETTINGS.theme;
+      const initialTheme = appearanceSettings?.theme ?? DEFAULT_APPEARANCE_SETTINGS.theme;
 
       const editor = monaco.editor.create(containerRef.current, {
         value: initialText,
@@ -221,21 +220,12 @@ export const CodeEditor: FC<CodeEditorProps> = ({
 
           const code = browserEvent.code;
           const key = browserEvent.key;
-          if (
-            code === "Equal" ||
-            code === "NumpadAdd" ||
-            key === "+" ||
-            key === "="
-          ) {
+          if (code === "Equal" || code === "NumpadAdd" || key === "+" || key === "=") {
             e.preventDefault();
             e.stopPropagation();
             const next = Math.min(32, fontSizeRef.current + 1);
             onFontSizeChangeRef.current?.(next);
-          } else if (
-            code === "Minus" ||
-            code === "NumpadSubtract" ||
-            key === "-"
-          ) {
+          } else if (code === "Minus" || code === "NumpadSubtract" || key === "-") {
             e.preventDefault();
             e.stopPropagation();
             const next = Math.max(10, fontSizeRef.current - 1);
@@ -358,8 +348,7 @@ export const CodeEditor: FC<CodeEditorProps> = ({
     const theme = appearanceSettings?.theme ?? DEFAULT_APPEARANCE_SETTINGS.theme;
     const fontFamily =
       appearanceSettings?.fontFamily ?? DEFAULT_APPEARANCE_SETTINGS.fontFamily;
-    const fontSize =
-      appearanceSettings?.fontSize ?? DEFAULT_APPEARANCE_SETTINGS.fontSize;
+    const fontSize = appearanceSettings?.fontSize ?? DEFAULT_APPEARANCE_SETTINGS.fontSize;
     const fontLigatures =
       appearanceSettings?.fontLigatures ?? DEFAULT_APPEARANCE_SETTINGS.fontLigatures;
     const lineSpacing =

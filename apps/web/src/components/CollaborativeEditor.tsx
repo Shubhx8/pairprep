@@ -3,6 +3,10 @@ import type * as monaco from "monaco-editor";
 import type * as Y from "yjs";
 import type { HocuspocusProvider } from "@hocuspocus/provider";
 import {
+  DEFAULT_EDITOR_SETTINGS,
+  type UserEditorSettings,
+} from "@pairprep/shared";
+import {
   CodeEditor,
   normalizeLanguage,
   isValidEditorLanguage,
@@ -16,12 +20,14 @@ import {
 } from "../hooks/useLiveChangeIndicators.js";
 import { OffscreenActivityCue } from "./workspace/OffscreenActivityCue.js";
 import { BulkEditNotice } from "./workspace/BulkEditNotice.js";
+import { EditorStatusBar } from "./workspace/EditorStatusBar.js";
 import {
   loadHighlightsEnabled,
   saveHighlightsEnabled,
 } from "../lib/liveIndicatorHelpers.js";
+import { downloadCodeFile } from "../lib/exportCode.js";
 import type { RoomSyncStatus } from "../hooks/useRoomSync.js";
-import { FileCode, Lock, Code2, Activity, Sparkles } from "lucide-react";
+import { FileCode, Lock, Code2, Activity, Sparkles, Download } from "lucide-react";
 
 export interface CollaborativeEditorProps {
   doc: Y.Doc | null;
@@ -35,6 +41,11 @@ export interface CollaborativeEditorProps {
   onTypingUsersChange?: (users: TypingUserInfo[]) => void;
   readOnly?: boolean;
   user?: AwarenessUser | null;
+  roomTitle?: string;
+  presentCount?: number;
+  editorSettings?: UserEditorSettings;
+  onUpdateEditorSettings?: (patch: Partial<UserEditorSettings>) => void;
+  isVisible?: boolean;
   className?: string;
 }
 
@@ -65,23 +76,55 @@ export const CollaborativeEditor: FC<CollaborativeEditorProps> = ({
   onTypingUsersChange,
   readOnly = false,
   user,
+  roomTitle = "pairprep-code",
+  presentCount = 1,
+  editorSettings,
+  onUpdateEditorSettings,
+  isVisible = true,
   className = "",
 }) => {
   const [editor, setEditor] = useState<monaco.editor.IStandaloneCodeEditor | null>(null);
   const [monacoApi, setMonacoApi] = useState<typeof monaco | null>(null);
-  const [highlightsEnabled, setHighlightsEnabled] = useState<boolean>(() =>
+  const [cursorPosition, setCursorPosition] = useState<{ line: number; column: number }>({
+    line: 1,
+    column: 1,
+  });
+  const [localHighlightsEnabled, setLocalHighlightsEnabled] = useState<boolean>(() =>
     loadHighlightsEnabled()
   );
+  const effectiveEditorSettings: UserEditorSettings =
+    editorSettings ?? {
+      ...DEFAULT_EDITOR_SETTINGS,
+      liveHighlights: localHighlightsEnabled,
+    };
+  const highlightsEnabled = effectiveEditorSettings.liveHighlights;
+
   const onRunRef = useRef(onRun);
   onRunRef.current = onRun;
 
   const handleToggleHighlights = useCallback(() => {
-    setHighlightsEnabled((prev) => {
-      const next = !prev;
-      saveHighlightsEnabled(next);
-      return next;
+    const next = !highlightsEnabled;
+    saveHighlightsEnabled(next);
+    if (onUpdateEditorSettings) {
+      onUpdateEditorSettings({ liveHighlights: next });
+    } else {
+      setLocalHighlightsEnabled(next);
+    }
+  }, [highlightsEnabled, onUpdateEditorSettings]);
+
+  const handleExportCode = useCallback(() => {
+    const code = doc?.getText("code").toString() ?? editor?.getValue() ?? "";
+    downloadCodeFile(code, roomTitle, language);
+  }, [doc, editor, roomTitle, language]);
+
+  // Trigger Monaco layout when returning to visible Editor tab on <1024px viewports
+  useEffect(() => {
+    if (!isVisible || !editor) return;
+    const raf = requestAnimationFrame(() => {
+      editor.layout();
     });
-  }, []);
+    return () => cancelAnimationFrame(raf);
+  }, [isVisible, editor]);
 
   const handleMount = useCallback(
     (
@@ -407,6 +450,18 @@ export const CollaborativeEditor: FC<CollaborativeEditorProps> = ({
 
           <button
             type="button"
+            onClick={handleExportCode}
+            aria-label="Download code"
+            title={`Download main.${ext}`}
+            data-testid="export-code-button"
+            className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium border border-border-subtle bg-surface text-text-secondary hover:text-text-primary hover:bg-surface-hover transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <Download className="h-3 w-3" aria-hidden="true" />
+            <span className="hidden md:inline">Download</span>
+          </button>
+
+          <button
+            type="button"
             onClick={handleToggleHighlights}
             aria-pressed={highlightsEnabled}
             aria-label="Toggle remote edit highlights"
@@ -466,6 +521,8 @@ export const CollaborativeEditor: FC<CollaborativeEditorProps> = ({
         <CodeEditor
           language={language}
           readOnly={readOnly}
+          editorOptions={effectiveEditorSettings}
+          onCursorPositionChange={setCursorPosition}
           onMount={handleMount}
           onDispose={handleDispose}
           className="absolute inset-0 w-full h-full"
@@ -477,6 +534,18 @@ export const CollaborativeEditor: FC<CollaborativeEditorProps> = ({
           />
         )}
       </div>
+
+      {/* VS Code-style Bottom Status Bar (UIX-2) */}
+      <EditorStatusBar
+        line={cursorPosition.line}
+        column={cursorPosition.column}
+        language={language}
+        syncStatus={status}
+        isSynced={isSynced && isBound}
+        presentCount={presentCount}
+        editorSettings={effectiveEditorSettings}
+        onUpdateEditorSettings={onUpdateEditorSettings}
+      />
     </div>
   );
 };

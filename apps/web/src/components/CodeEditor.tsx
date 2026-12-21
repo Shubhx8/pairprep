@@ -3,6 +3,7 @@ import * as monaco from "monaco-editor/esm/vs/editor/editor.api.js";
 import "monaco-editor/esm/vs/basic-languages/python/python.contribution.js";
 import "monaco-editor/esm/vs/basic-languages/cpp/cpp.contribution.js";
 import "monaco-editor/esm/vs/basic-languages/javascript/javascript.contribution.js";
+import type { UserEditorSettings } from "@pairprep/shared";
 import { setupMonacoWorkers } from "../lib/monacoWorkers.js";
 import { Skeleton } from "./ui/Skeleton.js";
 
@@ -24,6 +25,8 @@ export interface CodeEditorProps extends Omit<
   defaultValue?: string;
   language?: SupportedEditorLanguage | string;
   readOnly?: boolean;
+  editorOptions?: Partial<UserEditorSettings>;
+  onCursorPositionChange?: (position: { line: number; column: number }) => void;
   onMount?: (
     editor: monaco.editor.IStandaloneCodeEditor,
     monacoInstance: typeof monaco
@@ -51,6 +54,8 @@ export const CodeEditor: FC<CodeEditorProps> = ({
   defaultValue = "",
   language = "python",
   readOnly = false,
+  editorOptions,
+  onCursorPositionChange,
   onMount,
   onDispose,
   onChange,
@@ -68,12 +73,15 @@ export const CodeEditor: FC<CodeEditorProps> = ({
   onDisposeRef.current = onDispose;
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
+  const onCursorPositionChangeRef = useRef(onCursorPositionChange);
+  onCursorPositionChangeRef.current = onCursorPositionChange;
 
   // 1. Initialize Monaco Editor Instance
   useEffect(() => {
     let cancelled = false;
     let resizeObserver: ResizeObserver | null = null;
     let changeListener: monaco.IDisposable | null = null;
+    let cursorListener: monaco.IDisposable | null = null;
 
     setupMonacoWorkers();
 
@@ -82,6 +90,8 @@ export const CodeEditor: FC<CodeEditorProps> = ({
     try {
       const normalizedLang = normalizeLanguage(language);
       const initialText = value ?? defaultValue;
+      const tabSize = editorOptions?.tabSize ?? 2;
+      const insertSpaces = editorOptions?.insertSpaces ?? true;
 
       const editor = monaco.editor.create(containerRef.current, {
         value: initialText,
@@ -91,8 +101,15 @@ export const CodeEditor: FC<CodeEditorProps> = ({
         automaticLayout: false, // Managed reliably by our ResizeObserver
         fontSize: 14,
         fontFamily: "'JetBrains Mono', monospace",
-        tabSize: 2,
-        minimap: { enabled: false },
+        lineNumbers: editorOptions?.lineNumbers ?? "on",
+        tabSize,
+        insertSpaces,
+        minimap: { enabled: editorOptions?.minimap ?? false },
+        bracketPairColorization: { enabled: true },
+        guides: { indentation: true, bracketPairs: true },
+        folding: true,
+        wordWrap: editorOptions?.wordWrap ?? "off",
+        multiCursorModifier: "alt",
         glyphMargin: true,
         scrollBeyondLastLine: false,
         padding: { top: 12, bottom: 12 },
@@ -100,7 +117,9 @@ export const CodeEditor: FC<CodeEditorProps> = ({
         renderLineHighlight: "all",
       });
 
-      editor.getModel()?.setEOL(monaco.editor.EndOfLineSequence.LF);
+      const model = editor.getModel();
+      model?.setEOL(monaco.editor.EndOfLineSequence.LF);
+      model?.updateOptions({ tabSize, insertSpaces });
 
       if (cancelled) {
         editor.dispose();
@@ -116,6 +135,21 @@ export const CodeEditor: FC<CodeEditorProps> = ({
           onChangeRef.current(editor.getValue());
         }
       });
+
+      // Listen to cursor position changes for status bar Ln/Col
+      cursorListener = editor.onDidChangeCursorPosition((e) => {
+        onCursorPositionChangeRef.current?.({
+          line: e.position.lineNumber,
+          column: e.position.column,
+        });
+      });
+      const initialPos = editor.getPosition();
+      if (initialPos) {
+        onCursorPositionChangeRef.current?.({
+          line: initialPos.lineNumber,
+          column: initialPos.column,
+        });
+      }
 
       // Handle container resize
       if (typeof ResizeObserver !== "undefined" && containerRef.current) {
@@ -151,6 +185,11 @@ export const CodeEditor: FC<CodeEditorProps> = ({
         changeListener = null;
       }
 
+      if (cursorListener) {
+        cursorListener.dispose();
+        cursorListener = null;
+      }
+
       if (editorRef.current) {
         if (onDisposeRef.current) {
           onDisposeRef.current();
@@ -178,6 +217,32 @@ export const CodeEditor: FC<CodeEditorProps> = ({
     if (!editorRef.current) return;
     editorRef.current.updateOptions({ readOnly });
   }, [readOnly]);
+
+  // 4. Synchronize user editor preferences dynamically without recreating Monaco
+  useEffect(() => {
+    const editor = editorRef.current;
+    if (!editor) return;
+
+    editor.updateOptions({
+      minimap: { enabled: editorOptions?.minimap ?? false },
+      wordWrap: editorOptions?.wordWrap ?? "off",
+      lineNumbers: editorOptions?.lineNumbers ?? "on",
+    });
+
+    const model = editor.getModel();
+    if (model && !model.isDisposed()) {
+      model.updateOptions({
+        tabSize: editorOptions?.tabSize ?? 2,
+        insertSpaces: editorOptions?.insertSpaces ?? true,
+      });
+    }
+  }, [
+    editorOptions?.minimap,
+    editorOptions?.wordWrap,
+    editorOptions?.tabSize,
+    editorOptions?.insertSpaces,
+    editorOptions?.lineNumbers,
+  ]);
 
   // 4. Synchronize controlled value changes (if provided and differs from editor content)
   useEffect(() => {

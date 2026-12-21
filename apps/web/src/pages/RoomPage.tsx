@@ -11,14 +11,26 @@ import {
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../lib/authContext.js";
 import { apiClient, ApiClientError, roomApi, runApi } from "../lib/apiClient.js";
+import {
+  Group,
+  Panel,
+  Separator,
+  useGroupRef,
+  usePanelRef,
+  type Layout,
+  type LayoutChangedMeta,
+} from "react-resizable-panels";
 import type {
   RoomDto,
   PublicRoomDto,
   RoomMemberDetailDto,
   UserRole,
   RunRecordDto,
+  UserLayoutSettings,
 } from "@pairprep/shared";
 import { getParticipantColor } from "@pairprep/shared";
+import { useUserSettings } from "../hooks/useUserSettings.js";
+import { ProblemPlaceholderPanel } from "../components/workspace/ProblemPlaceholderPanel.js";
 import { Button } from "../components/ui/Button.js";
 import { Input } from "../components/ui/Input.js";
 import { Skeleton } from "../components/ui/Skeleton.js";
@@ -39,7 +51,6 @@ import { useRoomSocket } from "../hooks/useRoomSocket.js";
 import type { TypingUserInfo } from "../hooks/useLiveChangeIndicators.js";
 import { ChatPanel, ChatUnreadBadge } from "../components/chat/index.js";
 import { MembersPanel } from "../components/workspace/MembersPanel.js";
-import { ResizeHandle } from "../components/workspace/ResizeHandle.js";
 import {
   TerminalConsole,
   INITIAL_CONSOLE_RUN_STATE,
@@ -66,6 +77,10 @@ import {
   LogOut,
   StopCircle,
   Trash2,
+  FileText,
+  RotateCcw,
+  Terminal,
+  PanelRightClose,
 } from "lucide-react";
 
 function toConsoleStateFromRecord(record: RunRecordDto): ConsoleRunState {
@@ -95,7 +110,11 @@ function toConsoleStateFromRecord(record: RunRecordDto): ConsoleRunState {
 export default function RoomPage() {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, isAuthenticated } = useAuth();
+  const { settings, updateLayout, updateEditor, resetLayout } = useUserSettings({
+    userId: user?.id,
+    isAuthenticated,
+  });
 
   const [room, setRoom] = useState<RoomDto | PublicRoomDto | null>(null);
   const [currentMember, setCurrentMember] = useState<RoomMemberDetailDto | null>(null);
@@ -146,20 +165,131 @@ export default function RoomPage() {
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deleteConfirmationInput, setDeleteConfirmationInput] = useState("");
 
-  // Three-column collaborative workspace layout states
-  // On desktop (>= 1024px) start with members panel open; on mobile (< 1024px) start with drawers closed
-  const [isMembersOpen, setIsMembersOpen] = useState(() =>
+  // Resizable & responsive workspace layout state (persisted via useUserSettings)
+  const [isDesktop, setIsDesktop] = useState(() =>
     typeof window !== "undefined" ? window.innerWidth >= 1024 : true
   );
-  const [membersWidth, setMembersWidth] = useState(280);
-  const [isChatOpen, setIsChatOpen] = useState(false);
-  const [chatWidth, setChatWidth] = useState(320);
+  type MobileWorkspaceTab = "editor" | "console" | "problem" | "participants" | "chat";
+  const [mobileTab, setMobileTab] = useState<MobileWorkspaceTab>("editor");
+
+  useEffect(() => {
+    const onResize = () => {
+      setIsDesktop(window.innerWidth >= 1024);
+    };
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+
+  const horizontalGroupRef = useGroupRef();
+  const verticalGroupRef = useGroupRef();
+  const problemPanelRef = usePanelRef();
+  const consolePanelRef = usePanelRef();
+  const rightPanelRef = usePanelRef();
+
+  const isProblemOpen = isDesktop
+    ? !settings.layout.problemCollapsed
+    : mobileTab === "problem";
+  const isMembersOpen = isDesktop
+    ? !settings.layout.rightCollapsed && settings.layout.rightActiveTab === "members"
+    : mobileTab === "participants";
+  const isChatOpen = isDesktop
+    ? !settings.layout.rightCollapsed && settings.layout.rightActiveTab === "chat"
+    : mobileTab === "chat";
+
   const [unreadCount, setUnreadCount] = useState(0);
   const [sessionSeconds, setSessionSeconds] = useState<number | null>(null);
   const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
   const membersTriggerRef = useRef<HTMLButtonElement | null>(null);
   const chatTriggerRef = useRef<HTMLButtonElement | null>(null);
   const serverOffsetRef = useRef<number>(0);
+
+  // Sync imperative panel sizes when persisted settings hydrate from server or reset
+  useEffect(() => {
+    if (!isDesktop) return;
+    const p = problemPanelRef.current;
+    if (p) {
+      if (settings.layout.problemCollapsed) {
+        if (!p.isCollapsed()) p.collapse();
+      } else {
+        if (p.isCollapsed()) p.expand();
+        p.resize(`${settings.layout.problemWidthPct}%`);
+      }
+    }
+
+    const r = rightPanelRef.current;
+    if (r) {
+      if (settings.layout.rightCollapsed) {
+        if (!r.isCollapsed()) r.collapse();
+      } else {
+        if (r.isCollapsed()) r.expand();
+        r.resize(`${settings.layout.rightWidthPct}%`);
+      }
+    }
+
+    const c = consolePanelRef.current;
+    if (c) {
+      if (settings.layout.consoleCollapsed) {
+        if (!c.isCollapsed()) c.collapse();
+      } else {
+        if (c.isCollapsed()) c.expand();
+        c.resize(`${settings.layout.consoleHeightPct}%`);
+      }
+    }
+  }, [
+    isDesktop,
+    settings.layout.problemCollapsed,
+    settings.layout.problemWidthPct,
+    settings.layout.rightCollapsed,
+    settings.layout.rightWidthPct,
+    settings.layout.consoleCollapsed,
+    settings.layout.consoleHeightPct,
+    problemPanelRef,
+    rightPanelRef,
+    consolePanelRef,
+  ]);
+
+  const handleHorizontalLayoutChanged = useCallback(
+    (layout: Layout, meta: LayoutChangedMeta) => {
+      if (!meta.isUserInteraction) return;
+      const problemPct = layout["problem"];
+      const rightPct = layout["right"];
+      const patch: Partial<UserLayoutSettings> = {};
+
+      if (typeof problemPct === "number") {
+        patch.problemCollapsed = problemPct < 1;
+        if (problemPct >= 10) {
+          patch.problemWidthPct = Math.round(Math.min(45, Math.max(10, problemPct)));
+        }
+      }
+      if (typeof rightPct === "number") {
+        patch.rightCollapsed = rightPct < 1;
+        if (rightPct >= 15) {
+          patch.rightWidthPct = Math.round(Math.min(50, Math.max(15, rightPct)));
+        }
+      }
+
+      if (Object.keys(patch).length > 0) {
+        updateLayout(patch);
+      }
+    },
+    [updateLayout]
+  );
+
+  const handleVerticalLayoutChanged = useCallback(
+    (layout: Layout, meta: LayoutChangedMeta) => {
+      if (!meta.isUserInteraction) return;
+      const consolePct = layout["console"];
+      if (typeof consolePct === "number") {
+        const collapsed = consolePct < 1;
+        const patch: Partial<UserLayoutSettings> = { consoleCollapsed: collapsed };
+        if (consolePct >= 12) {
+          patch.consoleHeightPct = Math.round(Math.min(65, Math.max(12, consolePct)));
+        }
+        updateLayout(patch);
+      }
+    },
+    [updateLayout]
+  );
 
   // Derive authoritative room session duration from server creation timestamp
   useEffect(() => {
@@ -207,25 +337,84 @@ export default function RoomPage() {
     return `${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
   };
 
+  const toggleProblem = useCallback(() => {
+    if (!isDesktop) {
+      setMobileTab((prev) => (prev === "problem" ? "editor" : "problem"));
+      return;
+    }
+    if (settings.layout.problemCollapsed) {
+      problemPanelRef.current?.expand();
+      updateLayout({ problemCollapsed: false });
+    } else {
+      problemPanelRef.current?.collapse();
+      updateLayout({ problemCollapsed: true });
+    }
+  }, [isDesktop, settings.layout.problemCollapsed, problemPanelRef, updateLayout]);
+
   const toggleMembers = useCallback(() => {
-    setIsMembersOpen((prev) => {
-      const next = !prev;
-      if (next && typeof window !== "undefined" && window.innerWidth < 1024) {
-        setIsChatOpen(false);
-      }
-      return next;
-    });
-  }, []);
+    if (!isDesktop) {
+      setMobileTab((prev) => (prev === "participants" ? "editor" : "participants"));
+      return;
+    }
+    if (settings.layout.rightCollapsed) {
+      rightPanelRef.current?.expand();
+      updateLayout({ rightCollapsed: false, rightActiveTab: "members" });
+    } else if (settings.layout.rightActiveTab !== "members") {
+      updateLayout({ rightActiveTab: "members" });
+    } else {
+      rightPanelRef.current?.collapse();
+      updateLayout({ rightCollapsed: true });
+    }
+  }, [
+    isDesktop,
+    settings.layout.rightCollapsed,
+    settings.layout.rightActiveTab,
+    rightPanelRef,
+    updateLayout,
+  ]);
 
   const toggleChat = useCallback(() => {
-    setIsChatOpen((prev) => {
-      const next = !prev;
-      if (next && typeof window !== "undefined" && window.innerWidth < 1024) {
-        setIsMembersOpen(false);
-      }
-      return next;
-    });
-  }, []);
+    if (!isDesktop) {
+      setMobileTab((prev) => (prev === "chat" ? "editor" : "chat"));
+      return;
+    }
+    if (settings.layout.rightCollapsed) {
+      rightPanelRef.current?.expand();
+      updateLayout({ rightCollapsed: false, rightActiveTab: "chat" });
+    } else if (settings.layout.rightActiveTab !== "chat") {
+      updateLayout({ rightActiveTab: "chat" });
+    } else {
+      rightPanelRef.current?.collapse();
+      updateLayout({ rightCollapsed: true });
+    }
+  }, [
+    isDesktop,
+    settings.layout.rightCollapsed,
+    settings.layout.rightActiveTab,
+    rightPanelRef,
+    updateLayout,
+  ]);
+
+  const toggleConsole = useCallback(() => {
+    if (!isDesktop) {
+      setMobileTab((prev) => (prev === "console" ? "editor" : "console"));
+      return;
+    }
+    if (settings.layout.consoleCollapsed) {
+      consolePanelRef.current?.expand();
+      updateLayout({ consoleCollapsed: false });
+    } else {
+      consolePanelRef.current?.collapse();
+      updateLayout({ consoleCollapsed: true });
+    }
+  }, [isDesktop, settings.layout.consoleCollapsed, consolePanelRef, updateLayout]);
+
+  const handleResetLayout = useCallback(() => {
+    resetLayout();
+    if (!isDesktop) {
+      setMobileTab("editor");
+    }
+  }, [resetLayout, isDesktop]);
 
   // Global workspace keyboard shortcuts (Ctrl+B, Ctrl+J) with safe input isolation
   useEffect(() => {
@@ -524,6 +713,14 @@ export default function RoomPage() {
         lifecycleNotice?.type === "ended"
       );
       if (roomEndedNow) return;
+
+      // Ensure Console pane is visible when a run is triggered
+      if (isDesktop && settings.layout.consoleCollapsed) {
+        consolePanelRef.current?.expand();
+        updateLayout({ consoleCollapsed: false });
+      } else if (!isDesktop && mobileTab !== "console") {
+        setMobileTab("console");
+      }
 
       const activeLang: SupportedEditorLanguage =
         selectedLanguage ?? (room?.language as SupportedEditorLanguage) ?? "python";
@@ -1368,12 +1565,32 @@ export default function RoomPage() {
         </div>
 
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-          {/* Upper Layout Toggle Buttons Group (Independent Members & Chat controls) */}
+          {/* Upper Layout Toggle Buttons Group (Problem, Members, Chat, Console, Reset) */}
           <div
             role="group"
             aria-label="Panel layout controls"
             className="flex items-center bg-surface-subtle p-0.5 sm:p-1 rounded-xl border border-border-subtle shadow-xs gap-1"
           >
+            {/* Toggle Problem Panel */}
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={toggleProblem}
+              aria-label="Toggle problem panel"
+              aria-expanded={isProblemOpen}
+              title="Toggle Problem Panel (Left)"
+              data-testid="problem-toggle-button"
+              className={cn(
+                "gap-1.5 h-8 px-2 text-xs font-medium transition-all",
+                isProblemOpen
+                  ? "bg-primary/15 text-primary border border-primary/30 hover:bg-primary/25 shadow-xs"
+                  : "text-text-subtle hover:text-text-primary hover:bg-surface"
+              )}
+            >
+              <FileText className="h-3.5 w-3.5" />
+              <span className="hidden xl:inline">Problem</span>
+            </Button>
+
             {/* Toggle Members Panel */}
             <Button
               ref={membersTriggerRef}
@@ -1423,6 +1640,39 @@ export default function RoomPage() {
                 count={unreadCount}
                 className="absolute -top-1.5 -right-1.5"
               />
+            </Button>
+
+            {/* Toggle Console Panel (Desktop) */}
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={toggleConsole}
+              aria-label="Toggle console panel"
+              aria-expanded={isDesktop ? !settings.layout.consoleCollapsed : mobileTab === "console"}
+              title="Toggle Console Panel"
+              data-testid="console-toggle-button"
+              className={cn(
+                "hidden lg:inline-flex gap-1.5 h-8 px-2 text-xs font-medium transition-all",
+                !settings.layout.consoleCollapsed
+                  ? "bg-primary/15 text-primary border border-primary/30 hover:bg-primary/25 shadow-xs"
+                  : "text-text-subtle hover:text-text-primary hover:bg-surface"
+              )}
+            >
+              <Terminal className="h-3.5 w-3.5" />
+            </Button>
+
+            {/* Reset Layout Button */}
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleResetLayout}
+              aria-label="Reset layout"
+              title="Reset layout to defaults"
+              data-testid="reset-layout-button"
+              className="hidden sm:inline-flex gap-1 h-8 px-2 text-xs font-medium text-text-subtle hover:text-text-primary hover:bg-surface transition-all"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              <span className="hidden xl:inline">Reset layout</span>
             </Button>
           </div>
 
@@ -1526,173 +1776,487 @@ export default function RoomPage() {
         </div>
       </header>
 
-      {/* Main Symmetrical Three-Column Collaborative Workspace */}
-      <main className="flex-1 flex overflow-hidden relative min-h-0">
-        {/* Mobile Backdrop for Members Drawer */}
-        {isMembersOpen && (
-          <div
-            className="lg:hidden fixed inset-0 z-40 bg-overlay/60 backdrop-blur-xs animate-in fade-in duration-200"
-            onClick={() => setIsMembersOpen(false)}
-            aria-hidden="true"
-          />
-        )}
-
-        {/* Left Column: Members / Participants Panel */}
-        {isMembersOpen && (
-          <MembersPanel
-            members={members}
-            currentMember={currentMember}
-            isLocalConnected={isLocalConnected}
-            onlineCount={onlineCount}
-            totalMembersCount={totalMembersCount}
-            isMemberOnline={isMemberOnline}
-            isOpen={isMembersOpen}
-            onToggle={() => setIsMembersOpen(false)}
-            onRemoveMember={handleRemoveMember}
-            onKickMember={handleKickMember}
-            onBanMember={handleBanMember}
-            onUpdateRole={handleUpdateRole}
-            triggerRef={membersTriggerRef}
-            width={membersWidth}
-            socketStatus={roomSocket.connectionStatus}
-            typingMemberIds={typingMemberIds}
-            typingMemberNames={typingMemberNames}
-            className="fixed inset-y-0 left-0 z-50 w-full sm:w-80 lg:static lg:shrink-0 lg:z-auto h-full"
-          />
-        )}
-
-        {/* Left Resize Handle (between Members panel and Code Editor) */}
-        {isMembersOpen && (
-          <ResizeHandle
-            side="left"
-            currentWidth={membersWidth}
-            minWidth={220}
-            maxWidth={400}
-            onResize={setMembersWidth}
-            onReset={() => setMembersWidth(280)}
-            ariaLabel="Resize participants panel"
-          />
-        )}
-
-        {/* Center Column: Monaco Collaborative Code Editor + Terminal */}
-        <section className="flex-1 min-w-0 flex flex-col bg-canvas p-3 lg:p-4 overflow-hidden space-y-3">
-          <Suspense
-            fallback={
-              <div
-                data-testid="editor-loading-fallback"
-                className="flex flex-1 items-center justify-center min-h-[400px] bg-canvas-subtle border border-border rounded-xl text-text-muted text-sm font-mono"
-              >
-                Loading collaborative editor...
-              </div>
-            }
+      {/* Main Collaborative Workspace (Desktop >=1024px resizable panes, <1024px tabbed) */}
+      <main className="flex-1 flex flex-col overflow-hidden relative min-h-0">
+        {isDesktop ? (
+          <Group
+            orientation="horizontal"
+            groupRef={horizontalGroupRef}
+            onLayoutChanged={handleHorizontalLayoutChanged}
+            className="flex-1 min-h-0 p-2 lg:p-3 gap-0"
           >
-            <CollaborativeEditor
-              doc={sync.doc}
-              provider={sync.provider}
-              status={sync.status}
-              isSynced={sync.isSynced}
-              error={sync.error}
-              language={selectedLanguage ?? fullRoom.language}
-              onLanguageChange={setSelectedLanguage}
-              onRun={() => void handleRunCode()}
-              onTypingUsersChange={setTypingUsers}
-              readOnly={isEnded || currentMember?.role === "viewer"}
-              user={{
-                name:
-                  user?.displayName ||
-                  currentMember?.displayName ||
-                  guestName ||
-                  "Participant",
-                color: getParticipantColor(
-                  currentMember?.memberId ||
-                    currentMember?.id ||
-                    user?.id ||
-                    guestName ||
-                    "Participant"
-                ),
-                memberId: currentMember?.memberId || currentMember?.id,
-              }}
+            {/* Left Pane: Problem Statement Placeholder */}
+            <Panel
+              id="problem"
+              panelRef={problemPanelRef}
+              collapsible
+              collapsedSize="0%"
+              defaultSize={
+                settings.layout.problemCollapsed
+                  ? "0%"
+                  : `${settings.layout.problemWidthPct}%`
+              }
+              minSize="15%"
+              maxSize="45%"
+              className="min-w-0 min-h-0 flex flex-col"
+            >
+              {!settings.layout.problemCollapsed && (
+                <ProblemPlaceholderPanel
+                  onCollapse={() => {
+                    problemPanelRef.current?.collapse();
+                    updateLayout({ problemCollapsed: true });
+                  }}
+                />
+              )}
+            </Panel>
+
+            <Separator
+              data-testid="problem-resize-handle"
+              aria-label="Resize problem panel"
+              className="w-2 bg-transparent hover:bg-primary/30 focus-visible:bg-primary/50 transition-colors cursor-col-resize flex items-center justify-center shrink-0 focus-visible:outline-none rounded"
             />
-          </Suspense>
 
-          {/* Terminal / Interactive Sandbox Execution Area */}
-          <TerminalConsole
-            language={selectedLanguage ?? fullRoom.language}
-            readOnly={isEnded || currentMember?.role === "viewer"}
-            isViewer={currentMember?.role === "viewer"}
-            isRoomEnded={isEnded}
-            isPendingForUser={
-              isSubmittingRun ||
-              Boolean(
-                myPendingRunIdRef.current &&
-                runState.runId === myPendingRunIdRef.current &&
-                (runState.status === "queued" || runState.status === "running")
-              ) ||
-              Boolean(
-                (runState.status === "queued" || runState.status === "running") &&
-                runState.runBy &&
-                (runState.runBy.id === user?.id ||
-                  runState.runBy.id === currentMember?.id)
-              )
-            }
-            runState={runState}
-            stdin={stdinText}
-            onStdinChange={setStdinText}
-            onRun={(stdinVal) => void handleRunCode(stdinVal)}
-            onClear={handleClearConsole}
-          />
-        </section>
+            {/* Center Pane: Vertical split of Collaborative Code Editor + Terminal Console */}
+            <Panel id="center" minSize="30%" className="min-w-0 min-h-0 flex flex-col">
+              <Group
+                orientation="vertical"
+                groupRef={verticalGroupRef}
+                onLayoutChanged={handleVerticalLayoutChanged}
+                className="flex-1 min-h-0"
+              >
+                <Panel id="editor" minSize="35%" className="min-h-0 flex flex-col">
+                  <Suspense
+                    fallback={
+                      <div
+                        data-testid="editor-loading-fallback"
+                        className="flex flex-1 items-center justify-center min-h-[300px] bg-canvas-subtle border border-border rounded-xl text-text-muted text-sm font-mono"
+                      >
+                        Loading collaborative editor...
+                      </div>
+                    }
+                  >
+                    <CollaborativeEditor
+                      doc={sync.doc}
+                      provider={sync.provider}
+                      status={sync.status}
+                      isSynced={sync.isSynced}
+                      error={sync.error}
+                      language={selectedLanguage ?? fullRoom.language}
+                      onLanguageChange={setSelectedLanguage}
+                      onRun={() => void handleRunCode()}
+                      onTypingUsersChange={setTypingUsers}
+                      readOnly={isEnded || currentMember?.role === "viewer"}
+                      roomTitle={fullRoom.title}
+                      presentCount={onlineCount}
+                      editorSettings={settings.editor}
+                      onUpdateEditorSettings={updateEditor}
+                      isVisible={true}
+                      user={{
+                        name:
+                          user?.displayName ||
+                          currentMember?.displayName ||
+                          guestName ||
+                          "Participant",
+                        color: getParticipantColor(
+                          currentMember?.memberId ||
+                            currentMember?.id ||
+                            user?.id ||
+                            guestName ||
+                            "Participant"
+                        ),
+                        memberId: currentMember?.memberId || currentMember?.id,
+                      }}
+                    />
+                  </Suspense>
+                </Panel>
 
-        {/* Right Resize Handle (between Code Editor and Chat panel) */}
-        {isChatOpen && (
-          <ResizeHandle
-            side="right"
-            currentWidth={chatWidth}
-            minWidth={260}
-            maxWidth={480}
-            onResize={setChatWidth}
-            onReset={() => setChatWidth(320)}
-            ariaLabel="Resize chat panel"
-          />
-        )}
+                <Separator
+                  data-testid="console-resize-handle"
+                  aria-label="Resize console panel"
+                  className="h-2 bg-transparent hover:bg-primary/30 focus-visible:bg-primary/50 transition-colors cursor-row-resize flex items-center justify-center shrink-0 focus-visible:outline-none rounded"
+                />
 
-        {/* Right Column: Live Chat Panel */}
-        <ChatPanel
-          messages={roomSocket.messages}
-          currentUserId={user?.id || currentMember?.id || ""}
-          currentMemberId={currentMember?.id}
-          currentUserName={
-            currentMember?.displayName || user?.displayName || guestName || ""
-          }
-          hasOnlinePeers={Boolean(onlineCount > 1)}
-          roomMembers={members}
-          isOpen={isChatOpen}
-          onToggle={() => setIsChatOpen((prev) => !prev)}
-          onSendMessage={roomSocket.sendMessage}
-          onRetryMessage={roomSocket.retryMessage}
-          onMarkMessageRead={roomSocket.markMessageRead}
-          onRefetchHistory={roomSocket.refetchHistory}
-          connectionStatus={roomSocket.connectionStatus}
-          isRateLimited={roomSocket.isRateLimited}
-          rateLimitCountdown={roomSocket.rateLimitCountdown}
-          isRoomEnded={isEnded}
-          isLoadingHistory={roomSocket.isLoadingHistory}
-          loadHistoryError={roomSocket.loadHistoryError}
-          hasEarlierMessages={roomSocket.hasEarlierMessages}
-          triggerRef={chatTriggerRef}
-          onUnreadCountChange={setUnreadCount}
-          width={chatWidth}
-          typingMemberNames={typingMemberNames}
-          className="fixed inset-y-0 right-0 z-50 w-full sm:w-80 lg:static lg:shrink-0 lg:z-auto h-full"
-        />
+                <Panel
+                  id="console"
+                  panelRef={consolePanelRef}
+                  collapsible
+                  collapsedSize="0%"
+                  defaultSize={
+                    settings.layout.consoleCollapsed
+                      ? "0%"
+                      : `${settings.layout.consoleHeightPct}%`
+                  }
+                  minSize="12%"
+                  maxSize="65%"
+                  className="min-h-0 flex flex-col"
+                >
+                  {!settings.layout.consoleCollapsed && (
+                    <TerminalConsole
+                      language={selectedLanguage ?? fullRoom.language}
+                      readOnly={isEnded || currentMember?.role === "viewer"}
+                      isViewer={currentMember?.role === "viewer"}
+                      isRoomEnded={isEnded}
+                      isPendingForUser={
+                        isSubmittingRun ||
+                        Boolean(
+                          myPendingRunIdRef.current &&
+                          runState.runId === myPendingRunIdRef.current &&
+                          (runState.status === "queued" || runState.status === "running")
+                        ) ||
+                        Boolean(
+                          (runState.status === "queued" || runState.status === "running") &&
+                          runState.runBy &&
+                          (runState.runBy.id === user?.id ||
+                            runState.runBy.id === currentMember?.id)
+                        )
+                      }
+                      runState={runState}
+                      stdin={stdinText}
+                      onStdinChange={setStdinText}
+                      onRun={(stdinVal) => void handleRunCode(stdinVal)}
+                      onClear={handleClearConsole}
+                    />
+                  )}
+                </Panel>
+              </Group>
+            </Panel>
 
-        {/* Mobile Backdrop for Chat Drawer */}
-        {isChatOpen && (
+            <Separator
+              data-testid="right-resize-handle"
+              aria-label="Resize right panel"
+              className="w-2 bg-transparent hover:bg-primary/30 focus-visible:bg-primary/50 transition-colors cursor-col-resize flex items-center justify-center shrink-0 focus-visible:outline-none rounded"
+            />
+
+            {/* Right Pane: Tabbed Participants & Chat Dock */}
+            <Panel
+              id="right"
+              panelRef={rightPanelRef}
+              collapsible
+              collapsedSize="0%"
+              defaultSize={
+                settings.layout.rightCollapsed ? "0%" : `${settings.layout.rightWidthPct}%`
+              }
+              minSize="15%"
+              maxSize="50%"
+              className="min-w-0 min-h-0 flex flex-col"
+            >
+              {!settings.layout.rightCollapsed && (
+                <div
+                  data-testid="right-dock-panel"
+                  className="h-full min-h-0 flex flex-col bg-surface border border-border-subtle rounded-xl overflow-hidden"
+                >
+                  <div className="border-b border-border-subtle bg-surface-subtle px-2 py-1.5 flex items-center justify-between gap-2 shrink-0">
+                    <div
+                      role="tablist"
+                      aria-label="Right panel tabs"
+                      className="flex items-center gap-1"
+                    >
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={settings.layout.rightActiveTab === "members"}
+                        data-testid="right-tab-members"
+                        onClick={() => updateLayout({ rightActiveTab: "members" })}
+                        className={cn(
+                          "px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                          settings.layout.rightActiveTab === "members"
+                            ? "bg-surface text-primary border border-border-subtle shadow-xs"
+                            : "text-text-secondary hover:text-text-primary"
+                        )}
+                      >
+                        Participants ({onlineCount})
+                      </button>
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={settings.layout.rightActiveTab === "chat"}
+                        data-testid="right-tab-chat"
+                        onClick={() => updateLayout({ rightActiveTab: "chat" })}
+                        className={cn(
+                          "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                          settings.layout.rightActiveTab === "chat"
+                            ? "bg-surface text-primary border border-border-subtle shadow-xs"
+                            : "text-text-secondary hover:text-text-primary"
+                        )}
+                      >
+                        <span>Chat</span>
+                        <ChatUnreadBadge count={unreadCount} />
+                      </button>
+                    </div>
+
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => {
+                        rightPanelRef.current?.collapse();
+                        updateLayout({ rightCollapsed: true });
+                      }}
+                      aria-label="Collapse right panel"
+                      title="Collapse right panel"
+                      data-testid="right-collapse-button"
+                      className="h-6 w-6 text-text-subtle hover:text-text-primary"
+                    >
+                      <PanelRightClose className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Button>
+                  </div>
+
+                  <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+                    {settings.layout.rightActiveTab === "members" && (
+                      <MembersPanel
+                        members={members}
+                        currentMember={currentMember}
+                        isLocalConnected={isLocalConnected}
+                        onlineCount={onlineCount}
+                        totalMembersCount={totalMembersCount}
+                        isMemberOnline={isMemberOnline}
+                        isOpen={isMembersOpen}
+                        onToggle={() => {
+                          rightPanelRef.current?.collapse();
+                          updateLayout({ rightCollapsed: true });
+                        }}
+                        onRemoveMember={handleRemoveMember}
+                        onKickMember={handleKickMember}
+                        onBanMember={handleBanMember}
+                        onUpdateRole={handleUpdateRole}
+                        triggerRef={membersTriggerRef}
+                        socketStatus={roomSocket.connectionStatus}
+                        typingMemberIds={typingMemberIds}
+                        typingMemberNames={typingMemberNames}
+                        className="w-full h-full border-0 shadow-none"
+                      />
+                    )}
+                    <div
+                      className={
+                        settings.layout.rightActiveTab === "chat"
+                          ? "flex-1 min-h-0 flex flex-col"
+                          : "hidden"
+                      }
+                    >
+                      <ChatPanel
+                        messages={roomSocket.messages}
+                        currentUserId={user?.id || currentMember?.id || ""}
+                        currentMemberId={currentMember?.id}
+                        currentUserName={
+                          currentMember?.displayName || user?.displayName || guestName || ""
+                        }
+                        hasOnlinePeers={Boolean(onlineCount > 1)}
+                        roomMembers={members}
+                        isOpen={isChatOpen}
+                        onToggle={() => {
+                          rightPanelRef.current?.collapse();
+                          updateLayout({ rightCollapsed: true });
+                        }}
+                        onSendMessage={roomSocket.sendMessage}
+                        onRetryMessage={roomSocket.retryMessage}
+                        onMarkMessageRead={roomSocket.markMessageRead}
+                        onRefetchHistory={roomSocket.refetchHistory}
+                        connectionStatus={roomSocket.connectionStatus}
+                        isRateLimited={roomSocket.isRateLimited}
+                        rateLimitCountdown={roomSocket.rateLimitCountdown}
+                        isRoomEnded={isEnded}
+                        isLoadingHistory={roomSocket.isLoadingHistory}
+                        loadHistoryError={roomSocket.loadHistoryError}
+                        hasEarlierMessages={roomSocket.hasEarlierMessages}
+                        triggerRef={chatTriggerRef}
+                        onUnreadCountChange={setUnreadCount}
+                        typingMemberNames={typingMemberNames}
+                        className="w-full h-full border-0 shadow-none"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+            </Panel>
+          </Group>
+        ) : (
+          /* Responsive Tabbed Workspace (< 1024px) */
           <div
-            className="lg:hidden fixed inset-0 z-40 bg-overlay/60 backdrop-blur-xs animate-in fade-in duration-200"
-            onClick={() => setIsChatOpen(false)}
-            aria-hidden="true"
-          />
+            data-testid="responsive-workspace"
+            className="flex-1 min-h-0 flex flex-col bg-canvas"
+          >
+            <div
+              role="tablist"
+              aria-label="Workspace panels"
+              data-testid="responsive-workspace-tabs"
+              className="border-b border-border-subtle bg-surface px-2 py-1.5 flex items-center gap-1 overflow-x-auto shrink-0"
+            >
+              {(
+                [
+                  { id: "editor", label: "Editor" },
+                  { id: "console", label: "Console" },
+                  { id: "problem", label: "Problem" },
+                  { id: "participants", label: `Participants (${onlineCount})` },
+                  { id: "chat", label: "Chat" },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={mobileTab === tab.id}
+                  data-testid={`mobile-tab-${tab.id}`}
+                  onClick={() => setMobileTab(tab.id)}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    mobileTab === tab.id
+                      ? "bg-primary/15 text-primary border border-primary/30"
+                      : "text-text-secondary hover:text-text-primary hover:bg-surface-hover"
+                  )}
+                >
+                  <span>{tab.label}</span>
+                  {tab.id === "chat" && <ChatUnreadBadge count={unreadCount} />}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex-1 min-h-0 flex flex-col p-2 overflow-hidden">
+              {/* Keep CollaborativeEditor mounted across tab switches (never unmount Monaco/Yjs) */}
+              <div
+                className={
+                  mobileTab === "editor" ? "flex-1 min-h-0 flex flex-col" : "hidden"
+                }
+              >
+                <Suspense
+                  fallback={
+                    <div
+                      data-testid="editor-loading-fallback"
+                      className="flex flex-1 items-center justify-center min-h-[260px] bg-canvas-subtle border border-border rounded-xl text-text-muted text-sm font-mono"
+                    >
+                      Loading collaborative editor...
+                    </div>
+                  }
+                >
+                  <CollaborativeEditor
+                    doc={sync.doc}
+                    provider={sync.provider}
+                    status={sync.status}
+                    isSynced={sync.isSynced}
+                    error={sync.error}
+                    language={selectedLanguage ?? fullRoom.language}
+                    onLanguageChange={setSelectedLanguage}
+                    onRun={() => void handleRunCode()}
+                    onTypingUsersChange={setTypingUsers}
+                    readOnly={isEnded || currentMember?.role === "viewer"}
+                    roomTitle={fullRoom.title}
+                    presentCount={onlineCount}
+                    editorSettings={settings.editor}
+                    onUpdateEditorSettings={updateEditor}
+                    isVisible={mobileTab === "editor"}
+                    user={{
+                      name:
+                        user?.displayName ||
+                        currentMember?.displayName ||
+                        guestName ||
+                        "Participant",
+                      color: getParticipantColor(
+                        currentMember?.memberId ||
+                          currentMember?.id ||
+                          user?.id ||
+                          guestName ||
+                          "Participant"
+                      ),
+                      memberId: currentMember?.memberId || currentMember?.id,
+                    }}
+                  />
+                </Suspense>
+              </div>
+
+              {mobileTab === "console" && (
+                <div className="flex-1 min-h-0 flex flex-col">
+                  <TerminalConsole
+                    language={selectedLanguage ?? fullRoom.language}
+                    readOnly={isEnded || currentMember?.role === "viewer"}
+                    isViewer={currentMember?.role === "viewer"}
+                    isRoomEnded={isEnded}
+                    isPendingForUser={
+                      isSubmittingRun ||
+                      Boolean(
+                        myPendingRunIdRef.current &&
+                        runState.runId === myPendingRunIdRef.current &&
+                        (runState.status === "queued" || runState.status === "running")
+                      ) ||
+                      Boolean(
+                        (runState.status === "queued" || runState.status === "running") &&
+                        runState.runBy &&
+                        (runState.runBy.id === user?.id ||
+                          runState.runBy.id === currentMember?.id)
+                      )
+                    }
+                    runState={runState}
+                    stdin={stdinText}
+                    onStdinChange={setStdinText}
+                    onRun={(stdinVal) => void handleRunCode(stdinVal)}
+                    onClear={handleClearConsole}
+                  />
+                </div>
+              )}
+
+              {mobileTab === "problem" && (
+                <div className="flex-1 min-h-0 flex flex-col">
+                  <ProblemPlaceholderPanel />
+                </div>
+              )}
+
+              {mobileTab === "participants" && (
+                <div className="flex-1 min-h-0 flex flex-col">
+                  <MembersPanel
+                    members={members}
+                    currentMember={currentMember}
+                    isLocalConnected={isLocalConnected}
+                    onlineCount={onlineCount}
+                    totalMembersCount={totalMembersCount}
+                    isMemberOnline={isMemberOnline}
+                    isOpen={true}
+                    onToggle={() => setMobileTab("editor")}
+                    onRemoveMember={handleRemoveMember}
+                    onKickMember={handleKickMember}
+                    onBanMember={handleBanMember}
+                    onUpdateRole={handleUpdateRole}
+                    triggerRef={membersTriggerRef}
+                    socketStatus={roomSocket.connectionStatus}
+                    typingMemberIds={typingMemberIds}
+                    typingMemberNames={typingMemberNames}
+                    className="w-full h-full border border-border-subtle rounded-xl shadow-none"
+                  />
+                </div>
+              )}
+
+              <div
+                className={
+                  mobileTab === "chat" ? "flex-1 min-h-0 flex flex-col" : "hidden"
+                }
+              >
+                <ChatPanel
+                  messages={roomSocket.messages}
+                  currentUserId={user?.id || currentMember?.id || ""}
+                  currentMemberId={currentMember?.id}
+                  currentUserName={
+                    currentMember?.displayName || user?.displayName || guestName || ""
+                  }
+                  hasOnlinePeers={Boolean(onlineCount > 1)}
+                  roomMembers={members}
+                  isOpen={mobileTab === "chat"}
+                  onToggle={() => setMobileTab("editor")}
+                  onSendMessage={roomSocket.sendMessage}
+                  onRetryMessage={roomSocket.retryMessage}
+                  onMarkMessageRead={roomSocket.markMessageRead}
+                  onRefetchHistory={roomSocket.refetchHistory}
+                  connectionStatus={roomSocket.connectionStatus}
+                  isRateLimited={roomSocket.isRateLimited}
+                  rateLimitCountdown={roomSocket.rateLimitCountdown}
+                  isRoomEnded={isEnded}
+                  isLoadingHistory={roomSocket.isLoadingHistory}
+                  loadHistoryError={roomSocket.loadHistoryError}
+                  hasEarlierMessages={roomSocket.hasEarlierMessages}
+                  triggerRef={chatTriggerRef}
+                  onUnreadCountChange={setUnreadCount}
+                  typingMemberNames={typingMemberNames}
+                  className="w-full h-full border border-border-subtle rounded-xl shadow-none"
+                />
+              </div>
+            </div>
+          </div>
         )}
       </main>
 

@@ -63,7 +63,7 @@ test.describe("Task 14 — Resizable Layout, Editor Options, Export & Responsive
     test.skip(!dbUp, "MongoDB not available for E2E room-layout tests");
   });
 
-  test("resize, collapse/restore, reset layout, status bar, and code export (.py/.cpp)", async ({
+  test("resize horizontal & vertical panes, collapse/restore, console auto-expand on run, reset layout, status bar, and .py/.cpp/.js export", async ({
     browser,
     baseURL,
   }) => {
@@ -97,7 +97,7 @@ test.describe("Task 14 — Resizable Layout, Editor Options, Export & Responsive
       const handleBox = await handle.boundingBox();
       expect(handleBox).not.toBeNull();
 
-      const resizePut = page.waitForResponse(
+      const resizeRightPut = page.waitForResponse(
         (res) =>
           res.url().includes("/api/v1/me/settings") &&
           res.request().method() === "PUT" &&
@@ -112,12 +112,60 @@ test.describe("Task 14 — Resizable Layout, Editor Options, Export & Responsive
         steps: 6,
       });
       await page.mouse.up();
-      await resizePut;
+      await resizeRightPut;
 
       const boxAfter = await rightPanel.boundingBox();
       expect(boxAfter!.width).toBeGreaterThan(boxBefore!.width + 30);
 
-      // 3. Toggle status bar options (minimap + tabSize) & collapse right panel, then reload
+      // 3. Drag vertical console resize handle upward and verify status bar stays unclipped
+      const consoleEl = page.getByTestId("terminal-console");
+      const consoleBefore = await consoleEl.boundingBox();
+      expect(consoleBefore).not.toBeNull();
+
+      const consoleHandle = page.getByTestId("console-resize-handle");
+      const consoleHandleBox = await consoleHandle.boundingBox();
+      expect(consoleHandleBox).not.toBeNull();
+
+      const resizeConsolePut = page.waitForResponse(
+        (res) =>
+          res.url().includes("/api/v1/me/settings") &&
+          res.request().method() === "PUT" &&
+          res.status() === 200
+      );
+      await page.mouse.move(
+        consoleHandleBox!.x + consoleHandleBox!.width / 2,
+        consoleHandleBox!.y + consoleHandleBox!.height / 2
+      );
+      await page.mouse.down();
+      await page.mouse.move(
+        consoleHandleBox!.x + consoleHandleBox!.width / 2,
+        consoleHandleBox!.y - 80,
+        { steps: 6 }
+      );
+      await page.mouse.up();
+      await resizeConsolePut;
+
+      const consoleAfter = await consoleEl.boundingBox();
+      expect(consoleAfter!.height).toBeGreaterThan(consoleBefore!.height + 30);
+      await expect(page.getByTestId("editor-status-bar")).toBeVisible();
+
+      // 4. Collapse Console -> type code -> Ctrl+Enter auto-expands Console
+      const collapseConsolePut = page.waitForResponse(
+        (res) =>
+          res.url().includes("/api/v1/me/settings") &&
+          res.request().method() === "PUT" &&
+          res.status() === 200
+      );
+      await page.getByTestId("console-toggle-button").click();
+      await collapseConsolePut;
+      await expect(page.getByTestId("terminal-console")).toHaveCount(0);
+
+      await page.locator(".monaco-editor").first().click();
+      await page.keyboard.type('print("export_ok")');
+      await page.keyboard.press("Control+Enter");
+      await expect(page.getByTestId("terminal-console")).toBeVisible({ timeout: 5000 });
+
+      // 5. Toggle status bar options (minimap + tabSize) & collapse right panel, then reload
       const minimapPut = page.waitForResponse(
         (res) =>
           res.url().includes("/api/v1/me/settings") &&
@@ -136,14 +184,14 @@ test.describe("Task 14 — Resizable Layout, Editor Options, Export & Responsive
       await page.getByTestId("status-bar-tabsize").click();
       await tabPut;
 
-      const collapsePut = page.waitForResponse(
+      const collapseRightPut = page.waitForResponse(
         (res) =>
           res.url().includes("/api/v1/me/settings") &&
           res.request().method() === "PUT" &&
           res.status() === 200
       );
       await page.getByTestId("right-collapse-button").click();
-      await collapsePut;
+      await collapseRightPut;
       await expect(page.getByTestId("right-dock-panel")).toHaveCount(0);
 
       await page.reload();
@@ -160,7 +208,7 @@ test.describe("Task 14 — Resizable Layout, Editor Options, Export & Responsive
       );
       await expect(page.getByTestId("status-bar-tabsize")).toContainText("Tab: 4");
 
-      // 4. Status bar info & unique role="status"
+      // 6. Status bar info & unique role="status"
       await expect(page.getByTestId("status-bar-cursor")).toContainText("Ln 1, Col 1");
       await expect(page.getByTestId("status-bar-language")).toContainText("Python");
       await expect(page.getByTestId("status-bar-connection")).toContainText("Connected");
@@ -169,7 +217,7 @@ test.describe("Task 14 — Resizable Layout, Editor Options, Export & Responsive
       );
       await expect(page.getByRole("status")).toHaveCount(1);
 
-      // 5. Reset layout restores default collapsed problem + open right dock
+      // 7. Reset layout restores default collapsed problem + open right dock
       const resetPut = page.waitForResponse(
         (res) =>
           res.url().includes("/api/v1/me/settings") &&
@@ -181,10 +229,7 @@ test.describe("Task 14 — Resizable Layout, Editor Options, Export & Responsive
       await expect(page.getByTestId("problem-panel")).toHaveCount(0);
       await expect(page.getByTestId("right-dock-panel")).toBeVisible();
 
-      // 6. Export Python & C++ code files
-      await page.locator(".monaco-editor").first().click();
-      await page.keyboard.type('print("export_ok")');
-
+      // 8. Export Python, C++, and JavaScript code files
       const [pyDownload] = await Promise.all([
         page.waitForEvent("download"),
         page.getByTestId("export-code-button").click(),
@@ -198,12 +243,20 @@ test.describe("Task 14 — Resizable Layout, Editor Options, Export & Responsive
         page.getByTestId("export-code-button").click(),
       ]);
       expect(cppDownload.suggestedFilename()).toBe("Layout-Export-Test.cpp");
+
+      await page.locator("#language-select").selectOption("javascript");
+      const [jsDownload] = await Promise.all([
+        page.waitForEvent("download"),
+        page.getByTestId("export-code-button").click(),
+      ]);
+      expect(jsDownload.suggestedFilename()).toBe("Layout-Export-Test.js");
+      expect(await readDownloadText(jsDownload)).toContain('print("export_ok")');
     } finally {
       await context.close();
     }
   });
 
-  test("persists layout per user in MongoDB and keeps two users independent", async ({
+  test("persists dragged pane widths/heights per user in MongoDB (fresh context) and keeps two users independent", async ({
     browser,
     baseURL,
   }) => {
@@ -234,7 +287,7 @@ test.describe("Task 14 — Resizable Layout, Editor Options, Export & Responsive
     let freshContextA: import("@playwright/test").BrowserContext | null = null;
 
     try {
-      // User A customizes layout + minimap and saves to MongoDB
+      // User A expands Problem, drags right & console dividers, toggles minimap, and saves to MongoDB
       const putProblem = userA.page.waitForResponse(
         (res) =>
           res.url().includes("/api/v1/me/settings") &&
@@ -243,6 +296,60 @@ test.describe("Task 14 — Resizable Layout, Editor Options, Export & Responsive
       );
       await userA.page.getByTestId("problem-toggle-button").click();
       await putProblem;
+
+      const rightBefore = await userA.page.getByTestId("right-dock-panel").boundingBox();
+      const rightHandle = await userA.page
+        .getByTestId("right-resize-handle")
+        .boundingBox();
+      const putRightResize = userA.page.waitForResponse(
+        (res) =>
+          res.url().includes("/api/v1/me/settings") &&
+          res.request().method() === "PUT" &&
+          res.status() === 200
+      );
+      await userA.page.mouse.move(
+        rightHandle!.x + rightHandle!.width / 2,
+        rightHandle!.y + rightHandle!.height / 2
+      );
+      await userA.page.mouse.down();
+      await userA.page.mouse.move(
+        rightHandle!.x - 90,
+        rightHandle!.y + rightHandle!.height / 2,
+        { steps: 6 }
+      );
+      await userA.page.mouse.up();
+      await putRightResize;
+      const draggedRight = await userA.page.getByTestId("right-dock-panel").boundingBox();
+      expect(draggedRight!.width).toBeGreaterThan(rightBefore!.width + 40);
+
+      const consoleBefore = await userA.page
+        .getByTestId("terminal-console")
+        .boundingBox();
+      const consoleHandle = await userA.page
+        .getByTestId("console-resize-handle")
+        .boundingBox();
+      const putConsoleResize = userA.page.waitForResponse(
+        (res) =>
+          res.url().includes("/api/v1/me/settings") &&
+          res.request().method() === "PUT" &&
+          res.status() === 200
+      );
+      await userA.page.mouse.move(
+        consoleHandle!.x + consoleHandle!.width / 2,
+        consoleHandle!.y + consoleHandle!.height / 2
+      );
+      await userA.page.mouse.down();
+      await userA.page.mouse.move(
+        consoleHandle!.x + consoleHandle!.width / 2,
+        consoleHandle!.y - 90,
+        { steps: 6 }
+      );
+      await userA.page.mouse.up();
+      await putConsoleResize;
+      const draggedConsole = await userA.page
+        .getByTestId("terminal-console")
+        .boundingBox();
+      expect(draggedConsole!.height).toBeGreaterThan(consoleBefore!.height + 40);
 
       const putMinimap = userA.page.waitForResponse(
         (res) =>
@@ -253,7 +360,7 @@ test.describe("Task 14 — Resizable Layout, Editor Options, Export & Responsive
       await userA.page.getByTestId("status-bar-minimap").click();
       await putMinimap;
 
-      // Fresh browser context for User A (empty localStorage) proves MongoDB round-trip
+      // Fresh browser context for User A (empty localStorage) proves MongoDB round-trip of sizes & toggles
       freshContextA = await browser.newContext({
         viewport: { width: 1280, height: 720 },
       });
@@ -279,8 +386,16 @@ test.describe("Task 14 — Resizable Layout, Editor Options, Export & Responsive
         "aria-pressed",
         "true"
       );
+      const hydratedRight = await freshPageA
+        .getByTestId("right-dock-panel")
+        .boundingBox();
+      const hydratedConsole = await freshPageA
+        .getByTestId("terminal-console")
+        .boundingBox();
+      expect(Math.abs(hydratedRight!.width - draggedRight!.width)).toBeLessThan(25);
+      expect(Math.abs(hydratedConsole!.height - draggedConsole!.height)).toBeLessThan(25);
 
-      // User B in separate context joins same room and keeps default layout
+      // User B in separate context joins same room and keeps default layout & sizes
       const pageB: Page = await contextB.newPage();
       await pageB.goto(userA.roomUrl);
       await pageB.getByRole("button", { name: /Join/i }).click();
@@ -292,6 +407,8 @@ test.describe("Task 14 — Resizable Layout, Editor Options, Export & Responsive
         "aria-pressed",
         "false"
       );
+      const defaultRightB = await pageB.getByTestId("right-dock-panel").boundingBox();
+      expect(defaultRightB!.width).toBeLessThan(draggedRight!.width - 40);
     } finally {
       await userA.context.close();
       await contextB.close();
@@ -301,7 +418,116 @@ test.describe("Task 14 — Resizable Layout, Editor Options, Export & Responsive
     }
   });
 
-  test("responsive tabbed layout at 800px preserves editor state and 360px has zero horizontal overflow", async ({
+  test("guest persists layout in localStorage across reload with zero PUT /me/settings calls", async ({
+    browser,
+    baseURL,
+  }) => {
+    const host = await createRoomAsSeededUser(
+      browser,
+      baseURL,
+      "Guest Room Host",
+      "Guest Layout Room"
+    );
+
+    const guestContext = await browser.newContext({
+      viewport: { width: 1280, height: 720 },
+    });
+    const guestPage = await guestContext.newPage();
+    const settingsPuts: string[] = [];
+    guestPage.on("request", (req) => {
+      if (req.url().includes("/api/v1/me/settings") && req.method() === "PUT") {
+        settingsPuts.push(req.url());
+      }
+    });
+
+    try {
+      await guestPage.goto(host.roomUrl);
+      await guestPage.getByLabel(/Display Name/i).fill("Guest Layout User");
+      await guestPage.getByRole("button", { name: /Join as Guest/i }).click();
+      await expect(guestPage.getByTestId("collaborative-editor")).toBeVisible({
+        timeout: 15000,
+      });
+
+      await guestPage.getByTestId("problem-toggle-button").click();
+      await expect(guestPage.getByText("Problem panel, coming in Phase 2")).toBeVisible();
+      await guestPage.getByTestId("status-bar-minimap").click();
+      await expect(guestPage.getByTestId("status-bar-minimap")).toHaveAttribute(
+        "aria-pressed",
+        "true"
+      );
+
+      await guestPage.reload();
+      await expect(guestPage.getByTestId("collaborative-editor")).toBeVisible({
+        timeout: 15000,
+      });
+      await expect(guestPage.getByText("Problem panel, coming in Phase 2")).toBeVisible();
+      await expect(guestPage.getByTestId("status-bar-minimap")).toHaveAttribute(
+        "aria-pressed",
+        "true"
+      );
+      expect(settingsPuts).toHaveLength(0);
+    } finally {
+      await guestContext.close();
+      await host.context.close();
+    }
+  });
+
+  test("Monaco editor contributions & shortcuts work in Chromium (Find, Replace, Comment, Delete Line, Go to Line, Undo/Redo, F1)", async ({
+    browser,
+    baseURL,
+  }) => {
+    const { context, page } = await createRoomAsSeededUser(
+      browser,
+      baseURL,
+      "Shortcut Tester",
+      "Shortcuts Room"
+    );
+
+    try {
+      const editor = page.locator(".monaco-editor").first();
+      await editor.click();
+      await page.keyboard.type("alpha = 1");
+      await page.keyboard.press("Enter");
+      await page.keyboard.type("beta = 2");
+
+      // Ctrl+/ toggles line comment
+      await page.keyboard.press("Control+/");
+      await expect(editor).toContainText("# beta = 2");
+
+      // Ctrl+Shift+K deletes current line
+      await page.keyboard.press("Control+Shift+K");
+      await expect(editor).not.toContainText("beta");
+
+      // Ctrl+Z undoes deletion; Ctrl+Y redoes it
+      await page.keyboard.press("Control+z");
+      await expect(editor).toContainText("beta = 2");
+      await page.keyboard.press("Control+y");
+      await expect(editor).not.toContainText("beta");
+
+      // Ctrl+F opens Find widget; Ctrl+H shows Replace input
+      await page.keyboard.press("Control+f");
+      await expect(page.locator(".monaco-editor .find-widget.visible")).toBeVisible();
+      await page.keyboard.press("Control+h");
+      await expect(
+        page.locator(".monaco-editor .find-widget .replace-part")
+      ).toBeVisible();
+      await page.keyboard.press("Escape");
+
+      // Ctrl+G opens Go to Line quick input
+      await page.keyboard.press("Control+g");
+      await expect(page.locator(".quick-input-widget")).toBeVisible();
+      await page.keyboard.press("Escape");
+
+      // F1 opens Monaco Command Palette
+      await page.keyboard.press("F1");
+      await expect(page.locator(".quick-input-widget")).toBeVisible();
+      await page.keyboard.press("Escape");
+    } finally {
+      await context.close();
+    }
+  });
+
+  test("responsive tabbed layout at 800px preserves editor state and 360px is usable with zero horizontal overflow", async ({
     browser,
     baseURL,
   }) => {
@@ -331,13 +557,23 @@ test.describe("Task 14 — Resizable Layout, Editor Options, Export & Responsive
       await expect(page.getByTestId("collaborative-editor")).toBeVisible();
       await expect(page.locator(".monaco-editor").first()).toContainText("42");
 
-      // Shrink viewport to 360x740 and verify zero horizontal overflow
+      // Shrink viewport to 360x740 and verify zero horizontal overflow, usable editor height, and clickable tabs
       await page.setViewportSize({ width: 360, height: 740 });
       await expect(page.getByTestId("responsive-workspace-tabs")).toBeVisible();
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth > window.innerWidth
       );
       expect(overflow).toBe(false);
+
+      const editorBox = await page.locator(".monaco-editor").first().boundingBox();
+      expect(editorBox).not.toBeNull();
+      expect(editorBox!.height).toBeGreaterThanOrEqual(150);
+      await expect(page.locator(".monaco-editor").first()).toContainText("42");
+
+      await page.getByTestId("mobile-tab-problem").click();
+      await expect(page.getByText("Problem panel, coming in Phase 2")).toBeVisible();
+      await page.getByTestId("mobile-tab-editor").click();
+      await expect(page.getByTestId("collaborative-editor")).toBeVisible();
     } finally {
       await context.close();
     }

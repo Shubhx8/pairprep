@@ -6,7 +6,7 @@ import {
   type UserLayoutSettings,
   type UserSettings,
 } from "@pairprep/shared";
-import { apiRequest, ApiClientError } from "./apiClient.js";
+import { apiRequest, ApiClientError, resolveApiUrl } from "./apiClient.js";
 import { loadHighlightsEnabled, saveHighlightsEnabled } from "./liveIndicatorHelpers.js";
 
 const GUEST_STORAGE_KEY = "pairprep:user-settings:v1";
@@ -58,7 +58,7 @@ export const settingsApi = {
 export function flushSettingsKeepalive(settings: UserSettings): void {
   if (typeof fetch === "undefined") return;
   try {
-    void fetch("/api/v1/me/settings", {
+    void fetch(resolveApiUrl("/me/settings"), {
       method: "PUT",
       headers: {
         "Content-Type": "application/json",

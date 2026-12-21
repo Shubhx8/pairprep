@@ -39,7 +39,7 @@ export const UserLayoutSettingsSchema = z
     problemWidthPct: z
       .number()
       .finite()
-      .min(10)
+      .min(15)
       .max(45)
       .default(DEFAULT_LAYOUT_SETTINGS.problemWidthPct),
     problemCollapsed: z.boolean().default(DEFAULT_LAYOUT_SETTINGS.problemCollapsed),
@@ -81,8 +81,6 @@ export const UserSettingsSchema = z
     version: z.literal(USER_SETTINGS_VERSION).default(USER_SETTINGS_VERSION),
     layout: UserLayoutSettingsSchema.default({ ...DEFAULT_LAYOUT_SETTINGS }),
     editor: UserEditorSettingsSchema.default({ ...DEFAULT_EDITOR_SETTINGS }),
-    /** Reserved optional slot for T15 appearance settings (forward-compatible) */
-    appearance: z.record(z.string(), z.unknown()).optional(),
   })
   .strict();
 
@@ -94,9 +92,15 @@ export const DEFAULT_USER_SETTINGS: UserSettings = {
   editor: { ...DEFAULT_EDITOR_SETTINGS },
 };
 
+function pickValidField<T>(schema: z.ZodType<T>, rawValue: unknown, fallback: T): T {
+  if (rawValue === undefined) return fallback;
+  const parsed = schema.safeParse(rawValue);
+  return parsed.success ? parsed.data : fallback;
+}
+
 /**
- * Deep-merges a stored or partial settings payload over DEFAULT_USER_SETTINGS.
- * Falls back safely to defaults for any invalid or missing subfields.
+ * Deep-merges a stored or partial settings payload over DEFAULT_USER_SETTINGS field-by-field.
+ * An invalid or unknown subfield falls back to its default without wiping valid sibling preferences.
  */
 export function mergeUserSettings(raw: unknown): UserSettings {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
@@ -121,28 +125,79 @@ export function mergeUserSettings(raw: unknown): UserSettings {
       ? (record["editor"] as Record<string, unknown>)
       : {};
 
-  const parsedLayout = UserLayoutSettingsSchema.safeParse({
-    ...DEFAULT_LAYOUT_SETTINGS,
-    ...rawLayout,
-  });
-  const parsedEditor = UserEditorSettingsSchema.safeParse({
-    ...DEFAULT_EDITOR_SETTINGS,
-    ...rawEditor,
-  });
+  const layoutShape = UserLayoutSettingsSchema.shape;
+  const editorShape = UserEditorSettingsSchema.shape;
 
-  const merged: UserSettings = {
+  return {
     version: USER_SETTINGS_VERSION,
-    layout: parsedLayout.success ? parsedLayout.data : { ...DEFAULT_LAYOUT_SETTINGS },
-    editor: parsedEditor.success ? parsedEditor.data : { ...DEFAULT_EDITOR_SETTINGS },
+    layout: {
+      problemWidthPct: pickValidField(
+        layoutShape.problemWidthPct,
+        rawLayout["problemWidthPct"],
+        DEFAULT_LAYOUT_SETTINGS.problemWidthPct
+      ),
+      problemCollapsed: pickValidField(
+        layoutShape.problemCollapsed,
+        rawLayout["problemCollapsed"],
+        DEFAULT_LAYOUT_SETTINGS.problemCollapsed
+      ),
+      rightWidthPct: pickValidField(
+        layoutShape.rightWidthPct,
+        rawLayout["rightWidthPct"],
+        DEFAULT_LAYOUT_SETTINGS.rightWidthPct
+      ),
+      rightCollapsed: pickValidField(
+        layoutShape.rightCollapsed,
+        rawLayout["rightCollapsed"],
+        DEFAULT_LAYOUT_SETTINGS.rightCollapsed
+      ),
+      rightActiveTab: pickValidField(
+        layoutShape.rightActiveTab,
+        rawLayout["rightActiveTab"],
+        DEFAULT_LAYOUT_SETTINGS.rightActiveTab
+      ),
+      consoleHeightPct: pickValidField(
+        layoutShape.consoleHeightPct,
+        rawLayout["consoleHeightPct"],
+        DEFAULT_LAYOUT_SETTINGS.consoleHeightPct
+      ),
+      consoleCollapsed: pickValidField(
+        layoutShape.consoleCollapsed,
+        rawLayout["consoleCollapsed"],
+        DEFAULT_LAYOUT_SETTINGS.consoleCollapsed
+      ),
+    },
+    editor: {
+      minimap: pickValidField(
+        editorShape.minimap,
+        rawEditor["minimap"],
+        DEFAULT_EDITOR_SETTINGS.minimap
+      ),
+      wordWrap: pickValidField(
+        editorShape.wordWrap,
+        rawEditor["wordWrap"],
+        DEFAULT_EDITOR_SETTINGS.wordWrap
+      ),
+      tabSize: pickValidField(
+        editorShape.tabSize,
+        rawEditor["tabSize"],
+        DEFAULT_EDITOR_SETTINGS.tabSize
+      ),
+      insertSpaces: pickValidField(
+        editorShape.insertSpaces,
+        rawEditor["insertSpaces"],
+        DEFAULT_EDITOR_SETTINGS.insertSpaces
+      ),
+      lineNumbers: pickValidField(
+        editorShape.lineNumbers,
+        rawEditor["lineNumbers"],
+        DEFAULT_EDITOR_SETTINGS.lineNumbers
+      ),
+      liveHighlights: pickValidField(
+        editorShape.liveHighlights,
+        rawEditor["liveHighlights"],
+        DEFAULT_EDITOR_SETTINGS.liveHighlights
+      ),
+    },
   };
-
-  if (
-    record["appearance"] &&
-    typeof record["appearance"] === "object" &&
-    !Array.isArray(record["appearance"])
-  ) {
-    merged.appearance = { ...(record["appearance"] as Record<string, unknown>) };
-  }
-
-  return merged;
 }

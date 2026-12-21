@@ -257,8 +257,8 @@ export default function RoomPage() {
 
       if (typeof problemPct === "number") {
         patch.problemCollapsed = problemPct < 1;
-        if (problemPct >= 10) {
-          patch.problemWidthPct = Math.round(Math.min(45, Math.max(10, problemPct)));
+        if (problemPct >= 15) {
+          patch.problemWidthPct = Math.round(Math.min(45, Math.max(15, problemPct)));
         }
       }
       if (typeof rightPct === "number") {
@@ -1918,7 +1918,6 @@ export default function RoomPage() {
                       onStdinChange={setStdinText}
                       onRun={(stdinVal) => void handleRunCode(stdinVal)}
                       onClear={handleClearConsole}
-                      fillContainer={true}
                     />
                   )}
                 </Panel>
@@ -1986,14 +1985,7 @@ export default function RoomPage() {
                         )}
                       >
                         <span>Chat</span>
-                        {unreadCount > 0 && (
-                          <span
-                            data-testid="right-tab-chat-unread"
-                            className="flex h-4 min-w-[16px] items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-fg"
-                          >
-                            {unreadCount > 99 ? "99+" : unreadCount}
-                          </span>
-                        )}
+                        <ChatUnreadBadge count={unreadCount} />
                       </button>
                     </div>
 
@@ -2121,14 +2113,7 @@ export default function RoomPage() {
                   )}
                 >
                   <span>{tab.label}</span>
-                  {tab.id === "chat" && unreadCount > 0 && (
-                    <span
-                      data-testid="mobile-tab-chat-unread"
-                      className="flex h-4 min-w-[16px] items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-fg"
-                    >
-                      {unreadCount > 99 ? "99+" : unreadCount}
-                    </span>
-                  )}
+                  {tab.id === "chat" && <ChatUnreadBadge count={unreadCount} />}
                 </button>
               ))}
             </div>

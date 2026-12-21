@@ -143,14 +143,14 @@ describe("User Settings Endpoints (/api/v1/me/settings)", () => {
       .set("X-Requested-With", "pairprep")
       .send({
         ...DEFAULT_USER_SETTINGS,
-        appearance: { blob: bigString },
+        oversizeBlob: bigString,
       });
 
     expect(res.status).toBe(413);
     expect(res.body.error.code).toBe("PAYLOAD_TOO_LARGE");
   });
 
-  it("rejects unknown keys and invalid field values with 400 VALIDATION_ERROR", async () => {
+  it("rejects unknown top-level keys (including appearance), unknown nested keys, non-object bodies, and invalid field values with 400 VALIDATION_ERROR", async () => {
     const agent = await getAuthenticatedAgent("Strict User");
 
     const unknownRes = await agent
@@ -162,6 +162,43 @@ describe("User Settings Endpoints (/api/v1/me/settings)", () => {
       });
     expect(unknownRes.status).toBe(400);
     expect(unknownRes.body.error.code).toBe("VALIDATION_ERROR");
+
+    const appearanceRes = await agent
+      .put("/api/v1/me/settings")
+      .set("X-Requested-With", "pairprep")
+      .send({
+        ...DEFAULT_USER_SETTINGS,
+        appearance: { theme: "dark" },
+      });
+    expect(appearanceRes.status).toBe(400);
+    expect(appearanceRes.body.error.code).toBe("VALIDATION_ERROR");
+
+    const nestedLayoutRes = await agent
+      .put("/api/v1/me/settings")
+      .set("X-Requested-With", "pairprep")
+      .send({
+        ...DEFAULT_USER_SETTINGS,
+        layout: { ...DEFAULT_USER_SETTINGS.layout, unknownPane: 20 },
+      });
+    expect(nestedLayoutRes.status).toBe(400);
+    expect(nestedLayoutRes.body.error.code).toBe("VALIDATION_ERROR");
+
+    const nestedEditorRes = await agent
+      .put("/api/v1/me/settings")
+      .set("X-Requested-With", "pairprep")
+      .send({
+        ...DEFAULT_USER_SETTINGS,
+        editor: { ...DEFAULT_USER_SETTINGS.editor, unknownFlag: true },
+      });
+    expect(nestedEditorRes.status).toBe(400);
+    expect(nestedEditorRes.body.error.code).toBe("VALIDATION_ERROR");
+
+    const arrayBodyRes = await agent
+      .put("/api/v1/me/settings")
+      .set("X-Requested-With", "pairprep")
+      .send(["not-an-object"]);
+    expect(arrayBodyRes.status).toBe(400);
+    expect(arrayBodyRes.body.error.code).toBe("VALIDATION_ERROR");
 
     const badTabRes = await agent
       .put("/api/v1/me/settings")

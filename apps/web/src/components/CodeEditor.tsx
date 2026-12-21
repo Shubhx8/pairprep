@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState, type FC, type HTMLAttributes } from "react";
+import "monaco-editor/esm/vs/editor/editor.all.js";
+import "monaco-editor/esm/vs/editor/standalone/browser/quickAccess/standaloneGotoLineQuickAccess.js";
+import "monaco-editor/esm/vs/editor/standalone/browser/quickAccess/standaloneCommandsQuickAccess.js";
 import * as monaco from "monaco-editor/esm/vs/editor/editor.api.js";
 import "monaco-editor/esm/vs/basic-languages/python/python.contribution.js";
 import "monaco-editor/esm/vs/basic-languages/cpp/cpp.contribution.js";
@@ -257,7 +260,7 @@ export const CodeEditor: FC<CodeEditorProps> = ({
 
   return (
     <div
-      className={`relative w-full h-full min-h-[300px] bg-surface overflow-hidden ${className}`}
+      className={`relative w-full h-full min-h-0 bg-surface overflow-hidden ${className}`}
       {...rest}
     >
       <div

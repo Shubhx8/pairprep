@@ -28,15 +28,23 @@ export function useUserSettings({ userId, isAuthenticated }: UseUserSettingsOpti
     loadLocalUserSettings(storageScopeId)
   );
 
+  const settingsRef = useRef<UserSettings>(settings);
   const revisionRef = useRef(0);
   const pendingPutRef = useRef<UserSettings | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const authRef = useRef(isAuthenticated);
   authRef.current = isAuthenticated;
 
-  // Re-load local cache when user scope changes
+  // Re-load local cache and cancel stale pending saves when user scope changes
   useEffect(() => {
-    setSettings(loadLocalUserSettings(storageScopeId));
+    if (timerRef.current) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+    pendingPutRef.current = null;
+    const loaded = loadLocalUserSettings(storageScopeId);
+    settingsRef.current = loaded;
+    setSettings(loaded);
   }, [storageScopeId]);
 
   // Hydrate from server for authenticated users, guarding against clobbering early edits
@@ -52,6 +60,7 @@ export function useUserSettings({ userId, isAuthenticated }: UseUserSettingsOpti
         if (cancelled) return;
         if (revisionRef.current !== startRevision) return;
         const merged = mergeUserSettings(remote);
+        settingsRef.current = merged;
         setSettings(merged);
         saveLocalUserSettings(merged, userId);
       })
@@ -88,38 +97,37 @@ export function useUserSettings({ userId, isAuthenticated }: UseUserSettingsOpti
   const commitSettings = useCallback(
     (updater: (prev: UserSettings) => UserSettings, immediate = false) => {
       revisionRef.current += 1;
-      setSettings((prev) => {
-        const next = updater(prev);
-        saveLocalUserSettings(next, storageScopeId);
+      const next = updater(settingsRef.current);
+      settingsRef.current = next;
+      setSettings(next);
 
-        if (authRef.current) {
-          pendingPutRef.current = next;
-          if (timerRef.current) {
-            clearTimeout(timerRef.current);
-            timerRef.current = null;
-          }
-          if (immediate) {
-            const payload = next;
-            pendingPutRef.current = null;
-            void settingsApi.putSettings(payload).catch(() => {
-              // Keep localStorage intact if network save fails
-            });
-          } else {
-            timerRef.current = setTimeout(() => {
-              timerRef.current = null;
-              const payload = pendingPutRef.current;
-              pendingPutRef.current = null;
-              if (payload && authRef.current) {
-                void settingsApi.putSettings(payload).catch(() => {
-                  // Ignore transient network errors
-                });
-              }
-            }, PUT_DEBOUNCE_MS);
-          }
+      saveLocalUserSettings(next, storageScopeId);
+
+      if (authRef.current) {
+        pendingPutRef.current = next;
+        if (timerRef.current) {
+          clearTimeout(timerRef.current);
+          timerRef.current = null;
         }
-
-        return next;
-      });
+        if (immediate) {
+          const payload = next;
+          pendingPutRef.current = null;
+          void settingsApi.putSettings(payload).catch(() => {
+            // Keep localStorage intact if network save fails
+          });
+        } else {
+          timerRef.current = setTimeout(() => {
+            timerRef.current = null;
+            const payload = pendingPutRef.current;
+            pendingPutRef.current = null;
+            if (payload && authRef.current) {
+              void settingsApi.putSettings(payload).catch(() => {
+                // Ignore transient network errors
+              });
+            }
+          }, PUT_DEBOUNCE_MS);
+        }
+      }
     },
     [storageScopeId]
   );

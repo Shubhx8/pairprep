@@ -18,13 +18,19 @@ export type LineNumbers = z.infer<typeof LineNumbersSchema>;
 export const ThemeIdSchema = z.enum([
   "system",
   "dark",
-  "light",
   "high-contrast-dark",
-  "high-contrast-light",
-  "solarized-light",
-  "solarized-dark",
+  "one-dark-pro",
   "dracula",
+  "github-dark",
+  "tokyo-night",
+  "catppuccin-mocha",
   "nord",
+  "solarized-dark",
+  "light",
+  "high-contrast-light",
+  "github-light",
+  "catppuccin-latte",
+  "solarized-light",
 ]);
 export type ThemeId = z.infer<typeof ThemeIdSchema>;
 

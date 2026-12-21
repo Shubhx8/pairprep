@@ -3,6 +3,7 @@ import {
   DEFAULT_USER_SETTINGS,
   USER_SETTINGS_MAX_BYTES,
   USER_SETTINGS_VERSION,
+  ThemeIdSchema,
   UserSettingsSchema,
   mergeUserSettings,
 } from "../settings/index.js";
@@ -139,6 +140,17 @@ describe("UserSettingsSchema & mergeUserSettings", () => {
     expect(merged.appearance.theme).toBe("nord");
     expect(merged.appearance.fontSize).toBe(14);
     expect(merged.appearance.fontFamily).toBe("jetbrains-mono");
+  });
+
+  it("accepts all 14 curated themes plus system", () => {
+    expect(ThemeIdSchema.options).toHaveLength(15);
+    for (const themeId of ThemeIdSchema.options) {
+      const parsed = UserSettingsSchema.parse({
+        ...DEFAULT_USER_SETTINGS,
+        appearance: { ...DEFAULT_USER_SETTINGS.appearance, theme: themeId },
+      });
+      expect(parsed.appearance.theme).toBe(themeId);
+    }
   });
 
   it("keeps 16 KB max byte cap constant", () => {

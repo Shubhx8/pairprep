@@ -157,6 +157,32 @@ describe("User Settings Endpoints (/api/v1/me/settings)", () => {
     expect(putAppearanceRes.body.appearance.fontFamily).toBe("fira-code");
     expect(putAppearanceRes.body.appearance.fontSize).toBe(18);
     expect(putAppearanceRes.body.editor.bracketPairColorization).toBe(false);
+
+    const putCatppuccin = await agentA
+      .put("/api/v1/me/settings")
+      .set("X-Requested-With", "pairprep")
+      .send({
+        ...DEFAULT_USER_SETTINGS,
+        appearance: {
+          ...DEFAULT_USER_SETTINGS.appearance,
+          theme: "catppuccin-mocha",
+        },
+      });
+    expect(putCatppuccin.status).toBe(200);
+    expect(putCatppuccin.body.appearance.theme).toBe("catppuccin-mocha");
+
+    const putGithubLight = await agentB
+      .put("/api/v1/me/settings")
+      .set("X-Requested-With", "pairprep")
+      .send({
+        ...DEFAULT_USER_SETTINGS,
+        appearance: {
+          ...DEFAULT_USER_SETTINGS.appearance,
+          theme: "github-light",
+        },
+      });
+    expect(putGithubLight.status).toBe(200);
+    expect(putGithubLight.body.appearance.theme).toBe("github-light");
   });
 
   it("rejects payloads exceeding 16 KB with 413 PAYLOAD_TOO_LARGE", async () => {

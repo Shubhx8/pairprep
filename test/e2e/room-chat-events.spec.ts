@@ -229,7 +229,8 @@ test.describe("Real Multi-Browser Acceptance: Room Events & Chat (T09 Phase D3)"
       await trigger.click();
       await expect(hostPage.getByTestId("chat-panel")).toBeVisible();
 
-      // Presence remains 2 online
+      // Presence remains 2 online (switch right dock back to Participants tab)
+      await hostPage.getByTestId("members-toggle-button").click();
       await expect(hostPage.getByTestId("participant-counts")).toHaveText(
         /2 online · 2 members/i
       );
@@ -469,8 +470,10 @@ test.describe("Real Multi-Browser Acceptance: Room Events & Chat (T09 Phase D3)"
         timeout: 10000,
       });
 
-      // Bob opens chat and verifies catch-up message is present
-      await guestPageReconnected.getByTestId("chat-trigger-button").click();
+      // Bob opens chat (if not already persisted open) and verifies catch-up message is present
+      if (!(await guestPageReconnected.getByTestId("chat-panel").isVisible())) {
+        await guestPageReconnected.getByTestId("chat-trigger-button").click();
+      }
       await expect(guestPageReconnected.getByTestId("chat-panel")).toBeVisible();
       await expect(
         guestPageReconnected
@@ -589,7 +592,9 @@ test.describe("Real Multi-Browser Acceptance: Room Events & Chat (T09 Phase D3)"
       await expect(hostPage.getByTestId("chat-trigger-button")).toBeVisible({
         timeout: 15000,
       });
-      await hostPage.getByTestId("chat-trigger-button").click();
+      if (!(await hostPage.getByTestId("chat-panel").isVisible())) {
+        await hostPage.getByTestId("chat-trigger-button").click();
+      }
       await expect(hostPage.getByTestId("chat-panel")).toBeVisible({ timeout: 10000 });
 
       const reloadedMsg = hostPage
@@ -736,7 +741,10 @@ test.describe("Real Multi-Browser Acceptance: Room Events & Chat (T09 Phase D3)"
       );
       expect(promoteRes.status()).toBe(200);
 
-      // Live update back to editor
+      // Live update back to editor (ensure Participants tab is visible)
+      if (!(await guestPage.getByTestId("members-panel").isVisible())) {
+        await guestPage.getByTestId("members-toggle-button").click();
+      }
       await expect(
         guestPage
           .locator(`[data-testid="participant-${bobMemberId}"]`)
@@ -1068,7 +1076,9 @@ test.describe("Real Multi-Browser Acceptance: Room Events & Chat (T09 Phase D3)"
       await expect(bobReopenedPage.getByTestId("chat-trigger-button")).toBeVisible({
         timeout: 10000,
       });
-      await bobReopenedPage.getByTestId("chat-trigger-button").click();
+      if (!(await bobReopenedPage.getByTestId("chat-panel").isVisible())) {
+        await bobReopenedPage.getByTestId("chat-trigger-button").click();
+      }
       await expect(bobReopenedPage.getByTestId("chat-panel")).toBeVisible();
 
       for (let i = 1; i <= 3; i++) {

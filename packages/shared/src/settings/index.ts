@@ -21,7 +21,7 @@ export const DEFAULT_LAYOUT_SETTINGS = {
   rightWidthPct: 26,
   rightCollapsed: false,
   rightActiveTab: "members" as RightPanelTab,
-  consoleHeightPct: 28,
+  consoleHeightPct: 22,
   consoleCollapsed: false,
 };
 

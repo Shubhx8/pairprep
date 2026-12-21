@@ -7,9 +7,18 @@ import {
   type TabSize,
   type ThemeId,
 } from "@pairprep/shared";
-import { Check, ChevronDown, Monitor, RotateCcw, Settings2, X } from "lucide-react";
+import {
+  Check,
+  ChevronDown,
+  Monitor,
+  Moon,
+  RotateCcw,
+  Settings2,
+  Sun,
+  X,
+} from "lucide-react";
 import { useUserSettingsContext } from "../../lib/UserSettingsContext.js";
-import { THEME_CATALOG } from "../../lib/themes.js";
+import { DARK_THEMES, LIGHT_THEMES, type ThemeMeta } from "../../lib/themes.js";
 import {
   FONT_CATALOG,
   computeEditorLineHeight,
@@ -26,6 +35,7 @@ const LINE_SPACINGS: readonly { id: LineSpacing; label: string }[] = [
 export const SettingsDrawer: FC = () => {
   const {
     settings,
+    polarity,
     updateAppearance,
     updateEditor,
     resetAll,
@@ -44,6 +54,56 @@ export const SettingsDrawer: FC = () => {
     appearance.lineSpacing
   );
 
+  const renderThemeCard = (themeItem: ThemeMeta) => {
+    const selected = appearance.theme === themeItem.id;
+    return (
+      <button
+        key={themeItem.id}
+        type="button"
+        role="radio"
+        aria-checked={selected}
+        data-testid={`theme-option-${themeItem.id}`}
+        onClick={() => updateAppearance({ theme: themeItem.id as ThemeId }, true)}
+        className={`group flex flex-col gap-1.5 rounded-lg border p-2 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+          selected
+            ? "border-primary bg-primary/10"
+            : "border-border-subtle bg-canvas hover:bg-surface-hover"
+        }`}
+      >
+        <div className="flex items-center justify-between gap-1.5 w-full">
+          <div className="flex items-center gap-1">
+            <span
+              className="h-3 w-3 rounded-full border border-border-subtle"
+              style={{ backgroundColor: themeItem.swatches.canvas }}
+              aria-hidden="true"
+            />
+            <span
+              className="h-3 w-3 rounded-full border border-border-subtle"
+              style={{ backgroundColor: themeItem.swatches.surface }}
+              aria-hidden="true"
+            />
+            <span
+              className="h-3 w-3 rounded-full"
+              style={{ backgroundColor: themeItem.swatches.primary }}
+              aria-hidden="true"
+            />
+            <span
+              className="h-3 w-3 rounded-full"
+              style={{ backgroundColor: themeItem.swatches.syntaxAccent }}
+              aria-hidden="true"
+            />
+          </div>
+          {selected && (
+            <Check className="h-3.5 w-3.5 text-primary shrink-0" aria-hidden="true" />
+          )}
+        </div>
+        <span className="text-[11px] font-medium text-text-primary truncate w-full">
+          {themeItem.label}
+        </span>
+      </button>
+    );
+  };
+
   return (
     <Dialog.Root open={isSettingsOpen} onOpenChange={setSettingsOpen} modal={true}>
       <Dialog.Portal>
@@ -56,7 +116,7 @@ export const SettingsDrawer: FC = () => {
         <Dialog.Content
           data-testid="settings-drawer"
           aria-describedby="settings-drawer-description"
-          className="fixed top-0 right-0 z-50 h-full w-full sm:max-w-[400px] bg-surface border-l border-border-subtle shadow-2xl flex flex-col focus:outline-none overscroll-contain"
+          className="fixed top-0 right-0 z-50 h-full w-full sm:max-w-[410px] bg-surface border-l border-border-subtle shadow-2xl flex flex-col focus:outline-none overscroll-contain"
         >
           {/* Drawer Header */}
           <div className="px-4 py-3 border-b border-border-subtle flex items-center justify-between gap-2 shrink-0">
@@ -105,7 +165,8 @@ export const SettingsDrawer: FC = () => {
               <code>
                 <span className="text-primary">def</span> <span>two_sum</span>(nums,
                 target):{"\n"}
-                {"  "}seen = {"{}"} {"  "}
+                {"  "}seen = {"{}"}
+                {"  "}
                 <span className="text-text-subtle"># != =&gt; &lt;= === -&gt;</span>
                 {"\n"}
                 {"  "}
@@ -117,84 +178,84 @@ export const SettingsDrawer: FC = () => {
           {/* Scrollable Sections */}
           <div className="flex-1 overflow-y-auto custom-scroll px-4 py-4 space-y-6 overscroll-contain">
             {/* 1. THEME SECTION */}
-            <section aria-labelledby="settings-theme-heading" className="space-y-2.5">
-              <div className="flex items-center justify-between">
+            <section aria-labelledby="settings-theme-heading" className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
                 <h3
                   id="settings-theme-heading"
                   className="text-xs font-semibold uppercase tracking-wider text-text-secondary"
                 >
                   Theme
                 </h3>
-                <button
-                  type="button"
-                  data-testid="theme-option-system"
-                  aria-pressed={appearance.theme === "system"}
-                  onClick={() => updateAppearance({ theme: "system" }, true)}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                    appearance.theme === "system"
-                      ? "bg-primary/15 border-primary text-primary"
-                      : "bg-canvas border-border-subtle text-text-secondary hover:text-text-primary hover:bg-surface-hover"
-                  }`}
+
+                {/* Top Quick Polarity Switcher: Light | Dark | System */}
+                <div
+                  className="inline-flex rounded-lg border border-border-subtle bg-canvas p-0.5"
+                  role="group"
+                  aria-label="Quick polarity"
                 >
-                  <Monitor className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Match system</span>
-                </button>
+                  <button
+                    type="button"
+                    data-testid="polarity-switch-light"
+                    aria-pressed={appearance.theme !== "system" && polarity === "light"}
+                    onClick={() => updateAppearance({ theme: "light" }, true)}
+                    className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                      appearance.theme !== "system" && polarity === "light"
+                        ? "bg-primary text-primary-fg"
+                        : "text-text-secondary hover:text-text-primary"
+                    }`}
+                  >
+                    <Sun className="h-3 w-3" aria-hidden="true" />
+                    <span>Light</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="polarity-switch-dark"
+                    aria-pressed={appearance.theme !== "system" && polarity === "dark"}
+                    onClick={() => updateAppearance({ theme: "dark" }, true)}
+                    className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                      appearance.theme !== "system" && polarity === "dark"
+                        ? "bg-primary text-primary-fg"
+                        : "text-text-secondary hover:text-text-primary"
+                    }`}
+                  >
+                    <Moon className="h-3 w-3" aria-hidden="true" />
+                    <span>Dark</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="theme-option-system"
+                    aria-pressed={appearance.theme === "system"}
+                    onClick={() => updateAppearance({ theme: "system" }, true)}
+                    className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                      appearance.theme === "system"
+                        ? "bg-primary text-primary-fg"
+                        : "text-text-secondary hover:text-text-primary"
+                    }`}
+                  >
+                    <Monitor className="h-3 w-3" aria-hidden="true" />
+                    <span>System</span>
+                  </button>
+                </div>
               </div>
 
-              <div
-                className="grid grid-cols-2 gap-2"
-                role="radiogroup"
-                aria-label="Theme"
-              >
-                {THEME_CATALOG.map((themeItem) => {
-                  const selected = appearance.theme === themeItem.id;
-                  return (
-                    <button
-                      key={themeItem.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={selected}
-                      data-testid={`theme-option-${themeItem.id}`}
-                      onClick={() =>
-                        updateAppearance({ theme: themeItem.id as ThemeId }, true)
-                      }
-                      className={`group flex flex-col gap-1.5 rounded-lg border p-2.5 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                        selected
-                          ? "border-primary bg-primary/10"
-                          : "border-border-subtle bg-canvas hover:bg-surface-hover"
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-1.5 w-full">
-                        <div className="flex items-center gap-1">
-                          <span
-                            className="h-3.5 w-3.5 rounded-sm border border-border-subtle"
-                            style={{ backgroundColor: themeItem.swatches.canvas }}
-                            aria-hidden="true"
-                          />
-                          <span
-                            className="h-3.5 w-3.5 rounded-sm border border-border-subtle"
-                            style={{ backgroundColor: themeItem.swatches.surface }}
-                            aria-hidden="true"
-                          />
-                          <span
-                            className="h-3.5 w-3.5 rounded-sm"
-                            style={{ backgroundColor: themeItem.swatches.primary }}
-                            aria-hidden="true"
-                          />
-                        </div>
-                        {selected && (
-                          <Check
-                            className="h-3.5 w-3.5 text-primary shrink-0"
-                            aria-hidden="true"
-                          />
-                        )}
-                      </div>
-                      <span className="text-xs font-medium text-text-primary truncate w-full">
-                        {themeItem.label}
-                      </span>
-                    </button>
-                  );
-                })}
+              <div role="radiogroup" aria-label="Color themes" className="space-y-3">
+                <div className="space-y-1.5">
+                  <span className="text-[11px] font-medium text-text-subtle block">
+                    Dark themes ({DARK_THEMES.length})
+                  </span>
+                  <div className="grid grid-cols-2 gap-2">
+                    {DARK_THEMES.map(renderThemeCard)}
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <span className="text-[11px] font-medium text-text-subtle block">
+                    Light themes ({LIGHT_THEMES.length})
+                  </span>
+                  <div className="grid grid-cols-2 gap-2">
+                    {LIGHT_THEMES.map(renderThemeCard)}
+                  </div>
+                </div>
               </div>
             </section>
 
@@ -305,7 +366,7 @@ export const SettingsDrawer: FC = () => {
                   >
                     Editor font size
                   </label>
-                  <div className="flex items-center gap-1">
+                  <div className="inline-flex items-center rounded-md border border-border-subtle overflow-hidden">
                     <button
                       type="button"
                       data-testid="settings-font-size-decrease"
@@ -315,7 +376,7 @@ export const SettingsDrawer: FC = () => {
                           fontSize: Math.max(10, appearance.fontSize - 1),
                         })
                       }
-                      className="px-2 py-0.5 rounded border border-border-subtle text-xs font-mono text-text-secondary hover:text-text-primary hover:bg-surface-hover cursor-pointer"
+                      className="px-2 py-0.5 text-xs font-mono text-text-secondary hover:text-text-primary hover:bg-surface-hover cursor-pointer border-r border-border-subtle"
                     >
                       -
                     </button>
@@ -328,7 +389,7 @@ export const SettingsDrawer: FC = () => {
                           fontSize: DEFAULT_APPEARANCE_SETTINGS.fontSize,
                         })
                       }
-                      className="px-2 py-0.5 rounded text-xs font-mono text-text-primary tabular-nums hover:bg-surface-hover cursor-pointer"
+                      className="px-2 py-0.5 text-xs font-mono text-text-primary tabular-nums hover:bg-surface-hover cursor-pointer"
                     >
                       {appearance.fontSize}px
                     </button>
@@ -341,7 +402,7 @@ export const SettingsDrawer: FC = () => {
                           fontSize: Math.min(32, appearance.fontSize + 1),
                         })
                       }
-                      className="px-2 py-0.5 rounded border border-border-subtle text-xs font-mono text-text-secondary hover:text-text-primary hover:bg-surface-hover cursor-pointer"
+                      className="px-2 py-0.5 text-xs font-mono text-text-secondary hover:text-text-primary hover:bg-surface-hover cursor-pointer border-l border-border-subtle"
                     >
                       +
                     </button>

@@ -30,6 +30,7 @@ import type {
 } from "@pairprep/shared";
 import { getParticipantColor } from "@pairprep/shared";
 import { useUserSettingsContext } from "../lib/UserSettingsContext.js";
+import { ThemeQuickToggle } from "../components/workspace/ThemeQuickToggle.js";
 import { ProblemPlaceholderPanel } from "../components/workspace/ProblemPlaceholderPanel.js";
 import { Button } from "../components/ui/Button.js";
 import { Input } from "../components/ui/Input.js";
@@ -1696,6 +1697,9 @@ export default function RoomPage() {
             >
               <Settings className="h-3.5 w-3.5" />
             </Button>
+
+            {/* Full-App Quick Dark / Light Toggle */}
+            <ThemeQuickToggle />
           </div>
 
           <span className="h-4 w-px bg-border-subtle hidden sm:block" />

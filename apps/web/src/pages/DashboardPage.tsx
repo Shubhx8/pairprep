@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../lib/authContext.js";
 import { useUserSettingsContext } from "../lib/UserSettingsContext.js";
+import { ThemeQuickToggle } from "../components/workspace/ThemeQuickToggle.js";
 import { apiClient, ApiClientError } from "../lib/apiClient.js";
 import type { RoomDto, RoomListResponse } from "@pairprep/shared";
 import { CreateRoomDialog } from "../components/CreateRoomDialog.js";
@@ -150,6 +151,7 @@ export default function DashboardPage() {
           </div>
 
           <div className="flex items-center gap-3">
+            <ThemeQuickToggle />
             <Button
               variant="ghost"
               size="sm"

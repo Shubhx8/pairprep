@@ -22,12 +22,16 @@
     var lightThemes = {
       light: true,
       "high-contrast-light": true,
+      "github-light": true,
+      "catppuccin-latte": true,
       "solarized-light": true,
     };
 
+    var polarity = lightThemes[resolved] ? "light" : "dark";
     var root = document.documentElement;
     root.setAttribute("data-theme", resolved);
-    root.style.colorScheme = lightThemes[resolved] ? "light" : "dark";
+    root.setAttribute("data-theme-polarity", polarity);
+    root.style.colorScheme = polarity;
     if (uiScale !== 100) {
       root.style.fontSize = (uiScale / 100) * 16 + "px";
     }

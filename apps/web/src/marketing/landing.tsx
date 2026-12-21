@@ -37,6 +37,7 @@ import { Button } from "./button.js";
 import { features as flags } from "../config/features.js";
 import { routes } from "../config/routes.js";
 import { FAQ, InterviewTeaser } from "./extra-sections.js";
+import { ThemeQuickToggle } from "../components/workspace/ThemeQuickToggle.js";
 import {
   Sheet,
   SheetContent,
@@ -184,6 +185,7 @@ export function Nav({ isSignedIn = false }: { isSignedIn?: boolean }) {
             {navLinks}
           </nav>
           <div className="flex items-center gap-2">
+            <ThemeQuickToggle className="!bg-transparent !border-border !text-muted-foreground hover:!text-foreground hover:!bg-accent" />
             <Button asChild variant="ghost" className="hidden sm:inline-flex">
               <Link to={isSignedIn ? routes.dashboard : routes.signIn}>
                 {isSignedIn ? "Dashboard" : "Sign in"}

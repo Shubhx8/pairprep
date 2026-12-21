@@ -22,6 +22,7 @@ import {
   Users,
 } from "lucide-react";
 import { Logo } from "./landing.js";
+import { ThemeQuickToggle } from "../components/workspace/ThemeQuickToggle.js";
 
 const natureBg = "/images/auth-nature.webp";
 
@@ -489,13 +490,16 @@ export function AuthPage() {
             <Link to="/" aria-label="PairPrep home">
               <Logo />
             </Link>
-            <Link
-              to="/"
-              className="glass-inner flex items-center gap-1.5 rounded-full px-3 py-2 text-sm transition hover:-translate-y-0.5"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              Back to site
-            </Link>
+            <div className="flex items-center gap-2">
+              <ThemeQuickToggle className="glass-inner !border-panel-muted/30 !text-panel-foreground hover:!opacity-90 rounded-full h-9 w-9" />
+              <Link
+                to="/"
+                className="glass-inner flex items-center gap-1.5 rounded-full px-3 py-2 text-sm transition hover:-translate-y-0.5"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                Back to site
+              </Link>
+            </div>
           </header>
 
           <main className="relative z-10 mx-auto flex max-w-7xl items-center px-4 pb-6 pt-4 md:px-10 lg:min-h-[calc(100vh-72px)]">

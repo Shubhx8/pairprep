@@ -16,7 +16,12 @@ import {
 } from "@pairprep/shared";
 import { useAuth } from "./authContext.js";
 import { useUserSettings } from "../hooks/useUserSettings.js";
-import { applyThemeToDom } from "./themes.js";
+import {
+  applyThemeToDom,
+  getThemePolarity,
+  toggleDarkLightTheme,
+  type ThemePolarity,
+} from "./themes.js";
 import { getFontStack, loadEditorFont } from "./fontLoader.js";
 import {
   applyAppearancePatch,
@@ -34,6 +39,8 @@ export interface UserSettingsContextValue {
   updateAppearance: (patch: Partial<UserAppearanceSettings>, immediate?: boolean) => void;
   resetLayout: () => void;
   resetAll: () => void;
+  polarity: ThemePolarity;
+  toggleDarkLight: () => void;
   isSettingsOpen: boolean;
   openSettings: () => void;
   closeSettings: () => void;
@@ -56,6 +63,12 @@ export const UserSettingsProvider: FC<{ children: ReactNode }> = ({ children }) 
 
   // Apply theme, UI scale, font CSS variable, and boot cache whenever appearance changes
   const { theme, fontFamily, uiScale } = userSettings.settings.appearance;
+  const polarity = getThemePolarity(theme);
+
+  const toggleDarkLight = useCallback(() => {
+    const nextTheme = toggleDarkLightTheme(userSettings.settings.appearance.theme);
+    userSettings.updateAppearance({ theme: nextTheme }, true);
+  }, [userSettings]);
 
   useEffect(() => {
     applyThemeToDom(theme, true);
@@ -89,6 +102,8 @@ export const UserSettingsProvider: FC<{ children: ReactNode }> = ({ children }) 
     <UserSettingsContext.Provider
       value={{
         ...userSettings,
+        polarity,
+        toggleDarkLight,
         isSettingsOpen,
         openSettings,
         closeSettings,
@@ -112,14 +127,31 @@ export function useUserSettingsContext(): UserSettingsContextValue {
 
   if (ctx) return ctx;
 
+  const fallbackPolarity = getThemePolarity(fallbackSettings.appearance.theme);
+
   return {
     settings: fallbackSettings,
     updateLayout: (patch) => setFallbackSettings((prev) => applyLayoutPatch(prev, patch)),
     updateEditor: (patch) => setFallbackSettings((prev) => applyEditorPatch(prev, patch)),
-    updateAppearance: (patch) =>
-      setFallbackSettings((prev) => applyAppearancePatch(prev, patch)),
+    updateAppearance: (patch) => {
+      setFallbackSettings((prev) => {
+        const next = applyAppearancePatch(prev, patch);
+        applyThemeToDom(next.appearance.theme, true);
+        return next;
+      });
+    },
     resetLayout: () => setFallbackSettings((prev) => createResetLayoutSettings(prev)),
     resetAll: () => setFallbackSettings(() => createResetAllSettings()),
+    polarity: fallbackPolarity,
+    toggleDarkLight: () => {
+      setFallbackSettings((prev) => {
+        const next = applyAppearancePatch(prev, {
+          theme: toggleDarkLightTheme(prev.appearance.theme),
+        });
+        applyThemeToDom(next.appearance.theme, true);
+        return next;
+      });
+    },
     isSettingsOpen: fallbackOpen,
     openSettings: () => setFallbackOpen(true),
     closeSettings: () => setFallbackOpen(false),

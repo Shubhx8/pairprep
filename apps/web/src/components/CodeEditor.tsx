@@ -24,8 +24,18 @@ import * as monaco from "monaco-editor/esm/vs/editor/editor.api.js";
 import "monaco-editor/esm/vs/basic-languages/python/python.contribution.js";
 import "monaco-editor/esm/vs/basic-languages/cpp/cpp.contribution.js";
 import "monaco-editor/esm/vs/basic-languages/javascript/javascript.contribution.js";
-import type { UserEditorSettings } from "@pairprep/shared";
+import {
+  DEFAULT_APPEARANCE_SETTINGS,
+  type UserAppearanceSettings,
+  type UserEditorSettings,
+} from "@pairprep/shared";
 import { setupMonacoWorkers } from "../lib/monacoWorkers.js";
+import { getMonacoThemeName, registerPairPrepMonacoThemes } from "../lib/themes.js";
+import {
+  computeEditorLineHeight,
+  getFontStack,
+  loadEditorFont,
+} from "../lib/fontLoader.js";
 import { Skeleton } from "./ui/Skeleton.js";
 
 export const ALLOWED_LANGUAGES = ["python", "javascript", "cpp"] as const;
@@ -47,6 +57,8 @@ export interface CodeEditorProps extends Omit<
   language?: SupportedEditorLanguage | string;
   readOnly?: boolean;
   editorOptions?: Partial<UserEditorSettings>;
+  appearanceSettings?: Partial<UserAppearanceSettings>;
+  onFontSizeChange?: (nextFontSize: number) => void;
   onCursorPositionChange?: (position: { line: number; column: number }) => void;
   onMount?: (
     editor: monaco.editor.IStandaloneCodeEditor,
@@ -76,6 +88,8 @@ export const CodeEditor: FC<CodeEditorProps> = ({
   language = "python",
   readOnly = false,
   editorOptions,
+  appearanceSettings,
+  onFontSizeChange,
   onCursorPositionChange,
   onMount,
   onDispose,
@@ -96,6 +110,13 @@ export const CodeEditor: FC<CodeEditorProps> = ({
   onChangeRef.current = onChange;
   const onCursorPositionChangeRef = useRef(onCursorPositionChange);
   onCursorPositionChangeRef.current = onCursorPositionChange;
+  const onFontSizeChangeRef = useRef(onFontSizeChange);
+  onFontSizeChangeRef.current = onFontSizeChange;
+  const fontSizeRef = useRef(
+    appearanceSettings?.fontSize ?? DEFAULT_APPEARANCE_SETTINGS.fontSize
+  );
+  fontSizeRef.current =
+    appearanceSettings?.fontSize ?? DEFAULT_APPEARANCE_SETTINGS.fontSize;
 
   // 1. Initialize Monaco Editor Instance
   useEffect(() => {
@@ -103,30 +124,47 @@ export const CodeEditor: FC<CodeEditorProps> = ({
     let resizeObserver: ResizeObserver | null = null;
     let changeListener: monaco.IDisposable | null = null;
     let cursorListener: monaco.IDisposable | null = null;
+    let keyDownListener: monaco.IDisposable | null = null;
 
     setupMonacoWorkers();
 
     if (!containerRef.current) return;
 
     try {
+      // Register all 8 PairPrep themes BEFORE monaco.editor.create()
+      registerPairPrepMonacoThemes(monaco);
+
       const normalizedLang = normalizeLanguage(language);
       const initialText = value ?? defaultValue;
       const tabSize = editorOptions?.tabSize ?? 2;
       const insertSpaces = editorOptions?.insertSpaces ?? true;
+      const initialFontSize =
+        appearanceSettings?.fontSize ?? DEFAULT_APPEARANCE_SETTINGS.fontSize;
+      const initialFontFamily =
+        appearanceSettings?.fontFamily ?? DEFAULT_APPEARANCE_SETTINGS.fontFamily;
+      const initialLineSpacing =
+        appearanceSettings?.lineSpacing ?? DEFAULT_APPEARANCE_SETTINGS.lineSpacing;
+      const initialLigatures =
+        appearanceSettings?.fontLigatures ?? DEFAULT_APPEARANCE_SETTINGS.fontLigatures;
+      const initialTheme = appearanceSettings?.theme ?? DEFAULT_APPEARANCE_SETTINGS.theme;
 
       const editor = monaco.editor.create(containerRef.current, {
         value: initialText,
         language: normalizedLang,
-        theme: "vs-dark",
+        theme: getMonacoThemeName(initialTheme),
         readOnly,
         automaticLayout: false, // Managed reliably by our ResizeObserver
-        fontSize: 14,
-        fontFamily: "'JetBrains Mono', monospace",
+        fontSize: initialFontSize,
+        fontFamily: getFontStack(initialFontFamily),
+        fontLigatures: initialLigatures,
+        lineHeight: computeEditorLineHeight(initialFontSize, initialLineSpacing),
         lineNumbers: editorOptions?.lineNumbers ?? "on",
         tabSize,
         insertSpaces,
         minimap: { enabled: editorOptions?.minimap ?? false },
-        bracketPairColorization: { enabled: true },
+        bracketPairColorization: {
+          enabled: editorOptions?.bracketPairColorization ?? true,
+        },
         guides: { indentation: true, bracketPairs: true },
         folding: true,
         wordWrap: editorOptions?.wordWrap ?? "off",
@@ -172,6 +210,34 @@ export const CodeEditor: FC<CodeEditorProps> = ({
         });
       }
 
+      // Intercept Ctrl+Plus / Ctrl+Minus / Ctrl+0 when Monaco has focus (UIX-5)
+      if (typeof editor.onKeyDown === "function") {
+        keyDownListener = editor.onKeyDown((e) => {
+          const browserEvent = e.browserEvent;
+          if (!browserEvent) return;
+          const isMod = browserEvent.ctrlKey || browserEvent.metaKey;
+          if (!isMod || browserEvent.altKey) return;
+
+          const code = browserEvent.code;
+          const key = browserEvent.key;
+          if (code === "Equal" || code === "NumpadAdd" || key === "+" || key === "=") {
+            e.preventDefault();
+            e.stopPropagation();
+            const next = Math.min(32, fontSizeRef.current + 1);
+            onFontSizeChangeRef.current?.(next);
+          } else if (code === "Minus" || code === "NumpadSubtract" || key === "-") {
+            e.preventDefault();
+            e.stopPropagation();
+            const next = Math.max(10, fontSizeRef.current - 1);
+            onFontSizeChangeRef.current?.(next);
+          } else if (code === "Digit0" || code === "Numpad0" || key === "0") {
+            e.preventDefault();
+            e.stopPropagation();
+            onFontSizeChangeRef.current?.(DEFAULT_APPEARANCE_SETTINGS.fontSize);
+          }
+        });
+      }
+
       // Handle container resize
       if (typeof ResizeObserver !== "undefined" && containerRef.current) {
         resizeObserver = new ResizeObserver(() => {
@@ -211,6 +277,11 @@ export const CodeEditor: FC<CodeEditorProps> = ({
         cursorListener = null;
       }
 
+      if (keyDownListener) {
+        keyDownListener.dispose();
+        keyDownListener = null;
+      }
+
       if (editorRef.current) {
         if (onDisposeRef.current) {
           onDisposeRef.current();
@@ -248,6 +319,9 @@ export const CodeEditor: FC<CodeEditorProps> = ({
       minimap: { enabled: editorOptions?.minimap ?? false },
       wordWrap: editorOptions?.wordWrap ?? "off",
       lineNumbers: editorOptions?.lineNumbers ?? "on",
+      bracketPairColorization: {
+        enabled: editorOptions?.bracketPairColorization ?? true,
+      },
     });
 
     const model = editor.getModel();
@@ -263,6 +337,53 @@ export const CodeEditor: FC<CodeEditorProps> = ({
     editorOptions?.tabSize,
     editorOptions?.insertSpaces,
     editorOptions?.lineNumbers,
+    editorOptions?.bracketPairColorization,
+  ]);
+
+  // 4b. Synchronize theme, font, size, ligatures, and line spacing + remeasure fonts (UIX-3..UIX-5)
+  useEffect(() => {
+    const editor = editorRef.current;
+    if (!editor) return;
+
+    const theme = appearanceSettings?.theme ?? DEFAULT_APPEARANCE_SETTINGS.theme;
+    const fontFamily =
+      appearanceSettings?.fontFamily ?? DEFAULT_APPEARANCE_SETTINGS.fontFamily;
+    const fontSize = appearanceSettings?.fontSize ?? DEFAULT_APPEARANCE_SETTINGS.fontSize;
+    const fontLigatures =
+      appearanceSettings?.fontLigatures ?? DEFAULT_APPEARANCE_SETTINGS.fontLigatures;
+    const lineSpacing =
+      appearanceSettings?.lineSpacing ?? DEFAULT_APPEARANCE_SETTINGS.lineSpacing;
+
+    registerPairPrepMonacoThemes(monaco);
+    if (typeof monaco.editor.setTheme === "function") {
+      monaco.editor.setTheme(getMonacoThemeName(theme));
+    }
+
+    editor.updateOptions({
+      fontSize,
+      fontFamily: getFontStack(fontFamily),
+      fontLigatures,
+      lineHeight: computeEditorLineHeight(fontSize, lineSpacing),
+    });
+
+    let cancelled = false;
+    void loadEditorFont(fontFamily).then(() => {
+      if (cancelled || !editorRef.current) return;
+      if (typeof monaco.editor.remeasureFonts === "function") {
+        monaco.editor.remeasureFonts();
+      }
+      editorRef.current.layout();
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    appearanceSettings?.theme,
+    appearanceSettings?.fontFamily,
+    appearanceSettings?.fontSize,
+    appearanceSettings?.fontLigatures,
+    appearanceSettings?.lineSpacing,
   ]);
 
   // 4. Synchronize controlled value changes (if provided and differs from editor content)

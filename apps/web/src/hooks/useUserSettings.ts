@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   mergeUserSettings,
+  type UserAppearanceSettings,
   type UserEditorSettings,
   type UserLayoutSettings,
   type UserSettings,
 } from "@pairprep/shared";
 import {
+  applyAppearancePatch,
   applyEditorPatch,
   applyLayoutPatch,
+  createResetAllSettings,
   createResetLayoutSettings,
   flushSettingsKeepalive,
   loadLocalUserSettings,
@@ -146,14 +149,27 @@ export function useUserSettings({ userId, isAuthenticated }: UseUserSettingsOpti
     [commitSettings]
   );
 
+  const updateAppearance = useCallback(
+    (patch: Partial<UserAppearanceSettings>, immediate = false) => {
+      commitSettings((prev) => applyAppearancePatch(prev, patch), immediate);
+    },
+    [commitSettings]
+  );
+
   const resetLayout = useCallback(() => {
     commitSettings((prev) => createResetLayoutSettings(prev), true);
+  }, [commitSettings]);
+
+  const resetAll = useCallback(() => {
+    commitSettings(() => createResetAllSettings(), true);
   }, [commitSettings]);
 
   return {
     settings,
     updateLayout,
     updateEditor,
+    updateAppearance,
     resetLayout,
+    resetAll,
   };
 }

@@ -58,7 +58,7 @@ export const EditorStatusBar: FC<EditorStatusBarProps> = ({
     <div
       data-testid="editor-status-bar"
       aria-label="Editor status bar"
-      className={`border-t border-border-subtle bg-surface-subtle px-3 py-1 flex items-center justify-between gap-2 text-[11px] font-mono text-text-secondary shrink-0 flex-wrap select-none ${className}`}
+      className={`border-t border-border-subtle bg-surface px-3 py-1 flex items-center justify-between gap-2 text-[11px] font-mono text-text-secondary shrink-0 flex-wrap select-none ${className}`}
     >
       {/* Left group: Cursor position, Language, Connection, People present */}
       <div className="flex items-center gap-3 min-w-0 flex-wrap">

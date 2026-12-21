@@ -29,7 +29,7 @@ import type {
   UserLayoutSettings,
 } from "@pairprep/shared";
 import { getParticipantColor } from "@pairprep/shared";
-import { useUserSettings } from "../hooks/useUserSettings.js";
+import { useUserSettingsContext } from "../lib/UserSettingsContext.js";
 import { ProblemPlaceholderPanel } from "../components/workspace/ProblemPlaceholderPanel.js";
 import { Button } from "../components/ui/Button.js";
 import { Input } from "../components/ui/Input.js";
@@ -81,6 +81,7 @@ import {
   RotateCcw,
   Terminal,
   PanelRightClose,
+  Settings,
 } from "lucide-react";
 
 function toConsoleStateFromRecord(record: RunRecordDto): ConsoleRunState {
@@ -110,11 +111,9 @@ function toConsoleStateFromRecord(record: RunRecordDto): ConsoleRunState {
 export default function RoomPage() {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
-  const { user, isAuthenticated } = useAuth();
-  const { settings, updateLayout, updateEditor, resetLayout } = useUserSettings({
-    userId: user?.id,
-    isAuthenticated,
-  });
+  const { user } = useAuth();
+  const { settings, updateLayout, updateEditor, resetLayout, openSettings } =
+    useUserSettingsContext();
 
   const [room, setRoom] = useState<RoomDto | PublicRoomDto | null>(null);
   const [currentMember, setCurrentMember] = useState<RoomMemberDetailDto | null>(null);
@@ -440,11 +439,14 @@ export default function RoomPage() {
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "j") {
         e.preventDefault();
         toggleChat();
+      } else if ((e.ctrlKey || e.metaKey) && e.key === ",") {
+        e.preventDefault();
+        openSettings();
       }
     };
     window.addEventListener("keydown", handleGlobalShortcuts);
     return () => window.removeEventListener("keydown", handleGlobalShortcuts);
-  }, [toggleMembers, toggleChat]);
+  }, [toggleMembers, toggleChat, openSettings]);
   const [lifecycleNotice, setLifecycleNotice] = useState<{
     type: "removed" | "deleted" | "ended";
     message: string;
@@ -1680,6 +1682,19 @@ export default function RoomPage() {
             >
               <RotateCcw className="h-3.5 w-3.5" />
               <span className="hidden xl:inline">Reset layout</span>
+            </Button>
+
+            {/* Workspace Settings Drawer Button */}
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={openSettings}
+              aria-label="Workspace settings"
+              title="Workspace settings (Ctrl+,)"
+              data-testid="settings-drawer-button"
+              className="inline-flex gap-1 h-8 px-2 text-xs font-medium text-text-subtle hover:text-text-primary hover:bg-surface transition-all"
+            >
+              <Settings className="h-3.5 w-3.5" />
             </Button>
           </div>
 

@@ -834,6 +834,11 @@ export default function RoomPage() {
       user?.id,
       user?.displayName,
       guestName,
+      isDesktop,
+      settings.layout.consoleCollapsed,
+      mobileTab,
+      consolePanelRef,
+      updateLayout,
     ]
   );
 

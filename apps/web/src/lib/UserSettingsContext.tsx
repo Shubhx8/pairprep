@@ -104,16 +104,23 @@ export const UserSettingsProvider: FC<{ children: ReactNode }> = ({ children }) 
   }, [userSettings, systemScheme]);
 
   useEffect(() => {
+    if (!userSettings.isAppearanceHydrated) return;
     applyThemeToDom(theme, true, systemScheme);
     syncBootAppearanceCache(userSettings.settings.appearance);
-  }, [theme, systemScheme, userSettings.settings.appearance]);
+  }, [
+    theme,
+    systemScheme,
+    userSettings.settings.appearance,
+    userSettings.isAppearanceHydrated,
+  ]);
 
   useEffect(() => {
+    if (!userSettings.isAppearanceHydrated) return;
     if (typeof document === "undefined") return;
     const root = document.documentElement;
     root.style.fontSize = uiScale === 100 ? "" : `${(uiScale / 100) * 16}px`;
     root.style.setProperty("--font-mono", getFontStack(fontFamily));
-  }, [uiScale, fontFamily]);
+  }, [uiScale, fontFamily, userSettings.isAppearanceHydrated]);
 
   useEffect(() => {
     if (!userSettings.isAppearanceHydrated) return;

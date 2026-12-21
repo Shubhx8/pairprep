@@ -1,7 +1,8 @@
-import { describe, it, expect, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { AuthProvider } from "../../../lib/authContext.js";
+import * as authContextModule from "../../../lib/authContext.js";
+import { settingsApi } from "../../../lib/settingsClient.js";
 import {
   UserSettingsProvider,
   useUserSettingsContext,
@@ -26,11 +27,9 @@ function DrawerHarness() {
 function renderSettingsDrawer() {
   return render(
     <MemoryRouter>
-      <AuthProvider>
-        <UserSettingsProvider>
-          <DrawerHarness />
-        </UserSettingsProvider>
-      </AuthProvider>
+      <UserSettingsProvider>
+        <DrawerHarness />
+      </UserSettingsProvider>
     </MemoryRouter>
   );
 }
@@ -41,6 +40,19 @@ describe("SettingsDrawer & ThemeQuickToggle", () => {
     document.documentElement.removeAttribute("data-theme");
     document.documentElement.removeAttribute("data-theme-polarity");
     document.documentElement.style.fontSize = "";
+    vi.spyOn(authContextModule, "useAuth").mockReturnValue({
+      user: null,
+      status: "anonymous",
+      isLoading: false,
+      isAuthenticated: false,
+      login: vi.fn(),
+      logout: vi.fn(),
+      refreshMe: vi.fn(async () => null),
+    });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it("toggles polarity cleanly via 1-click quick toggle and opens drawer with all 14 grouped themes, fonts, sizes, and reset", () => {
@@ -124,5 +136,66 @@ describe("SettingsDrawer & ThemeQuickToggle", () => {
     // Close drawer
     fireEvent.click(screen.getByTestId("settings-drawer-close"));
     expect(screen.queryByTestId("settings-drawer")).toBeNull();
+  });
+
+  it("does not overwrite pre-boot theme/cache while auth is loading, and hydrates even if GET /me/settings rejects", async () => {
+    const preBoot = JSON.stringify({
+      theme: "solarized-light",
+      uiScale: 110,
+      fontFamily: "fira-code",
+    });
+    window.localStorage.setItem("pairprep:appearance-boot", preBoot);
+    document.documentElement.setAttribute("data-theme", "solarized-light");
+    document.documentElement.setAttribute("data-theme-polarity", "light");
+    document.documentElement.style.fontSize = "17.6px";
+
+    vi.spyOn(authContextModule, "useAuth").mockReturnValue({
+      user: null,
+      status: "loading",
+      isLoading: true,
+      isAuthenticated: false,
+      login: vi.fn(),
+      logout: vi.fn(),
+      refreshMe: vi.fn(async () => null),
+    });
+
+    const { rerender } = renderSettingsDrawer();
+    expect(document.documentElement.getAttribute("data-theme")).toBe("solarized-light");
+    expect(document.documentElement.style.fontSize).toBe("17.6px");
+    expect(window.localStorage.getItem("pairprep:appearance-boot")).toBe(preBoot);
+
+    const getSpy = vi
+      .spyOn(settingsApi, "getSettings")
+      .mockRejectedValueOnce(new Error("offline"));
+    vi.spyOn(authContextModule, "useAuth").mockReturnValue({
+      user: {
+        id: "user_offline_1",
+        email: "offline@example.com",
+        displayName: "Offline User",
+        role: "user",
+        avatarUrl: undefined,
+        provider: "github",
+        createdAt: "2026-01-01T00:00:00.000Z",
+      },
+      status: "authenticated",
+      isLoading: false,
+      isAuthenticated: true,
+      login: vi.fn(),
+      logout: vi.fn(),
+      refreshMe: vi.fn(async () => null),
+    });
+
+    rerender(
+      <MemoryRouter>
+        <UserSettingsProvider>
+          <DrawerHarness />
+        </UserSettingsProvider>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(getSpy).toHaveBeenCalledTimes(1);
+      expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
+    });
   });
 });

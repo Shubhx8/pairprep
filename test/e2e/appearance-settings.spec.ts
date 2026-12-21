@@ -219,11 +219,41 @@ test.describe("Task 15 — Real Dark Mode, 14 Themes, Fonts, Size, Quick Toggle 
       await page.getByTestId("theme-option-solarized-light").click();
       await putSol;
 
+      await page.addInitScript(() => {
+        const win = window as unknown as { __observedDataThemes?: Array<string | null> };
+        const recorded: Array<string | null> = [];
+        win.__observedDataThemes = recorded;
+        const recordCurrent = () => {
+          const val = document.documentElement?.getAttribute("data-theme") ?? null;
+          if (val !== null) {
+            recorded.push(val);
+          }
+        };
+        recordCurrent();
+        const observer = new MutationObserver(() => {
+          recordCurrent();
+        });
+        observer.observe(document, {
+          attributes: true,
+          attributeFilter: ["data-theme"],
+          childList: true,
+          subtree: true,
+        });
+      });
+
       await page.reload();
       await expect(page.locator("html")).toHaveAttribute("data-theme", "solarized-light");
       await expect(page.getByTestId("collaborative-editor")).toBeVisible({
         timeout: 25000,
       });
+
+      const observedThemes = await page.evaluate(() => {
+        const win = window as unknown as { __observedDataThemes?: Array<string | null> };
+        return win.__observedDataThemes ?? [];
+      });
+      expect(observedThemes.length).toBeGreaterThan(0);
+      expect(observedThemes).not.toContain("dark");
+      expect(observedThemes.every((theme) => theme === "solarized-light")).toBe(true);
     } finally {
       await context.close().catch(() => {});
     }

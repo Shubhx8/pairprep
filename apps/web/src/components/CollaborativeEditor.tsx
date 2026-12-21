@@ -507,7 +507,7 @@ export const CollaborativeEditor: FC<CollaborativeEditorProps> = ({
       )}
 
       {/* Editor Body */}
-      <div className="flex-1 relative min-h-[350px]">
+      <div className="flex-1 relative min-h-[120px]">
         {liveIndicators.topCue && (
           <OffscreenActivityCue
             cue={liveIndicators.topCue}

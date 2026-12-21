@@ -1918,6 +1918,7 @@ export default function RoomPage() {
                       onStdinChange={setStdinText}
                       onRun={(stdinVal) => void handleRunCode(stdinVal)}
                       onClear={handleClearConsole}
+                      fillContainer={true}
                     />
                   )}
                 </Panel>

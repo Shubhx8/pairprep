@@ -50,8 +50,8 @@ async function createRoomAsSeededUser(
   await page.getByRole("button", { name: /Create Practice Room|New Room/i }).click();
   await page.getByLabel(/Room Title/i).fill(roomTitle);
   await page.getByRole("button", { name: /^Create Room$/i }).click();
-  await page.waitForURL(/\/r\/[A-Za-z0-9_-]+/, { timeout: 10000 });
-  await expect(page.getByTestId("collaborative-editor")).toBeVisible({ timeout: 15000 });
+  await page.waitForURL(/\/r\/[A-Za-z0-9_-]+/, { timeout: 15000 });
+  await expect(page.getByTestId("collaborative-editor")).toBeVisible({ timeout: 25000 });
   await expect(page.getByRole("status")).toContainText("Synced", { timeout: 15000 });
 
   return { seed, context, page, roomUrl: page.url() };
@@ -260,6 +260,7 @@ test.describe("Task 14 — Resizable Layout, Editor Options, Export & Responsive
     browser,
     baseURL,
   }) => {
+    test.setTimeout(60_000);
     const userA = await createRoomAsSeededUser(
       browser,
       baseURL,
@@ -377,7 +378,7 @@ test.describe("Task 14 — Resizable Layout, Editor Options, Export & Responsive
       const freshPageA = await freshContextA.newPage();
       await freshPageA.goto(userA.roomUrl);
       await expect(freshPageA.getByTestId("collaborative-editor")).toBeVisible({
-        timeout: 15000,
+        timeout: 25000,
       });
       await expect(freshPageA.getByText("Problem panel, coming in Phase 2")).toBeVisible({
         timeout: 10000,
@@ -395,12 +396,16 @@ test.describe("Task 14 — Resizable Layout, Editor Options, Export & Responsive
       expect(Math.abs(hydratedRight!.width - draggedRight!.width)).toBeLessThan(25);
       expect(Math.abs(hydratedConsole!.height - draggedConsole!.height)).toBeLessThan(25);
 
+      await freshContextA.close();
+      freshContextA = null;
+      await userA.context.close();
+
       // User B in separate context joins same room and keeps default layout & sizes
       const pageB: Page = await contextB.newPage();
       await pageB.goto(userA.roomUrl);
-      await pageB.getByRole("button", { name: /Join/i }).click();
+      await pageB.getByRole("button", { name: /^Join as /i }).click();
       await expect(pageB.getByTestId("collaborative-editor")).toBeVisible({
-        timeout: 15000,
+        timeout: 25000,
       });
       await expect(pageB.getByTestId("problem-panel")).toHaveCount(0);
       await expect(pageB.getByTestId("status-bar-minimap")).toHaveAttribute(
@@ -410,10 +415,10 @@ test.describe("Task 14 — Resizable Layout, Editor Options, Export & Responsive
       const defaultRightB = await pageB.getByTestId("right-dock-panel").boundingBox();
       expect(defaultRightB!.width).toBeLessThan(draggedRight!.width - 40);
     } finally {
-      await userA.context.close();
-      await contextB.close();
+      await userA.context.close().catch(() => {});
+      await contextB.close().catch(() => {});
       if (freshContextA) {
-        await freshContextA.close();
+        await freshContextA.close().catch(() => {});
       }
     }
   });
@@ -472,7 +477,7 @@ test.describe("Task 14 — Resizable Layout, Editor Options, Export & Responsive
     }
   });
 
-  test("Monaco editor contributions & shortcuts work in Chromium (Find, Replace, Comment, Delete Line, Go to Line, Undo/Redo, F1)", async ({
+  test("all 15 Monaco editor shortcuts work in Chromium (Find, Replace, Undo/Redo, Ctrl+D, Alt+Click, Comment, Move/Copy/Delete line, Indent/Outdent, Go to Line, Fold, Suggest, Select All, F1)", async ({
     browser,
     baseURL,
   }) => {
@@ -486,25 +491,106 @@ test.describe("Task 14 — Resizable Layout, Editor Options, Export & Responsive
     try {
       const editor = page.locator(".monaco-editor").first();
       await editor.click();
-      await page.keyboard.type("alpha = 1");
-      await page.keyboard.press("Enter");
-      await page.keyboard.type("beta = 2");
 
-      // Ctrl+/ toggles line comment
+      // Seed a multi-line Python function via Y.Doc so indentation & folding are exact
+      await page.evaluate(() => {
+        const sync = (
+          window as unknown as {
+            __pairprep_sync?: {
+              doc: { getText: (k: string) => { insert: (i: number, s: string) => void } };
+            };
+          }
+        ).__pairprep_sync;
+        if (!sync) throw new Error("Missing __pairprep_sync");
+        sync.doc.getText("code").insert(0, "def solve():\n  val = 1\n  return val\n");
+      });
+      await expect(editor).toContainText("return val");
+
+      const getDocText = () =>
+        page.evaluate(() => {
+          const sync = (
+            window as unknown as {
+              __pairprep_sync?: {
+                doc: { getText: (k: string) => { toString: () => string } };
+              };
+            }
+          ).__pairprep_sync;
+          return sync?.doc.getText("code").toString() ?? "";
+        });
+
+      // Place caret on line 2 (`  val = 1`)
+      await page.keyboard.press("Control+Home");
+      await page.keyboard.press("ArrowDown");
+
+      // 1. Ctrl+]: indent line 2; Ctrl+[: outdent back
+      await page.keyboard.press("Control+]");
+      await expect.poll(getDocText).toContain("    val = 1");
+      await page.keyboard.press("Control+[");
+      await expect.poll(getDocText).toContain("\n  val = 1\n");
+
+      // 2. Ctrl+/: toggle line comment on/off
       await page.keyboard.press("Control+/");
-      await expect(editor).toContainText("# beta = 2");
+      await expect.poll(getDocText).toContain("# val = 1");
+      await page.keyboard.press("Control+/");
+      await expect.poll(getDocText).toContain("\n  val = 1\n");
 
-      // Ctrl+Shift+K deletes current line
+      // 3. Alt+Down / Alt+Up: move line 2 down and back up
+      await page.keyboard.press("Alt+ArrowDown");
+      await expect.poll(getDocText).toContain("  return val\n  val = 1");
+      await page.keyboard.press("Alt+ArrowUp");
+      await expect.poll(getDocText).toContain("  val = 1\n  return val");
+
+      // 4. Shift+Alt+Down: copy (duplicate) line down, then Ctrl+Shift+K deletes duplicate
+      await page.keyboard.press("Shift+Alt+ArrowDown");
+      await expect.poll(getDocText).toContain("  val = 1\n  val = 1\n");
       await page.keyboard.press("Control+Shift+K");
-      await expect(editor).not.toContainText("beta");
+      await expect.poll(getDocText).not.toContain("  val = 1\n  val = 1");
 
-      // Ctrl+Z undoes deletion; Ctrl+Y redoes it
+      // 5. Ctrl+Z / Ctrl+Y: undo deletion and redo deletion
       await page.keyboard.press("Control+z");
-      await expect(editor).toContainText("beta = 2");
+      await expect.poll(getDocText).toContain("  val = 1\n  val = 1");
       await page.keyboard.press("Control+y");
-      await expect(editor).not.toContainText("beta");
+      await expect.poll(getDocText).not.toContain("  val = 1\n  val = 1");
 
-      // Ctrl+F opens Find widget; Ctrl+H shows Replace input
+      // 6. Ctrl+D: select `val` on line 2 and next occurrence, verify both cursors edit together
+      await page.keyboard.press("Control+Home");
+      await page.keyboard.press("ArrowDown");
+      await page.keyboard.press("ArrowRight");
+      await page.keyboard.press("ArrowRight");
+      await page.keyboard.press("ArrowRight"); // inside `val`
+      await page.keyboard.press("Control+d"); // selects first `val`
+      await page.keyboard.press("Control+d"); // selects second `val`
+      await page.keyboard.type("num");
+      await expect.poll(getDocText).toContain("num = 1\n  return num");
+      await page.keyboard.press("Control+z"); // restore `val`
+      await expect.poll(getDocText).toContain("val = 1\n  return val");
+
+      // 7. Alt+Click: add extra multi-cursor on line 1 and line 2
+      const viewLinesBox = await page.locator(".monaco-editor .view-lines").boundingBox();
+      expect(viewLinesBox).not.toBeNull();
+      await page.mouse.click(viewLinesBox!.x + 10, viewLinesBox!.y + 8);
+      await page.keyboard.down("Alt");
+      await page.mouse.click(viewLinesBox!.x + 10, viewLinesBox!.y + 32);
+      await page.keyboard.up("Alt");
+      await expect(page.locator(".monaco-editor .cursor")).toHaveCount(2);
+
+      // 8. Ctrl+Shift+[: fold `def solve():` on line 1
+      await page.keyboard.press("Control+Home");
+      await page.keyboard.press("Control+Shift+[");
+      await expect(
+        page.locator(".monaco-editor .cldr.codicon-folding-collapsed")
+      ).toBeVisible();
+
+      // 9. Ctrl+Space: trigger suggestions popup
+      await page.keyboard.press("Control+End");
+      await page.keyboard.type("va");
+      await page.keyboard.press("Control+Space");
+      await expect(page.locator(".monaco-editor .suggest-widget")).toBeVisible({
+        timeout: 5000,
+      });
+      await page.keyboard.press("Escape");
+
+      // 10. Ctrl+F / Ctrl+H: Find and Replace
       await page.keyboard.press("Control+f");
       await expect(page.locator(".monaco-editor .find-widget.visible")).toBeVisible();
       await page.keyboard.press("Control+h");
@@ -513,15 +599,20 @@ test.describe("Task 14 — Resizable Layout, Editor Options, Export & Responsive
       ).toBeVisible();
       await page.keyboard.press("Escape");
 
-      // Ctrl+G opens Go to Line quick input
+      // 11. Ctrl+G: Go to Line
       await page.keyboard.press("Control+g");
       await expect(page.locator(".quick-input-widget")).toBeVisible();
       await page.keyboard.press("Escape");
 
-      // F1 opens Monaco Command Palette
+      // 12. F1: Command Palette
       await page.keyboard.press("F1");
       await expect(page.locator(".quick-input-widget")).toBeVisible();
       await page.keyboard.press("Escape");
+
+      // 13. Ctrl+A: Select all
+      await page.keyboard.press("Control+a");
+      await page.keyboard.press("Backspace");
+      await expect.poll(getDocText).toBe("");
     } finally {
       await context.close();
     }

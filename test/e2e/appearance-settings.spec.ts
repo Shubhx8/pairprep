@@ -3,13 +3,19 @@ import { seedE2EUserAndSession, SESSION_COOKIE_NAME } from "./support/sessionHar
 
 const ALL_THEMES = [
   "dark",
-  "light",
   "high-contrast-dark",
-  "high-contrast-light",
-  "solarized-light",
-  "solarized-dark",
+  "one-dark-pro",
   "dracula",
+  "github-dark",
+  "tokyo-night",
+  "catppuccin-mocha",
   "nord",
+  "solarized-dark",
+  "light",
+  "high-contrast-light",
+  "github-light",
+  "catppuccin-latte",
+  "solarized-light",
 ] as const;
 
 async function createRoomAsSeededUser(
@@ -49,8 +55,91 @@ async function createRoomAsSeededUser(
   return { seed, context, page, roomUrl: page.url() };
 }
 
-test.describe("Task 15 — Themes, Fonts, Text Size & Settings Drawer", () => {
-  test("all 8 themes + Match system apply to App & Monaco with zero FOUC on reload", async ({
+test.describe("Task 15 — Real Dark Mode, 14 Themes, Fonts, Size, Quick Toggle & Settings Drawer", () => {
+  test("quick toggle switches Real Dark (#050507) <-> Light across Landing, Dashboard, and Room + StatusBar chip", async ({
+    browser,
+    baseURL,
+  }) => {
+    test.setTimeout(60_000);
+    const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+    const page = await context.newPage();
+
+    try {
+      // 1. Landing page: toggle Real Dark <-> Light
+      await page.goto("/");
+      await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+      await expect(page.getByTestId("theme-quick-toggle")).toBeVisible();
+      await page.getByTestId("theme-quick-toggle").click();
+      await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+      await expect(page.locator("html")).toHaveAttribute("data-theme-polarity", "light");
+      await page.getByTestId("theme-quick-toggle").click();
+      await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+      await expect(page.locator("html")).toHaveAttribute("data-theme-polarity", "dark");
+
+      // Confirm Real Pitch-Black Obsidian canvas (#050507 -> rgb(5, 5, 7))
+      const canvasBg = await page.evaluate(
+        () => getComputedStyle(document.body).backgroundColor
+      );
+      expect(canvasBg).toBe("rgb(5, 5, 7)");
+
+      // 2. Signed-in Dashboard + Room + StatusBar chip + Monaco Real Dark background
+      const roomSession = await createRoomAsSeededUser(
+        browser,
+        baseURL,
+        "Toggle User",
+        "Real Dark Toggle Room"
+      );
+      try {
+        await roomSession.page.goto("/dashboard");
+        await expect(roomSession.page.getByTestId("theme-quick-toggle")).toBeVisible();
+        await roomSession.page.getByTestId("theme-quick-toggle").click();
+        await expect(roomSession.page.locator("html")).toHaveAttribute(
+          "data-theme",
+          "light"
+        );
+
+        await roomSession.page.goto(roomSession.roomUrl);
+        await expect(roomSession.page.getByTestId("collaborative-editor")).toBeVisible({
+          timeout: 25000,
+        });
+        await expect(roomSession.page.getByTestId("status-bar-theme")).toContainText(
+          "Light"
+        );
+
+        // Quick toggle back to Real Dark inside room
+        const putDark = roomSession.page.waitForResponse(
+          (res) =>
+            res.url().includes("/api/v1/me/settings") &&
+            res.request().method() === "PUT" &&
+            res.status() === 200
+        );
+        await roomSession.page.getByTestId("theme-quick-toggle").click();
+        await putDark;
+        await expect(roomSession.page.locator("html")).toHaveAttribute(
+          "data-theme",
+          "dark"
+        );
+        await expect(roomSession.page.getByTestId("status-bar-theme")).toContainText(
+          "Real Dark"
+        );
+        const editorBg = await roomSession.page
+          .locator(".monaco-editor")
+          .first()
+          .evaluate((el) => getComputedStyle(el).backgroundColor);
+        expect(editorBg).toBe("rgb(5, 5, 7)");
+
+        // Clicking StatusBar theme chip opens SettingsDrawer
+        await roomSession.page.getByTestId("status-bar-theme").click();
+        await expect(roomSession.page.getByTestId("settings-drawer")).toBeVisible();
+      } finally {
+        await roomSession.context.close().catch(() => {});
+      }
+    } finally {
+      await context.close().catch(() => {});
+    }
+  });
+
+  test("all 14 themes + Match system apply to App & Monaco with zero FOUC on reload", async ({
     browser,
     baseURL,
   }) => {
@@ -66,7 +155,7 @@ test.describe("Task 15 — Themes, Fonts, Text Size & Settings Drawer", () => {
       await page.getByTestId("settings-drawer-button").click();
       await expect(page.getByTestId("settings-drawer")).toBeVisible();
 
-      const seenEditorBgs = new Set<string>();
+      const seenCanvasBgs = new Set<string>();
       for (const themeId of ALL_THEMES) {
         const putPromise = page.waitForResponse(
           (res) =>
@@ -78,15 +167,16 @@ test.describe("Task 15 — Themes, Fonts, Text Size & Settings Drawer", () => {
         await putPromise;
 
         await expect(page.locator("html")).toHaveAttribute("data-theme", themeId);
-        const editorBg = await page
-          .locator(".monaco-editor")
-          .first()
-          .evaluate((el) => getComputedStyle(el).backgroundColor);
-        seenEditorBgs.add(editorBg);
+        const pairBg = await page.evaluate(() => ({
+          bodyBg: getComputedStyle(document.body).backgroundColor,
+          monacoBg: getComputedStyle(document.querySelector(".monaco-editor")!)
+            .backgroundColor,
+        }));
+        seenCanvasBgs.add(`${pairBg.bodyBg}|${pairBg.monacoBg}`);
       }
 
-      // All 8 themes produced distinct editor surface backgrounds
-      expect(seenEditorBgs.size).toBe(8);
+      // All 14 themes produced distinct App/Monaco surface pairs
+      expect(seenCanvasBgs.size).toBe(14);
 
       // Match system follows prefers-color-scheme
       await page.emulateMedia({ colorScheme: "light" });
@@ -139,7 +229,6 @@ test.describe("Task 15 — Themes, Fonts, Text Size & Settings Drawer", () => {
       await page.getByTestId("settings-drawer-button").click();
       await page.getByTestId("font-picker-trigger").click();
 
-      // Switch to Fira Code -> only fira-code font asset should be requested
       await page.getByTestId("font-option-fira-code").click();
       await expect
         .poll(() => fontRequests.some((u) => u.includes("fira-code")), {
@@ -156,7 +245,6 @@ test.describe("Task 15 — Themes, Fonts, Text Size & Settings Drawer", () => {
       });
       expect(firaLoaded).toBe(true);
 
-      // Switch to System Monospace -> 0 additional font requests
       const countBeforeSystem = fontRequests.length;
       await page.getByTestId("font-picker-trigger").click();
       await page.getByTestId("font-option-system").click();
@@ -167,7 +255,7 @@ test.describe("Task 15 — Themes, Fonts, Text Size & Settings Drawer", () => {
     }
   });
 
-  test("Ctrl+Plus/Minus/0, font size 10..32, uiScale 80..150, remote cursor alignment, and 360px zero overflow", async ({
+  test("Ctrl+Plus/Minus/0, font size 10..32, distinct line spacings, uiScale 80..150, remote cursor alignment, and 360px zero overflow", async ({
     browser,
     baseURL,
   }) => {
@@ -216,8 +304,26 @@ test.describe("Task 15 — Themes, Fonts, Text Size & Settings Drawer", () => {
       await userA.page.keyboard.press("Control+Minus");
       await userA.page.keyboard.press("Control+0");
 
-      // Set size 32px, close drawer to focus editor, and verify cursor scales & remote cursor aligns
+      // Verify compact < normal < relaxed line-height strictly on Monaco view-lines
+      const getViewLineHeight = () =>
+        userA.page
+          .locator(".monaco-editor .view-line")
+          .first()
+          .evaluate((el) => parseFloat(getComputedStyle(el).height));
+
       await userA.page.getByTestId("settings-drawer-button").click();
+      await userA.page.getByTestId("line-spacing-compact").click();
+      const compactH = await getViewLineHeight();
+      await userA.page.getByTestId("line-spacing-normal").click();
+      const normalH = await getViewLineHeight();
+      await userA.page.getByTestId("line-spacing-relaxed").click();
+      const relaxedH = await getViewLineHeight();
+      expect(compactH).toBe(16);
+      expect(normalH).toBe(19);
+      expect(relaxedH).toBe(24);
+      await userA.page.getByTestId("line-spacing-normal").click();
+
+      // Set size 32px, close drawer to focus editor, and verify cursor scales & remote cursor aligns
       await userA.page.getByTestId("settings-font-size-slider").fill("32");
       await expect(userA.page.getByTestId("settings-font-size-reset")).toHaveText("32px");
 
@@ -282,16 +388,15 @@ test.describe("Task 15 — Themes, Fonts, Text Size & Settings Drawer", () => {
     });
 
     try {
-      // User A configures Dracula + Fira Code + 20px + Reset-ready persisted state
       await userA.page.getByTestId("settings-drawer-button").click();
-      const putDracula = userA.page.waitForResponse(
+      const putTokyo = userA.page.waitForResponse(
         (res) =>
           res.url().includes("/api/v1/me/settings") &&
           res.request().method() === "PUT" &&
           res.status() === 200
       );
-      await userA.page.getByTestId("theme-option-dracula").click();
-      await putDracula;
+      await userA.page.getByTestId("theme-option-tokyo-night").click();
+      await putTokyo;
 
       const putFont = userA.page.waitForResponse(
         (res) =>
@@ -331,7 +436,10 @@ test.describe("Task 15 — Themes, Fonts, Text Size & Settings Drawer", () => {
       await expect(freshPageA.getByTestId("collaborative-editor")).toBeVisible({
         timeout: 25000,
       });
-      await expect(freshPageA.locator("html")).toHaveAttribute("data-theme", "dracula");
+      await expect(freshPageA.locator("html")).toHaveAttribute(
+        "data-theme",
+        "tokyo-night"
+      );
       await freshPageA.getByTestId("settings-drawer-button").click();
       await expect(freshPageA.getByTestId("settings-font-size-reset")).toHaveText("20px");
 

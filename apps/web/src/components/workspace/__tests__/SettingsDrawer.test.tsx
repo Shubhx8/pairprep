@@ -6,12 +6,15 @@ import {
   UserSettingsProvider,
   useUserSettingsContext,
 } from "../../../lib/UserSettingsContext.js";
+import { DARK_THEMES, LIGHT_THEMES } from "../../../lib/themes.js";
 import { SettingsDrawer } from "../SettingsDrawer.js";
+import { ThemeQuickToggle } from "../ThemeQuickToggle.js";
 
 function DrawerHarness() {
   const { openSettings } = useUserSettingsContext();
   return (
     <div>
+      <ThemeQuickToggle />
       <button type="button" data-testid="settings-drawer-button" onClick={openSettings}>
         Open Settings
       </button>
@@ -32,15 +35,23 @@ function renderSettingsDrawer() {
   );
 }
 
-describe("SettingsDrawer", () => {
+describe("SettingsDrawer & ThemeQuickToggle", () => {
   beforeEach(() => {
     window.localStorage.clear();
     document.documentElement.removeAttribute("data-theme");
+    document.documentElement.removeAttribute("data-theme-polarity");
     document.documentElement.style.fontSize = "";
   });
 
-  it("opens from trigger, renders all sections, switches theme/font/size/editor options, and resets to defaults", () => {
+  it("toggles polarity cleanly via 1-click quick toggle and opens drawer with all 14 grouped themes, fonts, sizes, and reset", () => {
     renderSettingsDrawer();
+
+    // 1-click quick toggle flips dark <-> light
+    expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
+    expect(document.documentElement.getAttribute("data-theme-polarity")).toBe("dark");
+    fireEvent.click(screen.getByTestId("theme-quick-toggle"));
+    expect(document.documentElement.getAttribute("data-theme")).toBe("light");
+    expect(document.documentElement.getAttribute("data-theme-polarity")).toBe("light");
 
     expect(screen.queryByTestId("settings-drawer")).toBeNull();
     fireEvent.click(screen.getByTestId("settings-drawer-button"));
@@ -48,9 +59,18 @@ describe("SettingsDrawer", () => {
     expect(screen.getByTestId("settings-drawer")).toBeInTheDocument();
     expect(screen.getByTestId("settings-live-preview")).toBeInTheDocument();
 
-    // Switch theme to Dracula
-    fireEvent.click(screen.getByTestId("theme-option-dracula"));
-    expect(document.documentElement.getAttribute("data-theme")).toBe("dracula");
+    // Verify all 14 grouped theme cards exist (9 dark + 5 light) + quick polarity switcher
+    for (const t of [...DARK_THEMES, ...LIGHT_THEMES]) {
+      expect(screen.getByTestId(`theme-option-${t.id}`)).toBeInTheDocument();
+    }
+    expect(screen.getByTestId("polarity-switch-dark")).toBeInTheDocument();
+    expect(screen.getByTestId("polarity-switch-light")).toBeInTheDocument();
+    expect(screen.getByTestId("theme-option-system")).toBeInTheDocument();
+
+    // Switch theme to Catppuccin Mocha via grouped grid
+    fireEvent.click(screen.getByTestId("theme-option-catppuccin-mocha"));
+    expect(document.documentElement.getAttribute("data-theme")).toBe("catppuccin-mocha");
+    expect(document.documentElement.getAttribute("data-theme-polarity")).toBe("dark");
 
     // Open custom font picker and select Fira Code
     fireEvent.click(screen.getByTestId("font-picker-trigger"));
@@ -68,9 +88,15 @@ describe("SettingsDrawer", () => {
     fireEvent.click(ligaturesToggle);
     expect(ligaturesToggle.checked).toBe(false);
 
-    // Adjust font size and UI scale
+    // Adjust font size, line spacing (distinct), and UI scale
     fireEvent.click(screen.getByTestId("settings-font-size-increase"));
     expect(screen.getByTestId("settings-font-size-reset")).toHaveTextContent("15px");
+
+    fireEvent.click(screen.getByTestId("line-spacing-compact"));
+    expect(screen.getByTestId("line-spacing-compact")).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
 
     fireEvent.change(screen.getByTestId("settings-ui-scale-slider"), {
       target: { value: "120" },

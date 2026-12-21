@@ -9,13 +9,19 @@ const __dirname = path.dirname(__filename);
 
 const ALL_THEMES = [
   "dark",
-  "light",
   "high-contrast-dark",
-  "high-contrast-light",
-  "solarized-light",
-  "solarized-dark",
+  "one-dark-pro",
   "dracula",
+  "github-dark",
+  "tokyo-night",
+  "catppuccin-mocha",
   "nord",
+  "solarized-dark",
+  "light",
+  "high-contrast-light",
+  "github-light",
+  "catppuccin-latte",
+  "solarized-light",
 ] as const;
 
 function parseVariables(blockBody: string): Record<string, string> {
@@ -83,7 +89,7 @@ describe("TOKENS-CONTRAST: Multi-Theme Design Tokens & WCAG Contrast Ratios", ()
   const themeMap = parseThemeBlocks(cssContent);
   const allVars = parseVariables(cssContent);
 
-  it("tokens: defines font stacks and all 8 theme palettes", () => {
+  it("tokens: defines font stacks and all 14 theme palettes", () => {
     expect(allVars["--font-sans"]).toBeDefined();
     expect(allVars["--font-mono"]).toBeDefined();
 

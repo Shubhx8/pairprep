@@ -283,6 +283,7 @@ test.describe("Task 14 — Resizable Layout, Editor Options, Export & Responsive
       // User B in separate context joins same room and keeps default layout
       const pageB: Page = await contextB.newPage();
       await pageB.goto(userA.roomUrl);
+      await pageB.getByRole("button", { name: /Join/i }).click();
       await expect(pageB.getByTestId("collaborative-editor")).toBeVisible({
         timeout: 15000,
       });

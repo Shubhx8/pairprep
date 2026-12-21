@@ -44,6 +44,9 @@
       type="image/webp"
     />
 
+    <!-- Pre-paint theme & scale boot script (CSP script-src 'self' compliant, zero FOUC) -->
+    <script src="/theme-boot.js"></script>
+
     <!-- Fallback client-side route guard: noindex, nofollow on sensitive app paths -->
     <script>
       (function () {
@@ -61,7 +64,7 @@
       })();
     </script>
   </head>
-  <body class="bg-slate-950 text-slate-100 min-h-screen">
+  <body class="bg-canvas text-text-primary min-h-screen">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

@@ -16,6 +16,7 @@
 .pairprep-remote-edit {
   border-radius: 2px;
   pointer-events: none;
+  box-shadow: inset 0 0 0 1px var(--live-highlight-ring, transparent);
   animation: pairprep-remote-fade 2000ms ease-out forwards;
 }
 
@@ -24,6 +25,7 @@
 .pairprep-remote-edit--static {
   border-radius: 2px;
   pointer-events: none;
+  box-shadow: inset 0 0 0 1px var(--live-highlight-ring, transparent);
   animation: none !important;
   opacity: 1 !important;
 }
@@ -33,6 +35,12 @@
     animation: none !important;
     opacity: 1 !important;
   }
+}
+
+/* Light-surface boost so Okabe-Ito live edit washes and remote cursor flags stay crisp on white/cream themes */
+:root[data-theme-polarity="light"] .pairprep-remote-edit,
+:root[data-theme-polarity="light"] .pairprep-remote-edit--static {
+  filter: saturate(1.15);
 }
 
 /* Glyph margin bar + initial badge (LIVE-4) */
@@ -48,8 +56,13 @@
   font-weight: 700;
   line-height: 1;
   pointer-events: none;
+  box-shadow: 0 0 0 1px var(--live-highlight-ring, transparent);
 }
 
 .pairprep-remote-gutter::after {
   line-height: 1;
+}
+
+.yRemoteSelectionHead::after {
+  box-shadow: 0 1px 2px var(--live-highlight-ring, rgba(0, 0, 0, 0.25));
 }

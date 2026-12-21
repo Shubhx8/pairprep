@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../lib/authContext.js";
+import { useUserSettingsContext } from "../lib/UserSettingsContext.js";
+import { ThemeQuickToggle } from "../components/workspace/ThemeQuickToggle.js";
 import { apiClient, ApiClientError } from "../lib/apiClient.js";
 import type { RoomDto, RoomListResponse } from "@pairprep/shared";
 import { CreateRoomDialog } from "../components/CreateRoomDialog.js";
@@ -18,11 +20,13 @@ import {
   ArrowRight,
   Clock,
   Sparkles,
+  Settings,
 } from "lucide-react";
 
 export default function DashboardPage() {
   const navigate = useNavigate();
   const { user, status, logout } = useAuth();
+  const { openSettings } = useUserSettingsContext();
   const [rooms, setRooms] = useState<RoomDto[]>([]);
   const [nextCursor, setNextCursor] = useState<string | undefined>(undefined);
   const [isLoading, setIsLoading] = useState(true);
@@ -147,6 +151,20 @@ export default function DashboardPage() {
           </div>
 
           <div className="flex items-center gap-3">
+            <ThemeQuickToggle />
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={openSettings}
+              data-testid="settings-drawer-button"
+              aria-label="Workspace settings"
+              title="Workspace settings"
+              className="gap-1.5 text-text-secondary hover:text-text-primary"
+            >
+              <Settings className="h-4 w-4" />
+              <span className="hidden sm:inline">Settings</span>
+            </Button>
+
             <Button
               variant="primary"
               size="sm"

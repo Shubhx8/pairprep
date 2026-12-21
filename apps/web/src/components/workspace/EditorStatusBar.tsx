@@ -2,7 +2,9 @@ import type { FC } from "react";
 import type { TabSize, UserEditorSettings } from "@pairprep/shared";
 import type { SupportedEditorLanguage } from "../CodeEditor.js";
 import type { RoomSyncStatus } from "../../hooks/useRoomSync.js";
-import { Users, Wifi, WifiOff, WrapText, Map, Hash } from "lucide-react";
+import { Users, Wifi, WifiOff, WrapText, Map, Hash, Palette } from "lucide-react";
+import { useUserSettingsContext } from "../../lib/UserSettingsContext.js";
+import { getThemeDisplayLabel, getThemeMeta } from "../../lib/themes.js";
 
 export interface EditorStatusBarProps {
   line: number;
@@ -35,6 +37,11 @@ export const EditorStatusBar: FC<EditorStatusBarProps> = ({
   onUpdateEditorSettings,
   className = "",
 }) => {
+  const { settings, openSettings, systemScheme } = useUserSettingsContext();
+  const activeTheme = settings.appearance.theme;
+  const activeThemeMeta = getThemeMeta(activeTheme, systemScheme);
+  const activeThemeLabel = getThemeDisplayLabel(activeTheme, systemScheme);
+
   const isConnected = syncStatus === "connected";
   const connectionLabel =
     syncStatus === "error"
@@ -58,7 +65,7 @@ export const EditorStatusBar: FC<EditorStatusBarProps> = ({
     <div
       data-testid="editor-status-bar"
       aria-label="Editor status bar"
-      className={`border-t border-border-subtle bg-surface-subtle px-3 py-1 flex items-center justify-between gap-2 text-[11px] font-mono text-text-secondary shrink-0 flex-wrap select-none ${className}`}
+      className={`border-t border-border-subtle bg-surface px-3 py-1 flex items-center justify-between gap-2 text-[11px] font-mono text-text-secondary shrink-0 flex-wrap select-none ${className}`}
     >
       {/* Left group: Cursor position, Language, Connection, People present */}
       <div className="flex items-center gap-3 min-w-0 flex-wrap">
@@ -187,6 +194,22 @@ export const EditorStatusBar: FC<EditorStatusBarProps> = ({
           >
             <Hash className="h-3 w-3" aria-hidden="true" />
             <span>Lines</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={openSettings}
+            data-testid="status-bar-theme"
+            title={`Theme: ${activeThemeLabel} — Click to customize`}
+            className="inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded hover:bg-surface-hover text-text-secondary hover:text-text-primary transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <span
+              className="h-2 w-2 rounded-full border border-border-subtle shrink-0"
+              style={{ backgroundColor: activeThemeMeta.swatches.primary }}
+              aria-hidden="true"
+            />
+            <Palette className="h-3 w-3 shrink-0" aria-hidden="true" />
+            <span>{activeThemeLabel}</span>
           </button>
         </div>
       )}

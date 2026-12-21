@@ -2,7 +2,13 @@ import { useState, useEffect, useCallback, useRef, type FC } from "react";
 import type * as monaco from "monaco-editor";
 import type * as Y from "yjs";
 import type { HocuspocusProvider } from "@hocuspocus/provider";
-import { DEFAULT_EDITOR_SETTINGS, type UserEditorSettings } from "@pairprep/shared";
+import {
+  DEFAULT_EDITOR_SETTINGS,
+  type UserAppearanceSettings,
+  type UserEditorSettings,
+} from "@pairprep/shared";
+import { useUserSettingsContext } from "../lib/UserSettingsContext.js";
+import { resolveThemeId } from "../lib/themes.js";
 import {
   CodeEditor,
   normalizeLanguage,
@@ -42,6 +48,8 @@ export interface CollaborativeEditorProps {
   presentCount?: number;
   editorSettings?: UserEditorSettings;
   onUpdateEditorSettings?: (patch: Partial<UserEditorSettings>) => void;
+  appearanceSettings?: UserAppearanceSettings;
+  onFontSizeChange?: (nextFontSize: number) => void;
   isVisible?: boolean;
   className?: string;
 }
@@ -77,9 +85,21 @@ export const CollaborativeEditor: FC<CollaborativeEditorProps> = ({
   presentCount = 1,
   editorSettings,
   onUpdateEditorSettings,
+  appearanceSettings,
+  onFontSizeChange,
   isVisible = true,
   className = "",
 }) => {
+  const settingsCtx = useUserSettingsContext();
+  const effectiveAppearanceSettings =
+    appearanceSettings ?? settingsCtx.settings.appearance;
+  const effectiveResolvedTheme = appearanceSettings?.theme
+    ? resolveThemeId(appearanceSettings.theme, settingsCtx.systemScheme)
+    : settingsCtx.resolvedTheme;
+  const deferFontLoad = !settingsCtx.isAppearanceHydrated;
+  const handleFontSizeChange =
+    onFontSizeChange ??
+    ((nextSize: number) => settingsCtx.updateAppearance({ fontSize: nextSize }));
   const [editor, setEditor] = useState<monaco.editor.IStandaloneCodeEditor | null>(null);
   const [monacoApi, setMonacoApi] = useState<typeof monaco | null>(null);
   const [cursorPosition, setCursorPosition] = useState<{ line: number; column: number }>({
@@ -525,6 +545,10 @@ export const CollaborativeEditor: FC<CollaborativeEditorProps> = ({
           language={language}
           readOnly={readOnly}
           editorOptions={effectiveEditorSettings}
+          appearanceSettings={effectiveAppearanceSettings}
+          resolvedTheme={effectiveResolvedTheme}
+          deferFontLoad={deferFontLoad}
+          onFontSizeChange={handleFontSizeChange}
           onCursorPositionChange={setCursorPosition}
           onMount={handleMount}
           onDispose={handleDispose}

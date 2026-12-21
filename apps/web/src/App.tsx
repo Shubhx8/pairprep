@@ -1,6 +1,7 @@
 import { lazy, Suspense, type ReactNode } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider, useAuth } from "./lib/authContext.js";
+import { UserSettingsProvider } from "./lib/UserSettingsContext.js";
 
 const LandingPage = lazy(() => import("./marketing/landing.js"));
 const LoginPage = lazy(() => import("./marketing/login.js"));
@@ -13,6 +14,11 @@ const ContactPage = lazy(() => import("./marketing/contact.js"));
 
 const LazyToaster = lazy(() =>
   import("./components/ui/Toast.js").then((m) => ({ default: m.Toaster }))
+);
+const LazySettingsDrawer = lazy(() =>
+  import("./components/workspace/SettingsDrawer.js").then((m) => ({
+    default: m.SettingsDrawer,
+  }))
 );
 
 export function RootRoute() {
@@ -48,39 +54,42 @@ export function ProtectedRoute({ children }: { children: ReactNode }) {
 export default function App() {
   return (
     <AuthProvider>
-      <BrowserRouter>
-        <Suspense fallback={null}>
-          <LazyToaster />
-        </Suspense>
+      <UserSettingsProvider>
+        <BrowserRouter>
+          <Suspense fallback={null}>
+            <LazyToaster />
+            <LazySettingsDrawer />
+          </Suspense>
 
-        <Suspense
-          fallback={
-            <div className="bg-canvas text-text-secondary flex min-h-screen items-center justify-center font-mono text-sm">
-              Loading PairPrep...
-            </div>
-          }
-        >
-          <Routes>
-            <Route path="/" element={<RootRoute />} />
-            <Route path="/login" element={<LoginPage />} />
-            <Route path="/signup" element={<Navigate to="/login" replace />} />
-            <Route path="/interview" element={<InterviewPage />} />
-            <Route
-              path="/dashboard"
-              element={
-                <ProtectedRoute>
-                  <DashboardPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route path="/r/:slug" element={<RoomPage />} />
-            <Route path="/privacy" element={<PrivacyPage />} />
-            <Route path="/terms" element={<TermsPage />} />
-            <Route path="/contact" element={<ContactPage />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </Suspense>
-      </BrowserRouter>
+          <Suspense
+            fallback={
+              <div className="bg-canvas text-text-secondary flex min-h-screen items-center justify-center font-mono text-sm">
+                Loading PairPrep...
+              </div>
+            }
+          >
+            <Routes>
+              <Route path="/" element={<RootRoute />} />
+              <Route path="/login" element={<LoginPage />} />
+              <Route path="/signup" element={<Navigate to="/login" replace />} />
+              <Route path="/interview" element={<InterviewPage />} />
+              <Route
+                path="/dashboard"
+                element={
+                  <ProtectedRoute>
+                    <DashboardPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route path="/r/:slug" element={<RoomPage />} />
+              <Route path="/privacy" element={<PrivacyPage />} />
+              <Route path="/terms" element={<TermsPage />} />
+              <Route path="/contact" element={<ContactPage />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </Suspense>
+        </BrowserRouter>
+      </UserSettingsProvider>
     </AuthProvider>
   );
 }

@@ -1,15 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   mergeUserSettings,
+  type UserAppearanceSettings,
   type UserEditorSettings,
   type UserLayoutSettings,
   type UserSettings,
 } from "@pairprep/shared";
 import {
+  applyAppearancePatch,
   applyEditorPatch,
   applyLayoutPatch,
+  createResetAllSettings,
   createResetLayoutSettings,
   flushSettingsKeepalive,
+  hasLocalUserSettings,
   loadLocalUserSettings,
   saveLocalUserSettings,
   settingsApi,
@@ -18,33 +22,47 @@ import {
 export interface UseUserSettingsOptions {
   userId?: string | null;
   isAuthenticated: boolean;
+  isAuthLoading?: boolean;
 }
 
 const PUT_DEBOUNCE_MS = 200;
 
-export function useUserSettings({ userId, isAuthenticated }: UseUserSettingsOptions) {
+export function useUserSettings({
+  userId,
+  isAuthenticated,
+  isAuthLoading = false,
+}: UseUserSettingsOptions) {
   const storageScopeId = isAuthenticated ? (userId ?? null) : null;
-  const [settings, setSettings] = useState<UserSettings>(() =>
-    loadLocalUserSettings(storageScopeId)
-  );
+  const [scopeState, setScopeState] = useState<{
+    scopeId: string | null;
+    settings: UserSettings;
+  }>(() => ({
+    scopeId: storageScopeId,
+    settings: loadLocalUserSettings(storageScopeId),
+  }));
+  const [remoteSyncedScope, setRemoteSyncedScope] = useState<string | null>(null);
 
+  if (scopeState.scopeId !== storageScopeId) {
+    const loaded = loadLocalUserSettings(storageScopeId);
+    setScopeState({ scopeId: storageScopeId, settings: loaded });
+  }
+
+  const settings = scopeState.settings;
   const settingsRef = useRef<UserSettings>(settings);
+  settingsRef.current = settings;
   const revisionRef = useRef(0);
   const pendingPutRef = useRef<UserSettings | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const authRef = useRef(isAuthenticated);
   authRef.current = isAuthenticated;
 
-  // Re-load local cache and cancel stale pending saves when user scope changes
+  // Cancel stale pending saves when user scope changes
   useEffect(() => {
     if (timerRef.current) {
       clearTimeout(timerRef.current);
       timerRef.current = null;
     }
     pendingPutRef.current = null;
-    const loaded = loadLocalUserSettings(storageScopeId);
-    settingsRef.current = loaded;
-    setSettings(loaded);
   }, [storageScopeId]);
 
   // Hydrate from server for authenticated users, guarding against clobbering early edits
@@ -61,11 +79,16 @@ export function useUserSettings({ userId, isAuthenticated }: UseUserSettingsOpti
         if (revisionRef.current !== startRevision) return;
         const merged = mergeUserSettings(remote);
         settingsRef.current = merged;
-        setSettings(merged);
+        setScopeState({ scopeId: userId, settings: merged });
         saveLocalUserSettings(merged, userId);
       })
       .catch(() => {
         // Non-fatal: 401 or offline falls back cleanly to localStorage
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setRemoteSyncedScope(userId);
+        }
       });
 
     return () => {
@@ -99,7 +122,7 @@ export function useUserSettings({ userId, isAuthenticated }: UseUserSettingsOpti
       revisionRef.current += 1;
       const next = updater(settingsRef.current);
       settingsRef.current = next;
-      setSettings(next);
+      setScopeState({ scopeId: storageScopeId, settings: next });
 
       saveLocalUserSettings(next, storageScopeId);
 
@@ -146,14 +169,34 @@ export function useUserSettings({ userId, isAuthenticated }: UseUserSettingsOpti
     [commitSettings]
   );
 
+  const updateAppearance = useCallback(
+    (patch: Partial<UserAppearanceSettings>, immediate = false) => {
+      commitSettings((prev) => applyAppearancePatch(prev, patch), immediate);
+    },
+    [commitSettings]
+  );
+
   const resetLayout = useCallback(() => {
     commitSettings((prev) => createResetLayoutSettings(prev), true);
   }, [commitSettings]);
 
+  const resetAll = useCallback(() => {
+    commitSettings(() => createResetAllSettings(), true);
+  }, [commitSettings]);
+
+  const isAppearanceHydrated =
+    !isAuthLoading &&
+    (!isAuthenticated ||
+      hasLocalUserSettings(storageScopeId) ||
+      remoteSyncedScope === storageScopeId);
+
   return {
     settings,
+    isAppearanceHydrated,
     updateLayout,
     updateEditor,
+    updateAppearance,
     resetLayout,
+    resetAll,
   };
 }

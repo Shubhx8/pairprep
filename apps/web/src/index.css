@@ -6,9 +6,15 @@
   font-family: var(--font-sans);
   line-height: 1.5;
   font-weight: 400;
-  color-scheme: dark;
   background-color: var(--bg-canvas);
   color: var(--text-primary);
+}
+
+/* Suppress CSS color/background transitions for 1 frame during theme swap */
+html[data-theme-switching="true"] *,
+html[data-theme-switching="true"] *::before,
+html[data-theme-switching="true"] *::after {
+  transition: none !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

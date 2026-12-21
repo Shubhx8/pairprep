@@ -7,11 +7,28 @@ import { PARTICIPANT_PALETTE, getReadableForeground } from "@pairprep/shared";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-function parseTokens(cssContent: string): Record<string, string> {
+const ALL_THEMES = [
+  "dark",
+  "high-contrast-dark",
+  "one-dark-pro",
+  "dracula",
+  "github-dark",
+  "tokyo-night",
+  "catppuccin-mocha",
+  "nord",
+  "solarized-dark",
+  "light",
+  "high-contrast-light",
+  "github-light",
+  "catppuccin-latte",
+  "solarized-light",
+] as const;
+
+function parseVariables(blockBody: string): Record<string, string> {
   const tokens: Record<string, string> = {};
   const variableRegex = /--([a-zA-Z0-9-]+)\s*:\s*([^;]+);/g;
   let match: RegExpExecArray | null;
-  while ((match = variableRegex.exec(cssContent)) !== null) {
+  while ((match = variableRegex.exec(blockBody)) !== null) {
     const name = `--${match[1]}`;
     const value = match[2]?.trim();
     if (value) {
@@ -19,6 +36,23 @@ function parseTokens(cssContent: string): Record<string, string> {
     }
   }
   return tokens;
+}
+
+function parseThemeBlocks(cssContent: string): Record<string, Record<string, string>> {
+  const themes: Record<string, Record<string, string>> = {};
+  const blockRegex = /([^{}]+)\{([^{}]+)\}/g;
+  let match: RegExpExecArray | null;
+  while ((match = blockRegex.exec(cssContent)) !== null) {
+    const selector = match[1]?.trim() ?? "";
+    const body = match[2] ?? "";
+    const vars = parseVariables(body);
+    for (const themeId of ALL_THEMES) {
+      if (selector.includes(`[data-theme="${themeId}"]`)) {
+        themes[themeId] = { ...(themes[themeId] ?? {}), ...vars };
+      }
+    }
+  }
+  return themes;
 }
 
 function hexToRgb(hex: string): [number, number, number] {
@@ -49,111 +83,98 @@ function contrastRatio(hex1: string, hex2: string): number {
   return (brightest + 0.05) / (darkest + 0.05);
 }
 
-describe("TOKENS-CONTRAST: Design Tokens & WCAG AA Contrast Ratios", () => {
+describe("TOKENS-CONTRAST: Multi-Theme Design Tokens & WCAG Contrast Ratios", () => {
   const tokensPath = path.resolve(__dirname, "../tokens.css");
   const cssContent = fs.readFileSync(tokensPath, "utf-8");
-  const tokens = parseTokens(cssContent);
+  const themeMap = parseThemeBlocks(cssContent);
+  const allVars = parseVariables(cssContent);
 
-  it("tokens: defines all required Direction A tokens including overlay and font stacks", () => {
-    expect(tokens["--bg-canvas"]).toBeDefined();
-    expect(tokens["--bg-surface"]).toBeDefined();
-    expect(tokens["--bg-surface-hover"]).toBeDefined();
-    expect(tokens["--overlay"]).toBeDefined();
-    expect(tokens["--border-subtle"]).toBeDefined();
-    expect(tokens["--border-input"]).toBeDefined();
-    expect(tokens["--primary"]).toBeDefined();
-    expect(tokens["--primary-hover"]).toBeDefined();
-    expect(tokens["--primary-fg"]).toBeDefined();
-    expect(tokens["--success"]).toBeDefined();
-    expect(tokens["--success-fg"]).toBeDefined();
-    expect(tokens["--destructive"]).toBeDefined();
-    expect(tokens["--destructive-fg"]).toBeDefined();
-    expect(tokens["--destructive-text"]).toBe("#fb7185");
-    expect(tokens["--warning"]).toBeDefined();
-    expect(tokens["--warning-fg"]).toBeDefined();
-    expect(tokens["--text-primary"]).toBeDefined();
-    expect(tokens["--text-secondary"]).toBeDefined();
-    expect(tokens["--text-subtle"]).toBeDefined();
-    expect(tokens["--ring"]).toBeDefined();
-    expect(tokens["--font-sans"]).toBeDefined();
-    expect(tokens["--font-mono"]).toBeDefined();
-  });
+  it("tokens: defines font stacks and all 14 theme palettes", () => {
+    expect(allVars["--font-sans"]).toBeDefined();
+    expect(allVars["--font-mono"]).toBeDefined();
 
-  const backgrounds = [
-    { name: "--bg-canvas", hex: tokens["--bg-canvas"]! },
-    { name: "--bg-surface", hex: tokens["--bg-surface"]! },
-    { name: "--bg-surface-hover", hex: tokens["--bg-surface-hover"]! },
-  ];
-
-  it("contrast: text-primary meets WCAG AA (>= 4.5:1) against all surfaces", () => {
-    const textPrimary = tokens["--text-primary"]!;
-    for (const bg of backgrounds) {
-      const ratio = contrastRatio(textPrimary, bg.hex);
-      expect(ratio).toBeGreaterThanOrEqual(4.5);
+    for (const themeId of ALL_THEMES) {
+      const t = themeMap[themeId];
+      expect(t, `Missing theme block for ${themeId}`).toBeDefined();
+      expect(t!["--bg-canvas"]).toBeDefined();
+      expect(t!["--bg-surface"]).toBeDefined();
+      expect(t!["--bg-surface-hover"]).toBeDefined();
+      expect(t!["--overlay"]).toBeDefined();
+      expect(t!["--border-subtle"]).toBeDefined();
+      expect(t!["--border-input"]).toBeDefined();
+      expect(t!["--primary"]).toBeDefined();
+      expect(t!["--primary-hover"]).toBeDefined();
+      expect(t!["--primary-fg"]).toBeDefined();
+      expect(t!["--success"]).toBeDefined();
+      expect(t!["--success-fg"]).toBeDefined();
+      expect(t!["--destructive"]).toBeDefined();
+      expect(t!["--destructive-fg"]).toBeDefined();
+      expect(t!["--destructive-text"]).toBeDefined();
+      expect(t!["--warning"]).toBeDefined();
+      expect(t!["--warning-fg"]).toBeDefined();
+      expect(t!["--text-primary"]).toBeDefined();
+      expect(t!["--text-secondary"]).toBeDefined();
+      expect(t!["--text-subtle"]).toBeDefined();
+      expect(t!["--ring"]).toBeDefined();
     }
   });
 
-  it("contrast: text-secondary meets WCAG AA (>= 4.5:1) against all surfaces", () => {
-    const textSecondary = tokens["--text-secondary"]!;
-    for (const bg of backgrounds) {
-      const ratio = contrastRatio(textSecondary, bg.hex);
-      expect(ratio).toBeGreaterThanOrEqual(4.5);
-    }
-  });
+  for (const themeId of ALL_THEMES) {
+    const isHighContrast = themeId.startsWith("high-contrast");
+    const minTextRatio = isHighContrast ? 7.0 : 4.5;
 
-  it("contrast: text-subtle meets WCAG AA (>= 4.5:1) against canvas, surface, and hover", () => {
-    const textSubtle = tokens["--text-subtle"]!;
-    for (const bg of backgrounds) {
-      const ratio = contrastRatio(textSubtle, bg.hex);
-      expect(ratio).toBeGreaterThanOrEqual(4.5);
-    }
-  });
+    it(`contrast [${themeId}]: text, accents, buttons, borders, and focus rings meet WCAG ${isHighContrast ? "AAA (>= 7.0:1)" : "AA (>= 4.5:1)"}`, () => {
+      const tokens = themeMap[themeId]!;
+      const backgrounds = [
+        { name: "--bg-canvas", hex: tokens["--bg-canvas"]! },
+        { name: "--bg-surface", hex: tokens["--bg-surface"]! },
+        { name: "--bg-surface-hover", hex: tokens["--bg-surface-hover"]! },
+      ];
 
-  it("contrast: accent-as-text pairs meet WCAG AA (>= 4.5:1) against all surfaces", () => {
-    const accentTextPairs = [
-      { name: "--destructive-text", hex: tokens["--destructive-text"]! },
-      { name: "--primary", hex: tokens["--primary"]! },
-      { name: "--success", hex: tokens["--success"]! },
-    ];
-
-    for (const accent of accentTextPairs) {
-      for (const bg of backgrounds) {
-        const ratio = contrastRatio(accent.hex, bg.hex);
-        expect(ratio).toBeGreaterThanOrEqual(4.5);
+      for (const textToken of ["--text-primary", "--text-secondary", "--text-subtle"]) {
+        for (const bg of backgrounds) {
+          const ratio = contrastRatio(tokens[textToken]!, bg.hex);
+          expect(
+            ratio,
+            `${themeId} ${textToken} (${tokens[textToken]}) on ${bg.name} (${bg.hex})`
+          ).toBeGreaterThanOrEqual(minTextRatio);
+        }
       }
-    }
-  });
 
-  it("contrast: button and badge foregrounds meet WCAG AA (>= 4.5:1) against their backgrounds", () => {
-    const primaryRatio = contrastRatio(tokens["--primary-fg"]!, tokens["--primary"]!);
-    expect(primaryRatio).toBeGreaterThanOrEqual(4.5);
+      for (const accentToken of ["--destructive-text", "--primary", "--success"]) {
+        for (const bg of backgrounds) {
+          const ratio = contrastRatio(tokens[accentToken]!, bg.hex);
+          expect(
+            ratio,
+            `${themeId} ${accentToken} (${tokens[accentToken]}) on ${bg.name} (${bg.hex})`
+          ).toBeGreaterThanOrEqual(4.5);
+        }
+      }
 
-    const destructiveRatio = contrastRatio(
-      tokens["--destructive-fg"]!,
-      tokens["--destructive"]!
-    );
-    expect(destructiveRatio).toBeGreaterThanOrEqual(4.5);
+      expect(
+        contrastRatio(tokens["--primary-fg"]!, tokens["--primary"]!)
+      ).toBeGreaterThanOrEqual(4.5);
+      expect(
+        contrastRatio(tokens["--destructive-fg"]!, tokens["--destructive"]!)
+      ).toBeGreaterThanOrEqual(4.5);
+      expect(
+        contrastRatio(tokens["--warning-fg"]!, tokens["--warning"]!)
+      ).toBeGreaterThanOrEqual(4.5);
+      expect(
+        contrastRatio(tokens["--success-fg"]!, tokens["--success"]!)
+      ).toBeGreaterThanOrEqual(4.5);
 
-    const warningRatio = contrastRatio(tokens["--warning-fg"]!, tokens["--warning"]!);
-    expect(warningRatio).toBeGreaterThanOrEqual(4.5);
-
-    const successRatio = contrastRatio(tokens["--success-fg"]!, tokens["--success"]!);
-    expect(successRatio).toBeGreaterThanOrEqual(4.5);
-  });
-
-  it("contrast: interactive borders and focus rings meet UI contrast (>= 3.0:1)", () => {
-    const borderInput = tokens["--border-input"]!;
-    for (const bg of backgrounds) {
-      const ratio = contrastRatio(borderInput, bg.hex);
-      expect(ratio).toBeGreaterThanOrEqual(3.0);
-    }
-
-    const ring = tokens["--ring"]!;
-    for (const bg of backgrounds) {
-      const ratio = contrastRatio(ring, bg.hex);
-      expect(ratio).toBeGreaterThanOrEqual(3.0);
-    }
-  });
+      for (const uiToken of ["--border-input", "--ring"]) {
+        for (const bg of backgrounds) {
+          const ratio = contrastRatio(tokens[uiToken]!, bg.hex);
+          expect(
+            ratio,
+            `${themeId} ${uiToken} (${tokens[uiToken]}) on ${bg.name} (${bg.hex})`
+          ).toBeGreaterThanOrEqual(3.0);
+        }
+      }
+    });
+  }
 
   it("contrast: all Okabe-Ito PARTICIPANT_PALETTE colors achieve >= 5.0:1 with getReadableForeground", () => {
     expect(PARTICIPANT_PALETTE).toHaveLength(6);

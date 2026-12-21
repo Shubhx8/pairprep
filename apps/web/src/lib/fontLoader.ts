@@ -59,9 +59,9 @@ export const FONT_CATALOG: readonly FontMeta[] = [
 ] as const;
 
 export const LINE_SPACING_MULTIPLIER: Record<LineSpacing, number> = {
-  compact: 1.35,
-  normal: 1.5,
-  relaxed: 1.75,
+  compact: 1.2,
+  normal: 1.36,
+  relaxed: 1.6,
 };
 
 export function computeEditorLineHeight(

@@ -34,19 +34,24 @@ Audited against the served `apps/web/dist` production build proxied to `apps/ser
 
 | Route | Performance | Accessibility | Best Practices | CLS | FCP | LCP | TTI |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Landing (`/`) | `74` | `100` | `96` | `0` | `2751 ms` | `2901 ms` | `4936 ms` |
-| Dashboard (`/dashboard`) | `88` | `100` | `100` | `0` | `1030 ms` | `1030 ms` | `3190 ms` |
-| Room (`/r/:slug`) | `72` | `96` | `88` | `0` | `1002 ms` | `1002 ms` | `9627 ms` |
+| Landing (`/`) | `88` | `100` | `96` | `0` | `2182 ms` | `2521 ms` | `4438 ms` |
+| Dashboard (`/dashboard`) | `100` | `100` | `100` | `0` | `905 ms` | `905 ms` | `2096 ms` |
+| Room (`/r/:slug`) | `79` | `96` | `88` | `0` | `914 ms` | `914 ms` | `8841 ms` |
 
-Note on `/r/:slug` TTI: the room shell and `<EditorLoadingSkeleton />` render at `~1.0 s` (`FCP/LCP = 1002 ms`, `CLS = 0`), while `TTI` reflects full main-thread boot of the lazy `monaco-editor` + web worker chunk (`3087.06 KiB`) under Lighthouse's simulated mobile CPU throttling.
+Note on `/r/:slug` TTI: the room shell and `<EditorLoadingSkeleton />` render at `~0.9 s` (`FCP/LCP = 914 ms`, `CLS = 0`), while `TTI` reflects full main-thread boot of the lazy `monaco-editor` + web worker chunk (`3087.06 KiB`) under Lighthouse's simulated mobile CPU throttling.
+
+Best Practices audit deductions (confirmed non-bugs):
+
+- **Landing (`BP = 96`):** Only `errors-in-console` triggered by the expected unauthenticated `401 Unauthorized` response from `GET /api/v1/me` on initial anonymous page load.
+- **Room (`BP = 88`):** Only `paste-preventing-inputs` (Monaco Editor's internal hidden `textarea.inputarea` handles clipboard paste via custom JS) and `valid-source-maps` (production source maps are intentionally omitted on `monaco-editor-*.js`).
 
 ## 4. Runtime Performance & 6-Participant Concurrency (`test/e2e/perf-and-a11y.spec.ts`)
 
-- **Cold-cache room interactive (with deterministic `CollaborativeEditor` chunk gate verifying `editor-loading-fallback` renders before Monaco mounts):** `1761 ms`
+- **Cold-cache room interactive (with deterministic `CollaborativeEditor` chunk gate verifying `editor-loading-fallback` renders before Monaco mounts):** `813 ms`
 - **Layout stability (`PerformanceObserver` `layout-shift`):** `< 0.1` on `/`, `/dashboard`, and `/r/:slug` (`0.0190` on `/r/:slug`)
 - **6-Participant concurrent editing latency** (`1` Chromium Playwright editor + `5` concurrent headless `HocuspocusProvider` peers pushing periodic remote Yjs edits and awareness updates; `3` warmup + `30` measured keystrokes):
-  - `keydown -> modelCommit` (DOM `.view-lines` commit): `P50 = 11.3 ms`, `P95 = 13.8 ms`, `Max = 14.00 ms` (target `< 50 ms` P95)
-  - `keydown -> rAF paint`: `P50 = 24.4 ms`, `P95 = 26.5 ms`, `Max = 27.00 ms` (target `< 50 ms` P95)
+  - `keydown -> modelCommit` (DOM `.view-lines` commit): `P50 = 12.3 ms`, `P95 = 14.6 ms`, `Max = 15.30 ms` (target `< 50 ms` P95)
+  - `keydown -> rAF paint`: `P50 = 26.4 ms`, `P95 = 29.7 ms`, `Max = 31.60 ms` (target `< 50 ms` P95)
 
 ## 5. WCAG 2.1 AA Automated Audits (`@axe-core/playwright`)
 

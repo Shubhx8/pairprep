@@ -46,11 +46,15 @@ export async function attachVimMode(
       if (statusBarNode) {
         statusBarNode.textContent = "";
       }
-      editor.updateOptions({
-        cursorStyle: "line",
-        cursorWidth: 0,
-        cursorBlinking: "blink",
-      });
+      try {
+        editor.updateOptions({
+          cursorStyle: "line",
+          cursorWidth: 0,
+          cursorBlinking: "blink",
+        });
+      } catch {
+        // Ignore if Monaco is already disposed before delayed dynamic import cleanup
+      }
     },
   };
 }

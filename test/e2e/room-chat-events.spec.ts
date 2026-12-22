@@ -662,8 +662,16 @@ test.describe("Real Multi-Browser Acceptance: Room Events & Chat (T09 Phase D3)"
         timeout: 10000,
       });
 
-      // Initially Bob is editor
-      await expect(guestPage.getByTestId("participant-counts")).toHaveText(/2 members/i);
+      // Initially Bob is editor — wait until both Socket.IO connections reflect 2 online
+      // so Bob's room subscription is active before firing PATCH role change.
+      await expect(guestPage.getByTestId("participant-counts")).toHaveText(
+        /2 online.*2 members/i,
+        { timeout: 10000 }
+      );
+      await expect(hostPage.getByTestId("participant-counts")).toHaveText(
+        /2 online.*2 members/i,
+        { timeout: 10000 }
+      );
 
       // Fetch room details to find Bob's member ID
       const roomDetailsRes = await hostPage.request.get(`/api/v1/rooms/${slug}`, {

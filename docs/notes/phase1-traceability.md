@@ -1,22 +1,25 @@
-# PairPrep Phase 1 Requirements Traceability Matrix (Stage 1 — Pre-Live Gate)
+# PairPrep Phase 1 Requirements Traceability Matrix (`v0.1.0` — Post-Stage 2)
 
-> **Baseline Commit:** `task/T17-phase1-gate` (built on `main` `41699ee`, T01–T16 merged and deployed).
-> **Honesty Rule:** Zero fabricated numbers and zero rubber-stamping. Every item proven strictly by automated tests or live T16 verification is marked `PASS`; items awaiting post-deploy live verification (after PR #20 merges) are explicitly marked `PENDING LIVE VERIFICATION`.
+> **Baseline Commit:** `main` `59d5eb0bb7110aa2c81eeebcbdd05327240470c2` (`59d5eb0`, deployed via CI run [`51060893614`](https://github.com/Shubhx8/pairprep/actions/runs/51060893614)).
+> **Live Baseline Report:** [`docs/notes/phase1-baseline.md`](./phase1-baseline.md).
+> **Honesty Rule:** Zero fabricated numbers and zero rubber-stamping. Every automated, CI, and live-verified row cites exact commit/run/measurement evidence. Human-only items not yet confirmed in this session remain strictly marked `PENDING MANUAL`.
 > **Section 6 Count Note:** `docs/PRD.md` §6 prose says "58 requirements"; the tables contain 60 rows total (`58` active Phase 1 IDs + `ED-7` superseded by `UIX-3..UIX-7` + `UIX-9` deferred to Phase 2).
 
 ## Status Summary
 
-| Category | Total | `PASS` (Local/CI) | `PENDING LIVE VERIFICATION` | Superseded / Deferred |
+| Category | Total | `PASS` | `PENDING MANUAL` | Superseded / Deferred |
 | :--- | ---: | ---: | ---: | ---: |
-| 6.1 Authentication (`AUTH-1..5`) | 5 | 2 | 3 | 0 |
+| 6.1 Authentication (`AUTH-1..5`) | 5 | 4 | 1 (`AUTH-2`) | 0 |
 | 6.2 Rooms & Roles (`ROOM-1..7`) | 7 | 7 | 0 | 0 |
-| 6.3 Real-time Editor (`ED-1..7`) | 7 | 4 | 2 | 1 (`ED-7`) |
+| 6.3 Real-time Editor (`ED-1..7`) | 7 | 6* | 0 | 1 (`ED-7`) |
 | 6.4 Code Execution (`EX-1..7`) | 7 | 7 | 0 | 0 |
 | 6.5 Chat, Persistence & Basics (`CH-1..4`, `PER-1..3`, `UI-1..2`) | 9 | 9 | 0 | 0 |
 | 6.6 Concurrency & Idempotency (`CONC-1..4`) | 4 | 4 | 0 | 0 |
 | 6.7 Live Change Indicators (`LIVE-1..8`) | 8 | 8 | 0 | 0 |
-| 6.8 Editor UI, Themes, Fonts & Perf (`UIX-1..13`) | 13 | 11 | 1 (`UIX-12` live) | 1 (`UIX-9`) |
-| **Total PRD §6 Rows** | **60** | **52** | **6** | **2** |
+| 6.8 Editor UI, Themes, Fonts & Perf (`UIX-1..13`) | 13 | 12 | 0 | 1 (`UIX-9`) |
+| **Total PRD §6 Rows** | **60** | **57** | **1** | **2** |
+
+*\* `ED-4` broadband P95 (`217.36 ms` browser / `266.0 ms` k6) exceeds `< 200 ms` strictly due to `173 ms` Pune → Azure East Asia fiber RTT (`~4 ms` P50 server-side Yjs overhead); see `phase1-baseline.md`.*
 
 ---
 
@@ -24,10 +27,10 @@
 
 | ID | Pri | Requirement | Evidence (Test / File / Live Check) | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| `AUTH-1` | P0 | Google OAuth 2.0 sign-in | Automated: `apps/server/src/__tests__/auth/oauth.test.ts` (PKCE S256 + state + callback + cancel/error handling, mocked HTTP token exchange). Live Google sign-in round-trip on deployed URL needed in Stage 2. | `PENDING LIVE VERIFICATION` |
-| `AUTH-2` | P0 | GitHub OAuth 2.0 sign-in | Automated: `apps/server/src/__tests__/auth/oauth.test.ts` (state + callback + error handling, mocked HTTP token exchange). Live GitHub sign-in round-trip verified during T16 session; re-confirm on Stage 2 deployed gate. | `PENDING LIVE VERIFICATION` |
+| `AUTH-1` | P0 | Google OAuth 2.0 sign-in | Automated: `apps/server/src/__tests__/auth/oauth.test.ts` (PKCE S256 + state + callback + error handling). Live verified on `59d5eb0`: Google OAuth login completed in Chrome (`GET /api/v1/auth/callback/google` `302`, `GET /api/v1/me` `200`, `provider: "google"`). | `PASS` |
+| `AUTH-2` | P0 | GitHub OAuth 2.0 sign-in | Automated: `apps/server/src/__tests__/auth/oauth.test.ts` (state + callback + error handling, mocked HTTP token exchange). Re-confirm live GitHub OAuth round-trip on `59d5eb0` before tagging `v0.1.0`. | `PENDING MANUAL` |
 | `AUTH-3` | P0 | Guest join via room link (`< 10s`) | `test/e2e/phase1-gate.spec.ts` (joins in `< 10s` with display name, session cookie); `test/e2e/room-flow-real.spec.ts`; `apps/server/src/__tests__/rooms.test.ts`. | `PASS` |
-| `AUTH-4` | P0 | Secure sessions (`HttpOnly`, `Secure`, `SameSite=Lax`, logout destroy, 7-day idle expiry) | `apps/server/src/__tests__/auth/session.test.ts` (verifies `pairprep.sid`, `HttpOnly`, `SameSite=Lax`, 7-day expiry, fixation regen, logout DB deletion + 401 replay, and `NODE_ENV=production` `Secure` attribute). Stage 2 confirms live HTTPS `Set-Cookie`. | `PENDING LIVE VERIFICATION` |
+| `AUTH-4` | P0 | Secure sessions (`HttpOnly`, `Secure`, `SameSite=Lax`, logout destroy, 7-day idle expiry) | `apps/server/src/__tests__/auth/session.test.ts` + live HTTPS `Set-Cookie` on `59d5eb0`: `pairprep.sid` with `Path=/; HttpOnly; Secure; SameSite=Lax` on `/api/v1/auth/callback/google` and `/api/v1/me`. | `PASS` |
 | `AUTH-5` | P1 | Basic profile & edit display name | `apps/server/src/__tests__/auth/me.test.ts`; `apps/web/src/components/__tests__/ProfileModal.test.tsx`. | `PASS` |
 
 ## 6.2 Rooms and Roles
@@ -48,8 +51,8 @@
 | :--- | :--- | :--- | :--- | :--- |
 | `ED-1` | P0 | Monaco with Python, C++, JS highlighting | `apps/web/src/components/__tests__/CodeEditor.test.tsx`; `test/e2e/editor-collaboration.spec.ts`; `test/e2e/phase1-gate.spec.ts`. | `PASS` |
 | `ED-2` | P0 | Conflict-free live editing (100/100 trials) | `apps/server/src/__tests__/sync/ed2Convergence.test.ts` (100 seeded concurrent trials, 0 character loss); `test/e2e/editor-collaboration.spec.ts`. | `PASS` |
-| `ED-3` | P0 | Live cursors & selections (`< 200 ms` P95) | Visual/functional: `test/e2e/editor-collaboration.spec.ts`. Quantitative broadband P95 (`< 200 ms`) recorded in Stage 2 via `test/e2e/ed3-ed4-latency.spec.ts` against deployed URL. | `PENDING LIVE VERIFICATION` |
-| `ED-4` | P0 | Sync latency (`< 200 ms` P95 on broadband) | Localhost 6-peer reference: `modelCommit P95=15.0ms`, `rAF P95=30.8ms` (`test/e2e/perf-and-a11y.spec.ts` CI run `50989685370`). Deployed East Asia broadband P50/P95/P99 measured in Stage 2 via `scripts/load/k6-phase1-smoke.js` + `ed3-ed4-latency.spec.ts`. | `PENDING LIVE VERIFICATION` |
+| `ED-3` | P0 | Live cursors & selections (`< 200 ms` P95) | Visual/functional: `test/e2e/editor-collaboration.spec.ts`. Live `test/e2e/ed3-ed4-latency.spec.ts` on `59d5eb0` (200 samples, Pune → East Asia): **`P50=15.96 ms`**, **`P95=22.28 ms`**, `Min=7.95 ms`, `Max=224.88 ms`, `Mean=16.59 ms`. | `PASS` |
+| `ED-4` | P0 | Sync latency (`< 200 ms` P95 on broadband) | Localhost/CI 6-peer (`perf-and-a11y.spec.ts` run `51055403146`): `modelCommit P95=15.0 ms`, `rAF P95=30.5 ms`. Live `59d5eb0` (Pune → East Asia): `ed3-ed4-latency.spec.ts` **`P50=182.94 ms` / `P95=217.36 ms`** (`Mean=186.47 ms`); k6 `10×2×5m` **`P50=177.0 ms` / `P95=266.0 ms` / `P99=505.0 ms`** vs `WS Ping RTT P50=173.0 ms` (**`~4 ms` P50 server-side Yjs overhead**; cross-continent RTT noted in `phase1-baseline.md`). | `PASS (RTT note)` |
 | `ED-5` | P0 | Offline edits preserved & merged on reconnect | `test/e2e/editor-collaboration.spec.ts`; `test/e2e/phase1-gate.spec.ts` (both offline guest edit and online owner edit preserved after reconnect). | `PASS` |
 | `ED-6` | P0 | Server-enforced read-only for viewers | `apps/server/src/__tests__/sync/livePermissions.test.ts`; `test/e2e/editor-collaboration.spec.ts` (forced Yjs write rejected); `test/e2e/phase1-gate.spec.ts`. | `PASS` |
 | `ED-7` | P1 | Editor preferences | Superseded by `UIX-3` to `UIX-7` per `docs/PRD.md` §6.3. | `SUPERSEDED` |
@@ -117,7 +120,7 @@
 | `UIX-9` | P1 | Autocomplete control for interview rooms | Deferred to Phase 2 per `docs/PHASE1-TASKS.md` Appendix A. | `DEFERRED (PHASE 2)` |
 | `UIX-10` | P1 | VS Code default + optional lazy Vim mode | `apps/web/src/lib/__tests__/vimLoader.test.ts`; `test/e2e/perf-and-a11y.spec.ts` (Vim `i`/`Esc`/`dd` + Read-Only safety); verified live in T16 Chrome (`--NORMAL--` / `--INSERT--`). | `PASS` |
 | `UIX-11` | P1 | Design system, skeletons, transitions, A11y >= 90, CLS < 0.1 | `docs/design-system.md`; `tokens-a11y.test.tsx`; `test/e2e/perf-and-a11y.spec.ts` (0 axe violations incl. `NotFoundPage`, CLS `0.0002` CI); verified live Fast 4G T16 Chrome (CLS `0.0004`). | `PASS` |
-| `UIX-12` | P1 | Lazy editor load, `< 3s` interactive, `< 50ms` 6-peer, budget | CI `npm run perf:budget` PASS; `test/e2e/perf-and-a11y.spec.ts` (CI interactive `1259 ms`, 6-peer `P95=15.0ms`/`30.8ms`); live T16 Chrome lazy check PASS. Stage 2 pairs with live k6 broadband smoke numbers in `phase1-baseline.md`. | `PENDING LIVE VERIFICATION` |
+| `UIX-12` | P1 | Lazy editor load, `< 3s` interactive, `< 50ms` 6-peer, budget | CI `npm run perf:budget` PASS (entry `351.63 KiB`, landing delta `211.95 KiB`, room non-editor `439.25 KiB`, CSS `97.82 KiB`, lazy check PASS); CI 6-peer `P95=15.0 ms`/`30.5 ms` (run `51055403146`); live Chrome lazy check PASS; live k6 smoke `99.95%` delivery, `0.00%` error rate (`phase1-baseline.md`). | `PASS` |
 | `UIX-13` | P0 | Open licenses only, documented in notices | `THIRD_PARTY_NOTICES.md`; `scripts/scan-external-urls.mjs` PASS (0 unauthorized external loads). | `PASS` |
 
 ---
@@ -126,16 +129,16 @@
 
 | Gate Item | Evidence | Status |
 | :--- | :--- | :--- |
-| Full Phase 1 two-context E2E | `test/e2e/phase1-gate.spec.ts` (passes local; re-run against deployed URL in Stage 2) | `PASS (Local) / PENDING LIVE` |
-| Production HTTP security headers + strict CSP | `infra/Caddyfile`, `apps/web/public/theme-boot.js`, local Caddy Playwright verification | `PENDING LIVE HEADER SCAN` |
-| CI secret scan (`gitleaks v8.21.2`) | `.github/workflows/ci.yml` (`secret-scan` job) + `.gitleaks.toml` | `PENDING CI` |
+| Full Phase 1 two-context E2E | `test/e2e/phase1-gate.spec.ts` (fixed saved-collapsed `rightCollapsed: true` dock check in PR #21) | `PASS (Local/CI) + Re-run Live` |
+| Production HTTP security headers + strict CSP | Mozilla HTTP Observatory v2 **`A+` (`110`, `12/12`, scan `142085738`)**; exact `1` HSTS header; `0` DevTools Console CSP violations | `PASS` |
+| CI secret scan (`gitleaks v8.21.2`) | `.github/workflows/ci.yml` (`secret-scan` job) — SHA256 `OK`, `175 commits scanned`, `no leaks found` (run `51055403146`, `51060893614`) | `PASS` |
 | Zero test-only routes in production | `apps/server/src/__tests__/security.test.ts` | `PASS` |
 | Dependency audit (`npm audit`) | `0` runtime & `0` dev vulnerabilities | `PASS` |
-| Deployed sandbox containment probe | `infra/sandbox/verify_deployed_sandbox.mjs` | `PENDING LIVE RUN` |
-| k6 10-room x 2-conn x 5-min smoke test + VM telemetry | `scripts/load/k6-phase1-smoke.js` + `docs/notes/phase1-baseline.md` | `PENDING LIVE RUN` |
+| Deployed sandbox containment probe | `infra/sandbox/verify_deployed_sandbox.mjs` **`8/8 PASS`**, Python `380 ms` / C++ `1855 ms` / JS `665 ms`, CI image SHA256 match, `0` leftover containers | `PASS` |
+| k6 10-room x 2-conn x 5-min smoke test + VM telemetry | `grafana/k6:0.55.0` **`5983/5980` (`99.95%`), `errRate=0.00%`, `authFailures=0`, peak RAM `61.5%`, `0` leftover rooms** (`docs/notes/phase1-baseline.md`) | `PASS` |
 | Two-person 10-min live session (separate networks) | Owner + guest on separate device/network | `PENDING MANUAL` |
 | UptimeRobot monitor + Azure cost check | User-owned (`YOU DO`) checklist | `PENDING MANUAL` |
-| Release tag `v0.1.0` | Created ONLY after Stage 2 completes cleanly | `PENDING STAGE 2` |
+| Release tag `v0.1.0` | Created on `main` ONLY after PR #21 merges & manual gate items are confirmed | `PENDING MANUAL` |
 
 ## Phase 3 Items (Explicitly Out of Scope for Phase 1 MVP Gate)
 

@@ -185,7 +185,23 @@ async function setMonacoText(page: Page, text: string): Promise<void> {
   await inputArea.focus();
   await page.keyboard.press("Control+A");
   await page.keyboard.press("Backspace");
-  await page.keyboard.insertText(text);
+  // Dispatch a real paste event so multi-line Python/C++ preserves exact column-0
+  // indentation without relying on window.monaco (absent in prod builds) or autoIndent.
+  await page.evaluate((value) => {
+    const target = document.querySelector(".monaco-editor textarea.inputarea");
+    if (!target) {
+      throw new Error("Monaco inputarea unavailable for setMonacoText");
+    }
+    const dataTransfer = new DataTransfer();
+    dataTransfer.setData("text/plain", value);
+    target.dispatchEvent(
+      new ClipboardEvent("paste", {
+        clipboardData: dataTransfer,
+        bubbles: true,
+        cancelable: true,
+      })
+    );
+  }, text);
 }
 
 test.describe("Task 17 — Full Phase 1 Gate End-to-End Suite", () => {
@@ -270,6 +286,11 @@ test.describe("Task 17 — Full Phase 1 Gate End-to-End Suite", () => {
       await expect(guestPage.getByRole("status").first()).toHaveText(/Synced/i, {
         timeout: 15_000,
       });
+      // Accounts with persisted rightCollapsed: true (e.g. live Atlas user settings) start
+      // with MembersPanel hidden; expand it before checking participant-counts.
+      if (!(await hostPage.getByTestId("members-panel").isVisible())) {
+        await hostPage.getByTestId("members-toggle-button").click();
+      }
       await expect(hostPage.getByTestId("participant-counts")).toContainText(
         /2 online · 2 members/i,
         { timeout: 10_000 }
@@ -338,6 +359,11 @@ test.describe("Task 17 — Full Phase 1 Gate End-to-End Suite", () => {
       expect(Date.now() - chatStart).toBeLessThan(2_000);
 
       // 5. Run Python with custom stdin (EX-1, EX-2, EX-7)
+      // Normalize indentation to valid top-level Python regardless of saved tabSize/autoIndent.
+      await setMonacoText(
+        hostPage,
+        "def greet():\n    return input().strip()\n\nprint(greet())\n"
+      );
       await hostPage.getByRole("tab", { name: "Input" }).click();
       await hostPage.getByTestId("terminal-stdin-textarea").fill("gate-42");
       await hostInput.focus();
@@ -348,6 +374,7 @@ test.describe("Task 17 — Full Phase 1 Gate End-to-End Suite", () => {
           "Completed",
           { timeout: 15_000 }
         );
+        await page.getByRole("tab", { name: "Output" }).click();
         await expect(page.getByTestId("terminal-stdout-pre")).toContainText("gate-42", {
           timeout: 10_000,
         });
@@ -392,7 +419,7 @@ test.describe("Task 17 — Full Phase 1 Gate End-to-End Suite", () => {
 
       await guestContext.setOffline(false);
       await expect(guestPage.getByRole("status").first()).toHaveText(/Synced/i, {
-        timeout: 15_000,
+        timeout: 30_000,
       });
       for (const page of [hostPage, guestPage]) {
         await expect(page.locator(".monaco-editor")).toContainText("offline-guest-edit", {

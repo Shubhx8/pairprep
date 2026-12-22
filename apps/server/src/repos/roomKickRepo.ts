@@ -53,7 +53,7 @@ export class RoomKickRepo {
           reason,
         },
       },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: "after" }
     ).exec();
 
     return doc;

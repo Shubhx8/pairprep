@@ -228,6 +228,10 @@ export default function RoomPage() {
 
   const [unreadCount, setUnreadCount] = useState(0);
   const [sessionSeconds, setSessionSeconds] = useState<number | null>(null);
+  const [isConsoleExpanded, setIsConsoleExpanded] = useState(false);
+  const previousConsoleHeightPctRef = useRef<number>(
+    settings.layout.consoleHeightPct < 60 ? settings.layout.consoleHeightPct : 22
+  );
   const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
   const membersTriggerRef = useRef<HTMLButtonElement | null>(null);
   const chatTriggerRef = useRef<HTMLButtonElement | null>(null);
@@ -313,7 +317,14 @@ export default function RoomPage() {
         const collapsed = consolePct < 1;
         const patch: Partial<UserLayoutSettings> = { consoleCollapsed: collapsed };
         if (consolePct >= 12) {
-          patch.consoleHeightPct = Math.round(Math.min(65, Math.max(12, consolePct)));
+          const clamped = Math.round(Math.min(65, Math.max(12, consolePct)));
+          patch.consoleHeightPct = clamped;
+          if (clamped < 60) {
+            previousConsoleHeightPctRef.current = clamped;
+          }
+          setIsConsoleExpanded(clamped >= 60);
+        } else {
+          setIsConsoleExpanded(false);
         }
         updateLayout(patch);
       }
@@ -435,12 +446,49 @@ export default function RoomPage() {
       updateLayout({ consoleCollapsed: false });
     } else {
       consolePanelRef.current?.collapse();
+      setIsConsoleExpanded(false);
       updateLayout({ consoleCollapsed: true });
     }
   }, [isDesktop, settings.layout.consoleCollapsed, consolePanelRef, updateLayout]);
 
+  const handleToggleConsoleExpand = useCallback(() => {
+    if (!isDesktop) return;
+    if (isConsoleExpanded) {
+      const restorePct = Math.round(
+        Math.min(55, Math.max(12, previousConsoleHeightPctRef.current || 22))
+      );
+      if (consolePanelRef.current?.isCollapsed()) {
+        consolePanelRef.current.expand();
+      }
+      consolePanelRef.current?.resize(`${restorePct}%`);
+      setIsConsoleExpanded(false);
+      updateLayout({ consoleCollapsed: false, consoleHeightPct: restorePct });
+    } else {
+      const currentPct = settings.layout.consoleHeightPct;
+      if (currentPct >= 12 && currentPct < 60) {
+        previousConsoleHeightPctRef.current = currentPct;
+      } else {
+        previousConsoleHeightPctRef.current = 22;
+      }
+      if (consolePanelRef.current?.isCollapsed()) {
+        consolePanelRef.current.expand();
+      }
+      consolePanelRef.current?.resize("65%");
+      setIsConsoleExpanded(true);
+      updateLayout({ consoleCollapsed: false, consoleHeightPct: 65 });
+    }
+  }, [
+    isDesktop,
+    isConsoleExpanded,
+    settings.layout.consoleHeightPct,
+    consolePanelRef,
+    updateLayout,
+  ]);
+
   const handleResetLayout = useCallback(() => {
     resetLayout();
+    setIsConsoleExpanded(false);
+    previousConsoleHeightPctRef.current = 22;
     if (!isDesktop) {
       setMobileTab("editor");
     }
@@ -2095,6 +2143,8 @@ export default function RoomPage() {
                       onRun={(stdinVal) => void handleRunCode(stdinVal)}
                       onClear={handleClearConsole}
                       fillContainer={true}
+                      isExpanded={isConsoleExpanded}
+                      onToggleExpand={handleToggleConsoleExpand}
                     />
                   )}
                 </Panel>

@@ -241,7 +241,51 @@ describe("TerminalConsole component (T11)", () => {
 
     const container = screen.getByTestId("terminal-console");
     expect(container).toHaveClass("h-36");
-    fireEvent.click(screen.getByTestId("terminal-expand-button"));
+    const expandBtn = screen.getByTestId("terminal-expand-button");
+    expect(expandBtn).toHaveAttribute("aria-pressed", "false");
+    expect(expandBtn).toHaveAttribute("aria-label", "Expand Console Height");
+    fireEvent.click(expandBtn);
     expect(container).toHaveClass("h-64");
+    expect(expandBtn).toHaveAttribute("aria-pressed", "true");
+    expect(expandBtn).toHaveAttribute("aria-label", "Minimize Console Height");
+  });
+
+  it("supports controlled expand/minimize callback when fillContainer is true", () => {
+    const onToggleExpand = vi.fn();
+    const { rerender } = render(
+      <TerminalConsole
+        language="python"
+        fillContainer={true}
+        isExpanded={false}
+        onToggleExpand={onToggleExpand}
+      />
+    );
+
+    const container = screen.getByTestId("terminal-console");
+    expect(container).toHaveClass("h-full");
+
+    const expandBtn = screen.getByTestId("terminal-expand-button");
+    expect(expandBtn).toHaveAttribute("aria-pressed", "false");
+    expect(expandBtn).toHaveAttribute("aria-label", "Expand Console Height");
+    expect(expandBtn).toHaveAttribute("title", "Expand Console");
+
+    fireEvent.click(expandBtn);
+    expect(onToggleExpand).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <TerminalConsole
+        language="python"
+        fillContainer={true}
+        isExpanded={true}
+        onToggleExpand={onToggleExpand}
+      />
+    );
+
+    expect(expandBtn).toHaveAttribute("aria-pressed", "true");
+    expect(expandBtn).toHaveAttribute("aria-label", "Minimize Console Height");
+    expect(expandBtn).toHaveAttribute("title", "Minimize Console");
+
+    fireEvent.click(expandBtn);
+    expect(onToggleExpand).toHaveBeenCalledTimes(2);
   });
 });

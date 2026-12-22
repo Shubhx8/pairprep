@@ -168,7 +168,7 @@ export class RoomRepo {
     }
 
     return RoomModel.findOneAndUpdate({ slug, status: { $ne: "deleted" } }, updateOps, {
-      new: true,
+      returnDocument: "after",
     }).exec();
   }
 
@@ -206,7 +206,7 @@ export class RoomRepo {
         },
         $addToSet: { appliedOpIds: opId },
       },
-      { new: true }
+      { returnDocument: "after" }
     ).exec();
   }
 
@@ -223,7 +223,7 @@ export class RoomRepo {
       const room = await RoomModel.findOneAndUpdate(
         filter,
         { $inc: { messageSeq: 1 } },
-        { new: true }
+        { returnDocument: "after" }
       ).exec();
       if (!room) {
         throw new AppError(

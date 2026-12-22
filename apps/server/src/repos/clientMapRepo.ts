@@ -52,7 +52,7 @@ export class ClientMapRepo {
             connectedAt: new Date(),
           },
         },
-        { upsert: true, new: true }
+        { upsert: true, returnDocument: "after" }
       ).exec();
 
       if (doc && doc.actorId !== actorId) {

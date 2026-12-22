@@ -51,7 +51,7 @@ export class RoomMemberRepo {
         const updated = await RoomMemberModel.findOneAndUpdate(
           { roomId: data.roomId, memberId: data.memberId },
           updateOps,
-          { new: true }
+          { returnDocument: "after" }
         ).exec();
         return updated ?? existing;
       }
@@ -96,7 +96,7 @@ export class RoomMemberRepo {
           status: { $in: ["open", "live"] },
         },
         { $inc: { memberCount: 1 }, $set: { memberCountUpdatedAt: now } },
-        { new: true }
+        { returnDocument: "after" }
       ).exec();
 
       // 4. Fenced self-healing (> 60s)
@@ -133,7 +133,7 @@ export class RoomMemberRepo {
               {
                 $set: { memberCount: actualCount, memberCountUpdatedAt: new Date() },
               },
-              { new: true }
+              { returnDocument: "after" }
             ).exec();
 
             if (healed && healed.memberCount < 6) {
@@ -144,7 +144,7 @@ export class RoomMemberRepo {
                   status: { $in: ["open", "live"] },
                 },
                 { $inc: { memberCount: 1 }, $set: { memberCountUpdatedAt: new Date() } },
-                { new: true }
+                { returnDocument: "after" }
               ).exec();
             }
           }
@@ -294,7 +294,7 @@ export class RoomMemberRepo {
             $or: [{ roleVersion: currentVersion }, { roleVersion: { $exists: false } }],
           },
           updateOps,
-          { new: true }
+          { returnDocument: "after" }
         ).exec();
 
         if (updated) {
@@ -341,7 +341,7 @@ export class RoomMemberRepo {
       let member = await RoomMemberModel.findOneAndUpdate(
         { roomId, _id: memberDocId, tombstoneOpId: { $exists: false } },
         { $set: { tombstoneOpId: tombstoneMarker } },
-        { new: true }
+        { returnDocument: "after" }
       ).exec();
 
       if (!member) {
@@ -445,7 +445,7 @@ export class RoomMemberRepo {
       let member = await RoomMemberModel.findOneAndUpdate(
         { roomId, memberId, tombstoneOpId: { $exists: false } },
         { $set: { tombstoneOpId: effectiveOpId } },
-        { new: true }
+        { returnDocument: "after" }
       ).exec();
 
       if (!member) {

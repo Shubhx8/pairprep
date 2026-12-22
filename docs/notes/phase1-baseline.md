@@ -116,3 +116,16 @@ Status          : PASS
 - **`securityheaders.com` CLI `403`:** Cloudflare blocks automated `curl.exe` requests; Mozilla HTTP Observatory v2 API (`A+`, `110`, `12/12`) is used as the reproducible automated external check.
 - **Minor console preload warning:** Unused `/images/hero-terrain.webp` preload warning appears on non-landing routes (non-blocking UI polish backlog).
 - **Phase 3 Work (explicitly out of scope for `v0.1.0`):** `25-room / 50-connection / 10-min` full load test, `2-hour` soak test (`PERF-1`), Sentry error tracking + alert email test, automated MongoDB Atlas backup restore drill (`OPS-1`), owner metrics page (`MET-1`), and operational runbook (`DOC-5`).
+- **Minor UI Polish Backlog (non-blocking):** `TerminalConsole` expand/minimize button (`⤢`) toggles local `isExpanded` state while `RoomPage.tsx` passes `fillContainer={true}` inside `react-resizable-panels`; wire `isExpanded`/`onToggleExpand` to `consolePanelRef.current?.resize(...)` in the upcoming UI polish pass.
+
+## 8. Final Live Gate Verification & Monitoring (`2026-12-22` — `cf6663d`)
+
+- **PR #22 WAN Reconnect Fix (`cf6663d`, CI run [`51097342790`](https://github.com/Shubhx8/pairprep/actions/runs/51097342790)):**
+  - Live `phase1-gate.spec.ts` on `41e39f6` exposed a real `@hocuspocus/provider@4.7.1` async close race where `wsProvider.connect()` no-oped if `online` fired before the TCP close handshake completed, leaving React stuck on `"Reconnecting..."`.
+  - Fixed cleanly in `apps/web/src/hooks/useRoomSync.ts` (`pendingDisconnectClose` + `pendingReconnect` flags, spurious-`online` guard, flap/unmount safety) with 3 new deterministic Vitest tests (`116/116` files, `1139/1139` tests).
+  - Post-deploy live **`test/e2e/phase1-gate.spec.ts` on `cf6663d`:** **`1 passed` (`17.7s`), `1 skipped` (`ROOM-4` remote quota guard), `0` leftover throwaway rooms.**
+- **Manual Gate Checks (`PASS`):**
+  - **`AUTH-2` (Live GitHub OAuth):** signed in via GitHub on `pairprep-live.eastasia.cloudapp.azure.com/login`, landed on `/dashboard`; earlier Stage 2 session cookies rotated via logout.
+  - **10-Minute Live Two-Person Session (`2026-12-22`):** Host Windows Chrome (Wi-Fi) + Guest mobile/separate network; verified concurrent edits, live cursors/indicators, `Ctrl+J` chat, code execution (`367 ms`), brief network drop → automatic `Synced` recovery (PR #22), viewer demotion, end + reload persistence, and throwaway room cleanup. No blocking bugs (non-blocking `⤢` expand console wiring noted above).
+  - **UptimeRobot Monitor:** HTTPS monitor on `https://pairprep-live.eastasia.cloudapp.azure.com/healthz` every `5 min`, status **`Up`** (`100%`, `0` incidents, `733 ms` from Europe).
+  - **Azure Cost & Budget:** `Azure for Students` subscription, active **`student-credit-budget`** (`$100.00`, `10/1/2026 – 9/30/2028`), evaluated spend **`$7.64` (`7.64%`)**, Dec 2026 actual **`₹239.25`** (`Virtual Machines: ₹0.00`, `Storage: ₹0.00`, `Bandwidth: < ₹0.01`, `Virtual Network: ₹239.24`), forecast **`₹346.57`**, `No Alerts to display`. Tester feedback form ready.

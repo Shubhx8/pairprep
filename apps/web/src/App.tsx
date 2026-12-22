@@ -30,6 +30,7 @@ export function AppShellSkeleton() {
       aria-label="Loading workspace"
       className="min-h-screen bg-canvas text-text-primary flex flex-col"
     >
+      <span className="sr-only">Loading PairPrep...</span>
       <div className="h-14 border-b border-border-subtle bg-surface px-4 flex items-center justify-between">
         <div className="flex items-center gap-3">
           <Skeleton className="h-7 w-7 rounded-lg" />

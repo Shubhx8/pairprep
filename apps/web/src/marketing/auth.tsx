@@ -124,7 +124,7 @@ function TypedCode() {
                 {isCursor && (
                   <>
                     <span className="bg-success ml-px inline-block h-3.5 w-[2px] translate-y-0.5 animate-pulse" />
-                    <span className="bg-success text-primary absolute left-full top-full ml-1 whitespace-nowrap rounded px-1 text-[8px]">
+                    <span className="bg-success text-zinc-950 font-semibold absolute left-full top-full ml-1 whitespace-nowrap rounded px-1 text-[8px]">
                       Partner
                     </span>
                   </>

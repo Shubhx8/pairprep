@@ -404,7 +404,7 @@ function Hero() {
                       <span className="text-panel-muted">4</span> complement = target -
                       num
                       <span className="bg-dot-yellow ml-1 inline-block h-3 w-px animate-pulse align-middle" />
-                      <span className="bg-dot-yellow font-sans text-[9px] text-primary ml-1 rounded-sm px-1">
+                      <span className="bg-dot-yellow font-sans text-[9px] font-semibold text-zinc-950 ml-1 rounded-sm px-1">
                         Partner
                       </span>
                     </p>
@@ -414,7 +414,7 @@ function Hero() {
                     <p>
                       <span className="text-panel-muted">6</span> return
                       [seen[complement], i]
-                      <span className="bg-dot-red font-sans text-[9px] text-primary-foreground ml-1 rounded-sm px-1">
+                      <span className="bg-dot-red font-sans text-[9px] font-semibold text-white ml-1 rounded-sm px-1">
                         You
                       </span>
                     </p>

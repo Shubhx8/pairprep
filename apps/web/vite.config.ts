@@ -32,6 +32,9 @@ function siteUrlPlugin(): Plugin {
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), tailwindcss(), siteUrlPlugin()],
+  optimizeDeps: {
+    include: ["monaco-vim"],
+  },
   build: {
     manifest: true,
     rollupOptions: {

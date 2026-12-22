@@ -96,6 +96,7 @@ export const CommandPalette: FC = () => {
     commands,
     markTransferFocusOnClose,
     consumeTransferFocusOnClose,
+    consumeReturnFocusTarget,
   } = useCommandPalette();
 
   const [query, setQuery] = useState("");
@@ -122,17 +123,31 @@ export const CommandPalette: FC = () => {
     setActiveIndex(0);
   }, [query, isOpen]);
 
+  const wasOpenRef = useRef(false);
   useEffect(() => {
+    const wasOpen = wasOpenRef.current;
+    wasOpenRef.current = isOpen;
+
     if (!isOpen) {
       setQuery("");
       setActiveIndex(0);
+      if (wasOpen) {
+        if (consumeTransferFocusOnClose()) {
+          consumeReturnFocusTarget();
+          return;
+        }
+        const target = consumeReturnFocusTarget();
+        if (target && target.isConnected) {
+          target.focus({ preventScroll: true });
+        }
+      }
       return;
     }
     const raf = requestAnimationFrame(() => {
       inputRef.current?.focus();
     });
     return () => cancelAnimationFrame(raf);
-  }, [isOpen]);
+  }, [isOpen, consumeReturnFocusTarget, consumeTransferFocusOnClose]);
 
   const executeCommand = useCallback(
     (cmd: PaletteCommand | undefined) => {
@@ -199,9 +214,7 @@ export const CommandPalette: FC = () => {
           data-testid="command-palette"
           aria-describedby="command-palette-description"
           onCloseAutoFocus={(e) => {
-            if (consumeTransferFocusOnClose()) {
-              e.preventDefault();
-            }
+            e.preventDefault();
           }}
           className="fixed left-1/2 top-[14%] z-50 w-[calc(100vw-2rem)] max-w-xl -translate-x-1/2 bg-surface border border-border-subtle rounded-xl shadow-2xl overflow-hidden flex flex-col max-h-[70vh] focus:outline-none transition-[opacity,transform] duration-150 motion-reduce:duration-0"
         >

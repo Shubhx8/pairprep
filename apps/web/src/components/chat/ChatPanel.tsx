@@ -522,6 +522,7 @@ export function ChatPanel({
 
   return (
     <aside
+      id="chat-panel"
       ref={panelRef}
       aria-label="Room chat"
       onKeyDown={handleKeyDown}

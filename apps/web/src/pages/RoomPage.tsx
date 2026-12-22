@@ -1664,11 +1664,11 @@ export default function RoomPage() {
 
           <span className="h-4 w-px bg-border-subtle shrink-0" />
 
-          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
-            <h1 className="font-semibold text-sm sm:text-base text-text-primary truncate max-w-[100px] sm:max-w-xs md:max-w-md">
+          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
+            <h1 className="font-semibold text-sm sm:text-base text-text-primary truncate min-w-0 max-w-full sm:max-w-xs md:max-w-md">
               {fullRoom.title}
             </h1>
-            <span className="px-1.5 sm:px-2 py-0.5 rounded text-[10px] font-mono bg-surface-subtle border border-border-subtle text-text-secondary uppercase shrink-0">
+            <span className="hidden sm:inline-flex px-2 py-0.5 rounded text-[10px] font-mono bg-surface-subtle border border-border-subtle text-text-secondary uppercase shrink-0">
               {selectedLanguage ?? fullRoom.language}
             </span>
             <span
@@ -1714,7 +1714,7 @@ export default function RoomPage() {
               title="Toggle Problem Panel (Left)"
               data-testid="problem-toggle-button"
               className={cn(
-                "gap-1.5 h-7 px-1.5 sm:h-8 sm:px-2 text-xs font-medium transition-colors duration-150",
+                "hidden sm:inline-flex gap-1.5 h-8 px-2 text-xs font-medium transition-colors duration-150",
                 isProblemOpen
                   ? "bg-primary/15 text-primary border border-primary/30 hover:bg-primary/25 shadow-xs"
                   : "text-text-subtle hover:text-text-primary hover:bg-surface"
@@ -1730,9 +1730,8 @@ export default function RoomPage() {
               variant="ghost"
               size="sm"
               onClick={toggleMembers}
-              aria-label={`Toggle participants panel (${onlineCount} online)`}
               aria-expanded={isMembersOpen}
-              aria-controls="members-panel"
+              aria-controls={isMembersOpen ? "members-panel" : undefined}
               title="Toggle Participants Panel (Left) [Ctrl+B]"
               data-testid="members-toggle-button"
               className={cn(
@@ -1742,11 +1741,12 @@ export default function RoomPage() {
                   : "text-text-subtle hover:text-text-primary hover:bg-surface"
               )}
             >
-              <Users className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Members</span>
+              <Users className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="sr-only sm:not-sr-only">Members</span>{" "}
               <span className="px-1 sm:px-1.5 py-0.2 rounded-full bg-surface text-[10px] font-mono text-text-secondary border border-border-subtle">
                 {onlineCount}
               </span>
+              <span className="sr-only"> online — Toggle participants panel</span>
             </Button>
 
             {/* Toggle Chat Panel */}
@@ -1755,9 +1755,8 @@ export default function RoomPage() {
               variant="ghost"
               size="sm"
               onClick={toggleChat}
-              aria-label={`Toggle chat panel${unreadCount > 0 && !isChatOpen ? `, ${unreadCount} unread message${unreadCount === 1 ? "" : "s"}` : ""}`}
               aria-expanded={isChatOpen}
-              aria-controls="chat-panel"
+              aria-controls={isChatOpen ? "chat-panel" : undefined}
               title="Toggle Room Chat Panel (Right) [Ctrl+J]"
               data-testid="chat-trigger-button"
               className={cn(
@@ -1767,8 +1766,14 @@ export default function RoomPage() {
                   : "text-text-subtle hover:text-text-primary hover:bg-surface"
               )}
             >
-              <MessageSquare className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Chat</span>
+              <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="sr-only sm:not-sr-only">Chat</span>
+              <span className="sr-only">
+                {unreadCount > 0 && !isChatOpen
+                  ? `, ${unreadCount} unread message${unreadCount === 1 ? "" : "s"}`
+                  : ""}{" "}
+                — Toggle room chat panel
+              </span>
               <ChatUnreadBadge
                 count={unreadCount}
                 className="absolute -top-1.5 -right-1.5"
@@ -1872,7 +1877,7 @@ export default function RoomPage() {
                 setLeaveError(null);
                 setIsLeaveModalOpen(true);
               }}
-              className="gap-1.5 text-xs h-7 px-1.5 sm:h-8 sm:px-2.5 text-destructive border-destructive/30 hover:bg-destructive/10"
+              className="gap-1.5 text-xs h-7 px-1.5 sm:h-8 sm:px-2.5 text-destructive-text border-destructive/30 hover:bg-destructive/10"
               title="Leave Room"
               data-testid="leave-room-button"
             >
@@ -1916,7 +1921,7 @@ export default function RoomPage() {
                   setDeleteConfirmationInput("");
                   setIsDeleteModalOpen(true);
                 }}
-                className="gap-1.5 text-xs h-7 px-1.5 sm:h-8 sm:px-2.5 text-destructive border-destructive/30 hover:bg-destructive/10"
+                className="gap-1.5 text-xs h-7 px-1.5 sm:h-8 sm:px-2.5 text-destructive-text border-destructive/30 hover:bg-destructive/10"
                 title="Delete Room"
                 data-testid="delete-room-button"
               >
@@ -2512,7 +2517,7 @@ export default function RoomPage() {
         >
           <ModalContent data-testid="leave-room-modal" className="sm:max-w-md">
             <ModalHeader>
-              <div className="flex items-center gap-2 text-destructive">
+              <div className="flex items-center gap-2 text-destructive-text">
                 <AlertTriangle className="h-5 w-5 shrink-0" />
                 <ModalTitle>Leave Room</ModalTitle>
               </div>
@@ -2524,7 +2529,7 @@ export default function RoomPage() {
             {leaveError && (
               <p
                 data-testid="leave-error-message"
-                className="text-xs text-destructive bg-destructive/10 p-2 rounded border border-destructive/20 mt-2"
+                className="text-xs text-destructive-text bg-destructive/10 p-2 rounded border border-destructive/20 mt-2"
               >
                 {leaveError}
               </p>
@@ -2569,7 +2574,7 @@ export default function RoomPage() {
         >
           <ModalContent data-testid="end-session-modal" className="sm:max-w-md">
             <ModalHeader>
-              <div className="flex items-center gap-2 text-destructive">
+              <div className="flex items-center gap-2 text-destructive-text">
                 <AlertTriangle className="h-5 w-5 shrink-0" />
                 <ModalTitle>End Practice Session</ModalTitle>
               </div>
@@ -2581,7 +2586,7 @@ export default function RoomPage() {
             {endError && (
               <p
                 data-testid="end-error-message"
-                className="text-xs text-destructive bg-destructive/10 p-2 rounded border border-destructive/20 mt-2"
+                className="text-xs text-destructive-text bg-destructive/10 p-2 rounded border border-destructive/20 mt-2"
               >
                 {endError}
               </p>
@@ -2627,7 +2632,7 @@ export default function RoomPage() {
         >
           <ModalContent data-testid="delete-room-modal" className="sm:max-w-md">
             <ModalHeader>
-              <div className="flex items-center gap-2 text-destructive">
+              <div className="flex items-center gap-2 text-destructive-text">
                 <AlertTriangle className="h-5 w-5 shrink-0" />
                 <ModalTitle>Delete Room Permanently</ModalTitle>
               </div>
@@ -2664,7 +2669,7 @@ export default function RoomPage() {
             {deleteError && (
               <p
                 data-testid="delete-error-message"
-                className="text-xs text-destructive bg-destructive/10 p-2 rounded border border-destructive/20 mt-2"
+                className="text-xs text-destructive-text bg-destructive/10 p-2 rounded border border-destructive/20 mt-2"
               >
                 {deleteError}
               </p>

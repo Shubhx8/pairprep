@@ -464,7 +464,6 @@ export const CollaborativeEditor: FC<CollaborativeEditorProps> = ({
 
           {readOnly && (
             <span
-              role="badge"
               className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-mono bg-warning/10 text-warning border border-warning/30"
               title="You are currently viewing in read-only mode."
             >

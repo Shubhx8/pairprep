@@ -215,6 +215,7 @@ export function MembersPanel({
 
   return (
     <aside
+      id="members-panel"
       ref={panelRef}
       tabIndex={isMobileDrawer ? -1 : undefined}
       aria-label="Room participants"
@@ -278,12 +279,12 @@ export function MembersPanel({
 
       {/* Role Error Notification Banner */}
       {roleError && (
-        <div className="px-3 py-1.5 bg-destructive/10 border-b border-destructive/20 text-[11px] text-destructive flex items-center justify-between">
+        <div className="px-3 py-1.5 bg-destructive/10 border-b border-destructive/20 text-[11px] text-destructive-text flex items-center justify-between">
           <span>{roleError.message}</span>
           <button
             type="button"
             onClick={() => setRoleError(null)}
-            className="text-destructive hover:opacity-80 ml-2"
+            className="text-destructive-text hover:opacity-80 ml-2"
           >
             <X className="h-3 w-3" />
           </button>
@@ -339,6 +340,7 @@ export function MembersPanel({
                       {m.displayName.charAt(0).toUpperCase()}
                     </div>
                     <span
+                      role="img"
                       aria-label={statusLabel}
                       title={statusLabel}
                       className={cn(

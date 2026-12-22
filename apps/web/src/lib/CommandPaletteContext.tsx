@@ -45,6 +45,7 @@ export interface CommandPaletteContextValue {
   registerCommands: (scopeId: string, cmds: readonly PaletteCommand[]) => () => void;
   markTransferFocusOnClose: () => void;
   consumeTransferFocusOnClose: () => boolean;
+  consumeReturnFocusTarget: () => HTMLElement | null;
 }
 
 const CommandPaletteContext = createContext<CommandPaletteContextValue | null>(null);
@@ -66,21 +67,42 @@ export const CommandPaletteProvider: FC<{ children: ReactNode }> = ({ children }
   const [scopedCommands, setScopedCommands] = useState<
     Record<string, readonly PaletteCommand[]>
   >({});
+  const isOpenRef = useRef(false);
+  isOpenRef.current = isOpen;
   const transferFocusRef = useRef(false);
+  const returnFocusTargetRef = useRef<HTMLElement | null>(null);
+
+  const captureReturnFocus = useCallback(() => {
+    if (typeof document === "undefined") return;
+    const active = document.activeElement;
+    if (
+      active instanceof HTMLElement &&
+      active !== document.body &&
+      !active.closest("[data-testid='command-palette']")
+    ) {
+      returnFocusTargetRef.current = active;
+    }
+  }, []);
 
   const openPalette = useCallback(() => {
+    if (!isOpenRef.current) {
+      captureReturnFocus();
+    }
     setHasOpened(true);
     setIsOpen(true);
-  }, []);
+  }, [captureReturnFocus]);
 
   const closePalette = useCallback(() => {
     setIsOpen(false);
   }, []);
 
   const togglePalette = useCallback(() => {
+    if (!isOpenRef.current) {
+      captureReturnFocus();
+    }
     setHasOpened(true);
     setIsOpen((prev) => !prev);
-  }, []);
+  }, [captureReturnFocus]);
 
   const markTransferFocusOnClose = useCallback(() => {
     transferFocusRef.current = true;
@@ -90,6 +112,12 @@ export const CommandPaletteProvider: FC<{ children: ReactNode }> = ({ children }
     const val = transferFocusRef.current;
     transferFocusRef.current = false;
     return val;
+  }, []);
+
+  const consumeReturnFocusTarget = useCallback(() => {
+    const target = returnFocusTargetRef.current;
+    returnFocusTargetRef.current = null;
+    return target;
   }, []);
 
   const registerCommands = useCallback(
@@ -328,6 +356,7 @@ export const CommandPaletteProvider: FC<{ children: ReactNode }> = ({ children }
         registerCommands,
         markTransferFocusOnClose,
         consumeTransferFocusOnClose,
+        consumeReturnFocusTarget,
       }}
     >
       {children}
@@ -368,5 +397,6 @@ export function useCommandPalette(): CommandPaletteContextValue {
     registerCommands: () => () => {},
     markTransferFocusOnClose: () => {},
     consumeTransferFocusOnClose: () => false,
+    consumeReturnFocusTarget: () => null,
   };
 }

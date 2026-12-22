@@ -5,7 +5,15 @@
 {$SITE_ADDRESS:http://localhost} {
     encode gzip
 
-    # Security headers (HSTS in production only)
+    # Baseline security headers applied cleanly to every response
+    header {
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "DENY"
+        Permissions-Policy "camera=(), microphone=(), geolocation=()"
+        Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' ws: wss:; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+    }
+
+    # HSTS emitted once by Caddy in HTTPS production deployments
     @https {
         protocol https
     }
@@ -20,12 +28,25 @@
         Referrer-Policy "no-referrer"
     }
 
+    # Public routes use strict-origin-when-cross-origin (avoiding matcher-order overwrite)
+    @public_routes {
+        not path /r/* /dashboard /dashboard/*
+    }
+    header @public_routes Referrer-Policy "strict-origin-when-cross-origin"
+
     # Reverse proxy API, healthcheck, and real-time WebSocket routes to internal api service
+    # Strip duplicate security headers emitted by Express/Helmet so Caddy owns canonical values
     @api {
         path /api/* /healthz /socket.io/* /sync*
     }
     handle @api {
-        reverse_proxy api:3000
+        reverse_proxy api:3000 {
+            header_down -Strict-Transport-Security
+            header_down -X-Content-Type-Options
+            header_down -X-Frame-Options
+            header_down -Referrer-Policy
+            header_down -Content-Security-Policy-Report-Only
+        }
     }
 
     # Everything else is served as a static SPA with client-side routing fallback

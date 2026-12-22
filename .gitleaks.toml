@@ -1,0 +1,18 @@
+title = "PairPrep gitleaks configuration"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Documented deterministic test/example placeholder strings only (no blanket directory ignores)"
+regexTarget = "line"
+regexes = [
+  '''pairprep-resilience-secret-32chars''',
+  '''pairprep-compose-smoke-secret-32chars''',
+  '''pairprep-local-attack-test-secret-32c''',
+  '''e2e_stub_runner_secret_at_least_32_chars_long''',
+  '''test_e2e_secret_at_least_32_chars_long_for_security''',
+  '''abcdef1234567890abcdef1234567890abcdef12''',
+  '''e1a2b3c4-d5e6-4f7a-8b9c-0d1e2f3a4b5c''',
+  '''idem-key-12345''',
+]

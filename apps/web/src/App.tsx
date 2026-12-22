@@ -10,6 +10,7 @@ const LoginPage = lazy(() => import("./marketing/login.js"));
 const InterviewPage = lazy(() => import("./marketing/interview.js"));
 const DashboardPage = lazy(() => import("./pages/DashboardPage.js"));
 const RoomPage = lazy(() => import("./pages/RoomPage.js"));
+const NotFoundPage = lazy(() => import("./pages/NotFoundPage.js"));
 const PrivacyPage = lazy(() => import("./marketing/privacy.js"));
 const TermsPage = lazy(() => import("./marketing/terms.js"));
 const ContactPage = lazy(() => import("./marketing/contact.js"));
@@ -101,7 +102,7 @@ export default function App() {
                 <Route path="/privacy" element={<PrivacyPage />} />
                 <Route path="/terms" element={<TermsPage />} />
                 <Route path="/contact" element={<ContactPage />} />
-                <Route path="*" element={<Navigate to="/" replace />} />
+                <Route path="*" element={<NotFoundPage />} />
               </Routes>
             </Suspense>
           </BrowserRouter>

@@ -543,6 +543,17 @@ test.describe("T16 Polish, Command Palette, Vim, WCAG 2.1 AA & Performance", () 
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
       .analyze();
     expect(landingAxe.violations).toEqual([]);
+
+    // 1b. NotFoundPage (/this-route-does-not-exist) WCAG 2.1 AA (UI-2 / Q6)
+    await anonPage.goto(`${baseOrigin}/this-route-does-not-exist`);
+    await expect(anonPage.getByTestId("not-found-page")).toBeVisible({ timeout: 10_000 });
+    await expect(
+      anonPage.getByRole("heading", { name: /Page not found/i })
+    ).toBeVisible();
+    const notFoundAxe = await new AxeBuilder({ page: anonPage })
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+      .analyze();
+    expect(notFoundAxe.violations).toEqual([]);
     await anonCtx.close();
 
     // 2. Dashboard (/dashboard) & Room (/r/:slug) + Cold-Cache Editor Skeleton Gate

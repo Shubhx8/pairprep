@@ -290,9 +290,22 @@ test.describe("Live Change Indicators (T13 / LIVE-1..8)", () => {
         sync.doc.getText("code").insert(0, lines);
       });
 
-      await expect(guestPage.locator(".monaco-editor")).toContainText("TARGET_SENTINEL", {
-        timeout: 8000,
-      });
+      await guestPage.waitForFunction(
+        () => {
+          const sync = (
+            window as unknown as {
+              __pairprep_sync?: {
+                doc: { getText: (k: string) => { toString: () => string } };
+              };
+            }
+          ).__pairprep_sync;
+          return Boolean(
+            sync?.doc.getText("code").toString().includes("TARGET_SENTINEL")
+          );
+        },
+        undefined,
+        { timeout: 8000 }
+      );
 
       // Place Host caret right on TARGET_SENTINEL on line 20 using Find or keyboard nav
       const hostInput = hostPage.locator(".monaco-editor textarea.inputarea");

@@ -446,11 +446,26 @@ export default function RoomPage() {
     }
   }, [resetLayout, isDesktop]);
 
-  // Global workspace keyboard shortcuts (Ctrl+B, Ctrl+J) with safe input isolation
+  // Global workspace keyboard shortcuts (Ctrl+B, Ctrl+J, Ctrl+,)
+  // Allow Ctrl+B and Ctrl+J inside Monaco's editor textarea (.inputarea) so panel
+  // toggles match VS Code ergonomics, while still ignoring regular inputs/textareas.
   useEffect(() => {
     const handleGlobalShortcuts = (e: KeyboardEvent) => {
+      const isMod = e.ctrlKey || e.metaKey;
+      if (!isMod || e.shiftKey || e.altKey) {
+        return;
+      }
+
+      const keyLower = e.key.toLowerCase();
+      if (keyLower !== "b" && keyLower !== "j" && e.key !== ",") {
+        return;
+      }
+
       const target = e.target as HTMLElement | null;
-      if (target) {
+      const isMonacoEditorInput = Boolean(
+        target?.classList?.contains("inputarea") && target?.closest?.(".monaco-editor")
+      );
+      if (target && !isMonacoEditorInput) {
         const tagName = target.tagName;
         if (
           tagName === "INPUT" ||
@@ -460,23 +475,26 @@ export default function RoomPage() {
           Boolean(target.closest?.(".monaco-editor")) ||
           Boolean(target.closest?.("[role='textbox']"))
         ) {
-          return; // Never hijack typing or Monaco editor navigation
+          return; // Never hijack typing inside regular inputs, textareas, or Monaco widgets
         }
       }
 
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "b") {
+      if (keyLower === "b") {
         e.preventDefault();
+        e.stopPropagation();
         toggleMembers();
-      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "j") {
+      } else if (keyLower === "j") {
         e.preventDefault();
+        e.stopPropagation();
         toggleChat();
-      } else if ((e.ctrlKey || e.metaKey) && e.key === ",") {
+      } else if (e.key === "," && !isMonacoEditorInput) {
         e.preventDefault();
         openSettings();
       }
     };
-    window.addEventListener("keydown", handleGlobalShortcuts);
-    return () => window.removeEventListener("keydown", handleGlobalShortcuts);
+    window.addEventListener("keydown", handleGlobalShortcuts, { capture: true });
+    return () =>
+      window.removeEventListener("keydown", handleGlobalShortcuts, { capture: true });
   }, [toggleMembers, toggleChat, openSettings]);
   const [lifecycleNotice, setLifecycleNotice] = useState<{
     type: "removed" | "deleted" | "ended";

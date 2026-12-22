@@ -51,4 +51,21 @@
   } catch {
     // Fallback safely to default dark theme from CSS :root
   }
+
+  try {
+    // Fallback client-side route guard: noindex, nofollow on sensitive app paths
+    var path = window.location.pathname;
+    if (
+      path.indexOf("/r/") === 0 ||
+      path === "/dashboard" ||
+      path.indexOf("/dashboard/") === 0
+    ) {
+      var meta = document.createElement("meta");
+      meta.name = "robots";
+      meta.content = "noindex, nofollow";
+      document.head.appendChild(meta);
+    }
+  } catch {
+    // Ignore if document.head is unavailable
+  }
 })();

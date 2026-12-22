@@ -27,7 +27,7 @@ Click inside the Monaco editor first before testing. All 15 shortcuts below are 
 | Shortcut | Action | Scope |
 | --- | --- | --- |
 | `Ctrl+Enter` / `Cmd+Enter` | Run code in sandbox (`-editor.action.insertLineAfter` rule + `addCommand`) | `CollaborativeEditor` |
-| `Ctrl+B` / `Cmd+B` | Toggle Participants panel | `RoomPage` (outside inputs and `.monaco-editor`) |
-| `Ctrl+J` / `Cmd+J` | Toggle Chat panel | `RoomPage` (outside inputs and `.monaco-editor`) |
+| `Ctrl+B` / `Cmd+B` | Toggle Participants panel (overrides Monaco when editor textarea is focused; ignored in form inputs) | `RoomPage` |
+| `Ctrl+J` / `Cmd+J` | Toggle Chat panel (overrides Monaco Join Lines when editor textarea is focused; ignored in form inputs) | `RoomPage` |
 | `Tab` / `Shift+Tab` | Navigate pane separators (`[role="separator"]`), tabs, and status bar controls | `RoomPage` / `EditorStatusBar` |
 | `Escape` | Close open modals / shortcuts dialog / Monaco widgets | `RoomPage` / Monaco |

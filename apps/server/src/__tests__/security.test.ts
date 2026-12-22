@@ -4,6 +4,7 @@ import express from "express";
 import app from "../index.js";
 import { createRateLimiter } from "../middleware/rateLimiter.js";
 import { errorHandler } from "../middleware/errorHandler.js";
+import { setupTestDb, teardownTestDb } from "./db/testDb.js";
 
 describe("Security Headers, Limits & Rate Limiting (T01)", () => {
   it("security: sets standard helmet security headers and Content-Security-Policy-Report-Only", async () => {
@@ -97,5 +98,42 @@ describe("Security Headers, Limits & Rate Limiting (T01)", () => {
     expect(blockedRes.body.error).toBeDefined();
     expect(blockedRes.body.error.code).toBe("RATE_LIMIT_EXCEEDED");
     expect(blockedRes.body.error.requestId).toBeDefined();
+  });
+
+  it("routes: exposes zero test-only or debug routes in the production server", async () => {
+    const testPaths = [
+      "/api/test",
+      "/api/v1/test",
+      "/api/v1/__test__",
+      "/__test__",
+      "/debug",
+      "/api/debug",
+      "/api/v1/debug",
+      "/api/v1/auth/test-login",
+      "/api/v1/auth/dev-login",
+    ];
+
+    await setupTestDb("security_routes");
+    try {
+      for (const p of testPaths) {
+        const res = await request(app).get(p);
+        expect(res.status, `Expected 404 for ${p}`).toBe(404);
+        expect(res.body?.error?.code).toBe("NOT_FOUND");
+      }
+    } finally {
+      await teardownTestDb();
+    }
+
+    // Walk mounted Express router layers defensively for test/debug path fragments
+    const routerStack =
+      (
+        app as unknown as {
+          _router?: { stack?: Array<{ regexp?: RegExp; route?: { path?: string } }> };
+        }
+      )._router?.stack ?? [];
+    for (const layer of routerStack) {
+      const pathStr = layer.route?.path ?? layer.regexp?.source ?? "";
+      expect(pathStr).not.toMatch(/test-login|dev-login|__test__|\/debug/i);
+    }
   });
 });

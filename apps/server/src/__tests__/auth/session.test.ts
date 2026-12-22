@@ -3,7 +3,11 @@ import request from "supertest";
 import mongoose from "mongoose";
 import app from "../../index.js";
 import { setupTestDb, teardownTestDb, clearTestDb } from "../db/testDb.js";
-import { SESSION_COOKIE_NAME, getSessionStore } from "../../middleware/session.js";
+import {
+  SESSION_COOKIE_NAME,
+  createSessionMiddleware,
+  getSessionStore,
+} from "../../middleware/session.js";
 import { passport, configurePassport } from "../../auth/passport.js";
 import { config } from "../../config.js";
 import { authRateLimiter } from "../../middleware/authRateLimiter.js";
@@ -224,5 +228,37 @@ describe("Session Management & Security (T04 / PRD 6.1 AUTH-4)", () => {
 
     // Flush the Immediate callback scheduled by express-session's defer(next, err)
     await new Promise<void>((resolve) => setImmediate(resolve));
+  });
+
+  it("session: emits Secure cookie attribute when NODE_ENV=production over HTTPS proxy (AUTH-4)", async () => {
+    const express = (await import("express")).default;
+    const originalEnv = config.NODE_ENV;
+    try {
+      config.NODE_ENV = "production";
+      const prodApp = express();
+      prodApp.set("trust proxy", 1);
+      prodApp.use(createSessionMiddleware());
+      prodApp.get("/__session_check", (req, res) => {
+        (req.session as unknown as { touched?: boolean }).touched = true;
+        res.status(200).json({ ok: true });
+      });
+
+      const res = await request(prodApp)
+        .get("/__session_check")
+        .set("X-Forwarded-Proto", "https");
+
+      expect(res.status).toBe(200);
+      const setCookies = res.headers["set-cookie"];
+      expect(setCookies).toBeDefined();
+      const sidCookie = (Array.isArray(setCookies) ? setCookies : [setCookies]).find(
+        (c) => c.startsWith(`${SESSION_COOKIE_NAME}=`)
+      );
+      expect(sidCookie).toBeDefined();
+      expect(sidCookie).toContain("HttpOnly");
+      expect(sidCookie).toContain("Secure");
+      expect(sidCookie?.toLowerCase()).toContain("samesite=lax");
+    } finally {
+      config.NODE_ENV = originalEnv;
+    }
   });
 });

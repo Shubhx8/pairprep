@@ -44,25 +44,8 @@
       type="image/webp"
     />
 
-    <!-- Pre-paint theme & scale boot script (CSP script-src 'self' compliant, zero FOUC) -->
+    <!-- Pre-paint theme, scale, and robots guard (CSP script-src 'self' compliant, zero FOUC) -->
     <script src="/theme-boot.js"></script>
-
-    <!-- Fallback client-side route guard: noindex, nofollow on sensitive app paths -->
-    <script>
-      (function () {
-        var path = window.location.pathname;
-        if (
-          path.startsWith("/r/") ||
-          path === "/dashboard" ||
-          path.startsWith("/dashboard/")
-        ) {
-          var meta = document.createElement("meta");
-          meta.name = "robots";
-          meta.content = "noindex, nofollow";
-          document.head.appendChild(meta);
-        }
-      })();
-    </script>
   </head>
   <body class="bg-canvas text-text-primary min-h-screen">
     <div id="root"></div>

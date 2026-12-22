@@ -1,23 +1,4 @@
 /* global __ENV, console */
-// k6 Goja compatibility: install crypto.getRandomValues BEFORE Yjs/lib0 load
-import k6Crypto from "k6/crypto";
-
-if (typeof globalThis.crypto !== "object" || globalThis.crypto === null) {
-  globalThis.crypto = {};
-}
-if (typeof globalThis.crypto.getRandomValues !== "function") {
-  globalThis.crypto.getRandomValues = function getRandomValues(typedArray) {
-    const bytes = new Uint8Array(k6Crypto.randomBytes(typedArray.byteLength));
-    const view = new Uint8Array(
-      typedArray.buffer,
-      typedArray.byteOffset,
-      typedArray.byteLength
-    );
-    view.set(bytes);
-    return typedArray;
-  };
-}
-
 import http from "k6/http";
 import ws from "k6/ws";
 import exec from "k6/execution";
@@ -86,6 +67,7 @@ const authFailures = new Counter("pairprep_auth_failures");
 export const options = {
   setupTimeout: "120s",
   teardownTimeout: "120s",
+  summaryTrendStats: ["avg", "min", "med", "max", "p(90)", "p(95)", "p(99)"],
   scenarios: {
     smoke_ws: {
       executor: "per-vu-iterations",

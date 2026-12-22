@@ -10,7 +10,6 @@
         X-Content-Type-Options "nosniff"
         X-Frame-Options "DENY"
         Permissions-Policy "camera=(), microphone=(), geolocation=()"
-        Referrer-Policy "strict-origin-when-cross-origin"
         Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' ws: wss:; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
     }
 
@@ -28,6 +27,12 @@
         X-Robots-Tag "noindex, nofollow"
         Referrer-Policy "no-referrer"
     }
+
+    # Public routes use strict-origin-when-cross-origin (avoiding matcher-order overwrite)
+    @public_routes {
+        not path /r/* /dashboard /dashboard/*
+    }
+    header @public_routes Referrer-Policy "strict-origin-when-cross-origin"
 
     # Reverse proxy API, healthcheck, and real-time WebSocket routes to internal api service
     # Strip duplicate security headers emitted by Express/Helmet so Caddy owns canonical values

@@ -1,10 +1,27 @@
-// Generated from k6-phase1-smoke.src.mjs via build-k6-bundle.mjs — do not edit directly.
+// Generated from k6-phase1-smoke.src.mjs + k6-polyfill.mjs via build-k6-bundle.mjs — do not edit directly.
 var __defProp = Object.defineProperty;
 var __defNormalProp = (obj, key, value) => key in obj ? __defProp(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
 var __publicField = (obj, key, value) => __defNormalProp(obj, typeof key !== "symbol" ? key + "" : key, value);
 
-// scripts/load/k6-phase1-smoke.src.mjs
+// scripts/load/k6-polyfill.mjs
 import k6Crypto from "k6/crypto";
+if (typeof globalThis.crypto !== "object" || globalThis.crypto === null) {
+  globalThis.crypto = {};
+}
+if (typeof globalThis.crypto.getRandomValues !== "function") {
+  globalThis.crypto.getRandomValues = function getRandomValues2(typedArray) {
+    const bytes = new Uint8Array(k6Crypto.randomBytes(typedArray.byteLength));
+    const view = new Uint8Array(
+      typedArray.buffer,
+      typedArray.byteOffset,
+      typedArray.byteLength
+    );
+    view.set(bytes);
+    return typedArray;
+  };
+}
+
+// scripts/load/k6-phase1-smoke.src.mjs
 import http from "k6/http";
 import ws from "k6/ws";
 import exec from "k6/execution";
@@ -8467,21 +8484,6 @@ var readSyncMessage = (decoder, encoder, doc2, transactionOrigin, errorHandler) 
 };
 
 // scripts/load/k6-phase1-smoke.src.mjs
-if (typeof globalThis.crypto !== "object" || globalThis.crypto === null) {
-  globalThis.crypto = {};
-}
-if (typeof globalThis.crypto.getRandomValues !== "function") {
-  globalThis.crypto.getRandomValues = function getRandomValues2(typedArray) {
-    const bytes = new Uint8Array(k6Crypto.randomBytes(typedArray.byteLength));
-    const view = new Uint8Array(
-      typedArray.buffer,
-      typedArray.byteOffset,
-      typedArray.byteLength
-    );
-    view.set(bytes);
-    return typedArray;
-  };
-}
 var BASE_URL = (__ENV.BASE_URL || "http://host.docker.internal:3001").replace(
   /\/+$/,
   ""
@@ -8518,6 +8520,7 @@ var authFailures = new Counter("pairprep_auth_failures");
 var options = {
   setupTimeout: "120s",
   teardownTimeout: "120s",
+  summaryTrendStats: ["avg", "min", "med", "max", "p(90)", "p(95)", "p(99)"],
   scenarios: {
     smoke_ws: {
       executor: "per-vu-iterations",

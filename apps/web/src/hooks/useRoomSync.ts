@@ -92,6 +92,38 @@ export function useRoomSync(options: UseRoomSyncOptions): UseRoomSyncResult {
     let isCurrent = true;
     let hasConnectedOnce = false;
     let browserOffline = typeof navigator !== "undefined" && !navigator.onLine;
+    // Track async close handshakes initiated by handleOffline() so a fast online
+    // event never loses the reconnect when HocuspocusProviderWebsocket.connect()
+    // no-ops while status is still Connected/Connecting.
+    let pendingDisconnectClose = false;
+    let pendingReconnect = false;
+
+    const getWsProvider = () =>
+      customWsProvider || activeProvider?.configuration?.websocketProvider;
+
+    const invokeWsConnect = () => {
+      const wsProvider = getWsProvider();
+      if (typeof wsProvider?.connect === "function") {
+        void wsProvider.connect();
+      } else if (typeof activeProvider?.connect === "function") {
+        void activeProvider.connect();
+      }
+    };
+
+    const invokeWsDisconnect = () => {
+      const wsProvider = getWsProvider();
+      const wsStatus = wsProvider?.status;
+      if (wsStatus !== WebSocketStatus.Disconnected) {
+        pendingDisconnectClose = true;
+      }
+      if (typeof wsProvider?.disconnect === "function") {
+        wsProvider.disconnect();
+      } else if (typeof activeProvider?.disconnect === "function") {
+        activeProvider.disconnect();
+      } else {
+        pendingDisconnectClose = false;
+      }
+    };
 
     setStatus(browserOffline ? "offline" : "connecting");
     setIsSynced(false);
@@ -121,24 +153,32 @@ export function useRoomSync(options: UseRoomSyncOptions): UseRoomSyncResult {
           if (!isCurrent) return;
 
           if (browserOffline) {
+            if (wsStatus === WebSocketStatus.Disconnected) {
+              pendingDisconnectClose = false;
+            }
             setStatus("offline");
             setIsSynced(false);
             if (wsStatus === WebSocketStatus.Connected) {
-              const wsProvider =
-                customWsProvider || activeProvider?.configuration.websocketProvider;
-              if (typeof wsProvider?.disconnect === "function") {
-                wsProvider.disconnect();
-              }
+              invokeWsDisconnect();
             }
             return;
           }
 
           if (wsStatus === WebSocketStatus.Connected) {
             hasConnectedOnce = true;
+            pendingDisconnectClose = false;
+            pendingReconnect = false;
             setStatus("connected");
           } else if (wsStatus === WebSocketStatus.Connecting) {
             setStatus(hasConnectedOnce ? "reconnecting" : "connecting");
           } else if (wsStatus === WebSocketStatus.Disconnected) {
+            pendingDisconnectClose = false;
+            if (pendingReconnect) {
+              pendingReconnect = false;
+              setStatus(hasConnectedOnce ? "reconnecting" : "connecting");
+              invokeWsConnect();
+              return;
+            }
             if (hasConnectedOnce) {
               setStatus("reconnecting");
             } else {
@@ -182,11 +222,7 @@ export function useRoomSync(options: UseRoomSyncOptions): UseRoomSyncResult {
       }
 
       if (browserOffline) {
-        const wsProvider =
-          customWsProvider || activeProvider.configuration.websocketProvider;
-        if (typeof wsProvider?.disconnect === "function") {
-          wsProvider.disconnect();
-        }
+        invokeWsDisconnect();
       }
 
       setDoc(activeDoc);
@@ -223,32 +259,44 @@ export function useRoomSync(options: UseRoomSyncOptions): UseRoomSyncResult {
 
     const handleOnline = () => {
       if (!isCurrent) return;
+      const wsProvider = getWsProvider();
+      const wsStatus = wsProvider?.status;
+
+      // Ignore spurious online events while the socket is already healthy and
+      // we never initiated a disconnect (avoids stranding UI on "reconnecting").
+      if (
+        !browserOffline &&
+        !pendingDisconnectClose &&
+        !pendingReconnect &&
+        wsStatus === WebSocketStatus.Connected
+      ) {
+        return;
+      }
+
       browserOffline = false;
       setIsSynced(false);
       setStatus(hasConnectedOnce ? "reconnecting" : "connecting");
 
-      const wsProvider =
-        customWsProvider || activeProvider?.configuration?.websocketProvider;
-      if (typeof wsProvider?.connect === "function") {
-        void wsProvider.connect();
-      } else if (typeof activeProvider?.connect === "function") {
-        void activeProvider.connect();
+      if (pendingDisconnectClose && wsStatus !== WebSocketStatus.Disconnected) {
+        // Close handshake is still in flight; remember to reconnect immediately
+        // when onStatus(Disconnected) arrives (even if connect() below no-ops).
+        pendingReconnect = true;
+      } else {
+        pendingDisconnectClose = false;
+        pendingReconnect = false;
       }
+
+      invokeWsConnect();
     };
 
     const handleOffline = () => {
       if (!isCurrent) return;
       browserOffline = true;
+      pendingReconnect = false;
       setIsSynced(false);
       setStatus("offline");
 
-      const wsProvider =
-        customWsProvider || activeProvider?.configuration?.websocketProvider;
-      if (typeof wsProvider?.disconnect === "function") {
-        wsProvider.disconnect();
-      } else if (typeof activeProvider?.disconnect === "function") {
-        activeProvider.disconnect();
-      }
+      invokeWsDisconnect();
     };
 
     if (typeof window !== "undefined") {
@@ -258,6 +306,8 @@ export function useRoomSync(options: UseRoomSyncOptions): UseRoomSyncResult {
 
     return () => {
       isCurrent = false;
+      pendingReconnect = false;
+      pendingDisconnectClose = false;
 
       if (typeof window !== "undefined") {
         window.removeEventListener("online", handleOnline);

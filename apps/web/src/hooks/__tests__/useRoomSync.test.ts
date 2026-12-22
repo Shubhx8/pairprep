@@ -890,5 +890,143 @@ describe("useRoomSync hook", () => {
       expect(result.current.status).toBe("connected");
       expect(result.current.isSynced).toBe(true);
     });
+
+    it("reconnects cleanly when online fires before async disconnect close finishes (WAN race)", () => {
+      const { result } = renderHook(() =>
+        useRoomSync({ roomId: validRoomId, enabled: true })
+      );
+
+      const provider = mockInstances[0]!;
+      const ws = provider.configuration.websocketProvider!;
+      let connectCalls = 0;
+
+      // Mirror real @hocuspocus/provider@4.7.1: disconnect() leaves status=Connected
+      // asynchronously until close arrives, and connect() no-ops while Connected.
+      ws.disconnect = () => {
+        // intentionally keep ws.status === WebSocketStatus.Connected until delayed close
+      };
+      ws.connect = () => {
+        if (ws.status === WebSocketStatus.Connected) {
+          return;
+        }
+        connectCalls++;
+        ws.status = WebSocketStatus.Connecting;
+      };
+
+      act(() => {
+        provider.simulateStatus(WebSocketStatus.Connected);
+        provider.simulateSynced(true);
+      });
+
+      expect(result.current.status).toBe("connected");
+      expect(result.current.isSynced).toBe(true);
+
+      // 1. Offline starts async close (status stays Connected for now)
+      act(() => {
+        window.dispatchEvent(new Event("offline"));
+      });
+      expect(result.current.status).toBe("offline");
+      expect(result.current.isSynced).toBe(false);
+
+      // 2. Online arrives BEFORE TCP close completes; connect() no-ops while Connected
+      act(() => {
+        window.dispatchEvent(new Event("online"));
+      });
+      expect(connectCalls).toBe(0);
+      expect(result.current.status).toBe("reconnecting");
+      expect(result.current.isSynced).toBe(false);
+
+      // 3. Delayed close finally fires -> hook immediately reconnects & returns to Synced
+      act(() => {
+        provider.simulateStatus(WebSocketStatus.Disconnected);
+      });
+      expect(connectCalls).toBe(1);
+
+      act(() => {
+        provider.simulateStatus(WebSocketStatus.Connected);
+        provider.simulateSynced(true);
+      });
+      expect(result.current.status).toBe("connected");
+      expect(result.current.isSynced).toBe(true);
+    });
+
+    it("ignores spurious online events while socket is already connected and synced", () => {
+      const { result } = renderHook(() =>
+        useRoomSync({ roomId: validRoomId, enabled: true })
+      );
+
+      const provider = mockInstances[0]!;
+      act(() => {
+        provider.simulateStatus(WebSocketStatus.Connected);
+        provider.simulateSynced(true);
+      });
+
+      expect(result.current.status).toBe("connected");
+      expect(result.current.isSynced).toBe(true);
+
+      // Spurious online event without any prior offline/disconnect
+      act(() => {
+        window.dispatchEvent(new Event("online"));
+      });
+
+      expect(provider.internalWsConnectCallCount).toBe(0);
+      expect(result.current.status).toBe("connected");
+      expect(result.current.isSynced).toBe(true);
+    });
+
+    it("handles rapid offline/online flapping and unmount teardown without spurious reconnects", () => {
+      const { result, unmount } = renderHook(() =>
+        useRoomSync({ roomId: validRoomId, enabled: true })
+      );
+
+      const provider = mockInstances[0]!;
+      const ws = provider.configuration.websocketProvider!;
+      let connectCalls = 0;
+
+      ws.disconnect = () => {
+        // delayed close — status remains Connected
+      };
+      ws.connect = () => {
+        if (ws.status === WebSocketStatus.Connected) return;
+        connectCalls++;
+        ws.status = WebSocketStatus.Connecting;
+      };
+
+      act(() => {
+        provider.simulateStatus(WebSocketStatus.Connected);
+        provider.simulateSynced(true);
+      });
+
+      // Flap: offline -> online -> offline (while close still pending)
+      act(() => {
+        window.dispatchEvent(new Event("offline"));
+        window.dispatchEvent(new Event("online"));
+        window.dispatchEvent(new Event("offline"));
+      });
+      expect(result.current.status).toBe("offline");
+
+      // Delayed close arrives while STILL offline -> must NOT reconnect
+      act(() => {
+        provider.simulateStatus(WebSocketStatus.Disconnected);
+      });
+      expect(connectCalls).toBe(0);
+      expect(result.current.status).toBe("offline");
+
+      // Next online connects cleanly once
+      act(() => {
+        window.dispatchEvent(new Event("online"));
+      });
+      expect(connectCalls).toBe(1);
+      expect(result.current.status).toBe("reconnecting");
+
+      // Unmount tears down listeners so subsequent events do nothing
+      unmount();
+      act(() => {
+        window.dispatchEvent(new Event("online"));
+        window.dispatchEvent(new Event("offline"));
+        provider.simulateStatus(WebSocketStatus.Disconnected);
+      });
+      expect(connectCalls).toBe(1);
+    });
   });
 });

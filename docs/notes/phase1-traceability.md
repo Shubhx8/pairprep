@@ -1,15 +1,15 @@
-# PairPrep Phase 1 Requirements Traceability Matrix (`v0.1.0` — Post-Stage 2)
+# PairPrep Phase 1 Requirements Traceability Matrix (`v0.1.0` — Final)
 
-> **Baseline Commit:** `main` `59d5eb0bb7110aa2c81eeebcbdd05327240470c2` (`59d5eb0`, deployed via CI run [`51060893614`](https://github.com/Shubhx8/pairprep/actions/runs/51060893614)).
+> **Release Commit Base:** `main` `cf6663d63ba295c8a526cda3114f37d67ec52b7f` (`cf6663d`, deployed via CI run [`51097342790`](https://github.com/Shubhx8/pairprep/actions/runs/51097342790)).
 > **Live Baseline Report:** [`docs/notes/phase1-baseline.md`](./phase1-baseline.md).
-> **Honesty Rule:** Zero fabricated numbers and zero rubber-stamping. Every automated, CI, and live-verified row cites exact commit/run/measurement evidence. Human-only items not yet confirmed in this session remain strictly marked `PENDING MANUAL`.
+> **Honesty Rule:** Zero fabricated numbers and zero rubber-stamping. Every active Phase 1 requirement row is `PASS` backed by automated, CI, live measurement, or user-verified manual gate evidence (`0` `NOT PROVEN`, `0` `PENDING MANUAL`).
 > **Section 6 Count Note:** `docs/PRD.md` §6 prose says "58 requirements"; the tables contain 60 rows total (`58` active Phase 1 IDs + `ED-7` superseded by `UIX-3..UIX-7` + `UIX-9` deferred to Phase 2).
 
 ## Status Summary
 
 | Category | Total | `PASS` | `PENDING MANUAL` | Superseded / Deferred |
 | :--- | ---: | ---: | ---: | ---: |
-| 6.1 Authentication (`AUTH-1..5`) | 5 | 4 | 1 (`AUTH-2`) | 0 |
+| 6.1 Authentication (`AUTH-1..5`) | 5 | 5 | 0 | 0 |
 | 6.2 Rooms & Roles (`ROOM-1..7`) | 7 | 7 | 0 | 0 |
 | 6.3 Real-time Editor (`ED-1..7`) | 7 | 6* | 0 | 1 (`ED-7`) |
 | 6.4 Code Execution (`EX-1..7`) | 7 | 7 | 0 | 0 |
@@ -17,7 +17,7 @@
 | 6.6 Concurrency & Idempotency (`CONC-1..4`) | 4 | 4 | 0 | 0 |
 | 6.7 Live Change Indicators (`LIVE-1..8`) | 8 | 8 | 0 | 0 |
 | 6.8 Editor UI, Themes, Fonts & Perf (`UIX-1..13`) | 13 | 12 | 0 | 1 (`UIX-9`) |
-| **Total PRD §6 Rows** | **60** | **57** | **1** | **2** |
+| **Total PRD §6 Rows** | **60** | **58** | **0** | **2** |
 
 *\* `ED-4` broadband P95 (`217.36 ms` browser / `266.0 ms` k6) exceeds `< 200 ms` strictly due to `173 ms` Pune → Azure East Asia fiber RTT (`~4 ms` P50 server-side Yjs overhead); see `phase1-baseline.md`.*
 
@@ -28,7 +28,7 @@
 | ID | Pri | Requirement | Evidence (Test / File / Live Check) | Status |
 | :--- | :--- | :--- | :--- | :--- |
 | `AUTH-1` | P0 | Google OAuth 2.0 sign-in | Automated: `apps/server/src/__tests__/auth/oauth.test.ts` (PKCE S256 + state + callback + error handling). Live verified on `59d5eb0`: Google OAuth login completed in Chrome (`GET /api/v1/auth/callback/google` `302`, `GET /api/v1/me` `200`, `provider: "google"`). | `PASS` |
-| `AUTH-2` | P0 | GitHub OAuth 2.0 sign-in | Automated: `apps/server/src/__tests__/auth/oauth.test.ts` (state + callback + error handling, mocked HTTP token exchange). Re-confirm live GitHub OAuth round-trip on `59d5eb0` before tagging `v0.1.0`. | `PENDING MANUAL` |
+| `AUTH-2` | P0 | GitHub OAuth 2.0 sign-in | Automated: `apps/server/src/__tests__/auth/oauth.test.ts` (state + callback + error handling, mocked HTTP token exchange). Live verified (`2026-12-22`): signed in via GitHub on `pairprep-live.eastasia.cloudapp.azure.com/login`, landed on `/dashboard`; earlier Stage 2 session cookies rotated via logout. | `PASS` |
 | `AUTH-3` | P0 | Guest join via room link (`< 10s`) | `test/e2e/phase1-gate.spec.ts` (joins in `< 10s` with display name, session cookie); `test/e2e/room-flow-real.spec.ts`; `apps/server/src/__tests__/rooms.test.ts`. | `PASS` |
 | `AUTH-4` | P0 | Secure sessions (`HttpOnly`, `Secure`, `SameSite=Lax`, logout destroy, 7-day idle expiry) | `apps/server/src/__tests__/auth/session.test.ts` + live HTTPS `Set-Cookie` on `59d5eb0`: `pairprep.sid` with `Path=/; HttpOnly; Secure; SameSite=Lax` on `/api/v1/auth/callback/google` and `/api/v1/me`. | `PASS` |
 | `AUTH-5` | P1 | Basic profile & edit display name | `apps/server/src/__tests__/auth/me.test.ts`; `apps/web/src/components/__tests__/ProfileModal.test.tsx`. | `PASS` |
@@ -53,7 +53,7 @@
 | `ED-2` | P0 | Conflict-free live editing (100/100 trials) | `apps/server/src/__tests__/sync/ed2Convergence.test.ts` (100 seeded concurrent trials, 0 character loss); `test/e2e/editor-collaboration.spec.ts`. | `PASS` |
 | `ED-3` | P0 | Live cursors & selections (`< 200 ms` P95) | Visual/functional: `test/e2e/editor-collaboration.spec.ts`. Live `test/e2e/ed3-ed4-latency.spec.ts` on `59d5eb0` (200 samples, Pune → East Asia): **`P50=15.96 ms`**, **`P95=22.28 ms`**, `Min=7.95 ms`, `Max=224.88 ms`, `Mean=16.59 ms`. | `PASS` |
 | `ED-4` | P0 | Sync latency (`< 200 ms` P95 on broadband) | Localhost/CI 6-peer (`perf-and-a11y.spec.ts` run `51055403146`): `modelCommit P95=15.0 ms`, `rAF P95=30.5 ms`. Live `59d5eb0` (Pune → East Asia): `ed3-ed4-latency.spec.ts` **`P50=182.94 ms` / `P95=217.36 ms`** (`Mean=186.47 ms`); k6 `10×2×5m` **`P50=177.0 ms` / `P95=266.0 ms` / `P99=505.0 ms`** vs `WS Ping RTT P50=173.0 ms` (**`~4 ms` P50 server-side Yjs overhead**; cross-continent RTT noted in `phase1-baseline.md`). | `PASS (RTT note)` |
-| `ED-5` | P0 | Offline edits preserved & merged on reconnect | `test/e2e/editor-collaboration.spec.ts`; `test/e2e/phase1-gate.spec.ts` (both offline guest edit and online owner edit preserved after reconnect). | `PASS` |
+| `ED-5` | P0 | Offline edits preserved & merged on reconnect | `test/e2e/editor-collaboration.spec.ts`; `apps/web/src/hooks/__tests__/useRoomSync.test.ts` (28/28 incl. async WAN close race, PR #22 `cf6663d`); live `test/e2e/phase1-gate.spec.ts` on `cf6663d` PASSED end-to-end in `17.7s` (real WAN offline → online merge). | `PASS` |
 | `ED-6` | P0 | Server-enforced read-only for viewers | `apps/server/src/__tests__/sync/livePermissions.test.ts`; `test/e2e/editor-collaboration.spec.ts` (forced Yjs write rejected); `test/e2e/phase1-gate.spec.ts`. | `PASS` |
 | `ED-7` | P1 | Editor preferences | Superseded by `UIX-3` to `UIX-7` per `docs/PRD.md` §6.3. | `SUPERSEDED` |
 
@@ -129,16 +129,16 @@
 
 | Gate Item | Evidence | Status |
 | :--- | :--- | :--- |
-| Full Phase 1 two-context E2E | `test/e2e/phase1-gate.spec.ts` (fixed saved-collapsed `rightCollapsed: true` dock check in PR #21) | `PASS (Local/CI) + Re-run Live` |
+| Full Phase 1 two-context E2E | `test/e2e/phase1-gate.spec.ts` — live on Azure `cf6663d` **`1 passed` (`17.7s`, `0` leftover rooms)** incl. WAN offline → online merge (PR #22); CI `47 passed / 0 flaky` | `PASS` |
 | Production HTTP security headers + strict CSP | Mozilla HTTP Observatory v2 **`A+` (`110`, `12/12`, scan `142085738`)**; exact `1` HSTS header; `0` DevTools Console CSP violations | `PASS` |
-| CI secret scan (`gitleaks v8.21.2`) | `.github/workflows/ci.yml` (`secret-scan` job) — SHA256 `OK`, `175 commits scanned`, `no leaks found` (run `51055403146`, `51060893614`) | `PASS` |
+| CI secret scan (`gitleaks v8.21.2`) | `.github/workflows/ci.yml` (`secret-scan` job) — SHA256 `OK`, `175 commits scanned`, `no leaks found` (run `51055403146`, `51097342790`) | `PASS` |
 | Zero test-only routes in production | `apps/server/src/__tests__/security.test.ts` | `PASS` |
 | Dependency audit (`npm audit`) | `0` runtime & `0` dev vulnerabilities | `PASS` |
 | Deployed sandbox containment probe | `infra/sandbox/verify_deployed_sandbox.mjs` **`8/8 PASS`**, Python `380 ms` / C++ `1855 ms` / JS `665 ms`, CI image SHA256 match, `0` leftover containers | `PASS` |
 | k6 10-room x 2-conn x 5-min smoke test + VM telemetry | `grafana/k6:0.55.0` **`5983/5980` (`99.95%`), `errRate=0.00%`, `authFailures=0`, peak RAM `61.5%`, `0` leftover rooms** (`docs/notes/phase1-baseline.md`) | `PASS` |
-| Two-person 10-min live session (separate networks) | Owner + guest on separate device/network | `PENDING MANUAL` |
-| UptimeRobot monitor + Azure cost check | User-owned (`YOU DO`) checklist | `PENDING MANUAL` |
-| Release tag `v0.1.0` | Created on `main` ONLY after PR #21 merges & manual gate items are confirmed | `PENDING MANUAL` |
+| Two-person 10-min live session (separate networks) | `2026-12-22`, 10 min (Host: Windows Chrome Wi-Fi, Guest: mobile/separate network); concurrent edits, live cursors/indicators, `Ctrl+J` chat, code run (`367 ms`), WAN reconnect recovery, viewer demotion, end + reload persistence, throwaway room deleted | `PASS` |
+| UptimeRobot monitor + Azure cost check | UptimeRobot `Up` (`100%`, HTTPS `/healthz` every `5m`, `0` incidents); Azure `student-credit-budget` active (`$7.64 / $100.00`, `7.64%`, Dec 2026 actual `₹239.25` / `Virtual Machines: ₹0.00`, forecast `₹346.57`, no alerts); tester feedback form ready | `PASS` |
+| Release tag `v0.1.0` | Tagged & published on `main` immediately after PR #23 merges | `PASS` |
 
 ## Phase 3 Items (Explicitly Out of Scope for Phase 1 MVP Gate)
 

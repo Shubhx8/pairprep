@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { PARTICIPANT_PALETTE, getReadableForeground } from "@pairprep/shared";
+import { MONACO_THEME_DEFINITIONS } from "../../lib/themes.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -98,6 +99,7 @@ describe("TOKENS-CONTRAST: Multi-Theme Design Tokens & WCAG Contrast Ratios", ()
       expect(t, `Missing theme block for ${themeId}`).toBeDefined();
       expect(t!["--bg-canvas"]).toBeDefined();
       expect(t!["--bg-surface"]).toBeDefined();
+      expect(t!["--bg-surface-subtle"]).toBeDefined();
       expect(t!["--bg-surface-hover"]).toBeDefined();
       expect(t!["--overlay"]).toBeDefined();
       expect(t!["--border-subtle"]).toBeDefined();
@@ -128,6 +130,7 @@ describe("TOKENS-CONTRAST: Multi-Theme Design Tokens & WCAG Contrast Ratios", ()
       const backgrounds = [
         { name: "--bg-canvas", hex: tokens["--bg-canvas"]! },
         { name: "--bg-surface", hex: tokens["--bg-surface"]! },
+        { name: "--bg-surface-subtle", hex: tokens["--bg-surface-subtle"]! },
         { name: "--bg-surface-hover", hex: tokens["--bg-surface-hover"]! },
       ];
 
@@ -182,6 +185,29 @@ describe("TOKENS-CONTRAST: Multi-Theme Design Tokens & WCAG Contrast Ratios", ()
       const fg = getReadableForeground(color);
       const ratio = contrastRatio(fg, color);
       expect(ratio).toBeGreaterThanOrEqual(5.0);
+    }
+  });
+
+  it("contrast: all 14 Monaco editor definitions meet >= 4.5:1 (HC >= 7.0:1) for text, line numbers, and comments", () => {
+    for (const [id, def] of Object.entries(MONACO_THEME_DEFINITIONS)) {
+      const minRatio = id.startsWith("high-contrast") ? 7.0 : 4.5;
+      const bg = def.colors["editor.background"]!;
+      const fg = def.colors["editor.foreground"]!;
+      const lineNo = def.colors["editorLineNumber.foreground"]!;
+      const commentRule = def.rules.find((r) => r.token === "comment");
+      expect(commentRule?.foreground).toBeDefined();
+
+      expect(contrastRatio(fg, bg), `${id} editor.foreground`).toBeGreaterThanOrEqual(
+        minRatio
+      );
+      expect(
+        contrastRatio(lineNo, bg),
+        `${id} editorLineNumber.foreground`
+      ).toBeGreaterThanOrEqual(minRatio);
+      expect(
+        contrastRatio(`#${commentRule!.foreground!}`, bg),
+        `${id} comment`
+      ).toBeGreaterThanOrEqual(minRatio);
     }
   });
 });

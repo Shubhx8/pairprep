@@ -17,6 +17,7 @@ describe("CollaborativeEditor", () => {
         isSynced={true}
         error={null}
         language="python"
+        roomTitle="Two Sum Practice"
         onLanguageChange={onLanguageChange}
         readOnly={false}
       />
@@ -25,6 +26,10 @@ describe("CollaborativeEditor", () => {
     expect(screen.getByTestId("collaborative-editor")).toBeInTheDocument();
     expect(screen.getByText("main.py")).toBeInTheDocument();
     expect(screen.getByText("Collaborative Code Editor")).toBeInTheDocument();
+    expect(screen.getByTestId("export-code-button")).toHaveAttribute(
+      "title",
+      "Download Two-Sum-Practice.py"
+    );
 
     const select = screen.getByRole("combobox");
     expect(select).toHaveValue("python");

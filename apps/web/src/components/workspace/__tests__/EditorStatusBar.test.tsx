@@ -74,5 +74,37 @@ describe("EditorStatusBar", () => {
 
     fireEvent.click(screen.getByTestId("status-bar-linenumbers"));
     expect(onUpdate).toHaveBeenCalledWith({ lineNumbers: "off" });
+
+    fireEvent.click(screen.getByTestId("status-bar-keymap"));
+    expect(onUpdate).toHaveBeenCalledWith({ keymap: "vim" });
+  });
+
+  it("renders Vim mode status slot only when keymap is vim and keeps role='status' absent", () => {
+    const { rerender } = render(
+      <EditorStatusBar
+        line={1}
+        column={1}
+        language="python"
+        syncStatus="connected"
+        isSynced={true}
+        presentCount={1}
+        editorSettings={{ ...DEFAULT_EDITOR_SETTINGS, keymap: "vscode" }}
+      />
+    );
+    expect(screen.queryByTestId("status-bar-vim-mode")).toBeNull();
+
+    rerender(
+      <EditorStatusBar
+        line={1}
+        column={1}
+        language="python"
+        syncStatus="connected"
+        isSynced={true}
+        presentCount={1}
+        editorSettings={{ ...DEFAULT_EDITOR_SETTINGS, keymap: "vim" }}
+      />
+    );
+    expect(screen.getByTestId("status-bar-vim-mode")).toBeInTheDocument();
+    expect(screen.queryByRole("status")).toBeNull();
   });
 });

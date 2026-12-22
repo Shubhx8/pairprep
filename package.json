@@ -31,9 +31,11 @@
     "test:runner-resilience": "node infra/sandbox/runner_resilience.mjs",
     "compose:prod:check": "docker compose -f infra/docker-compose.prod.yml config",
     "compose:smoke": "node infra/sandbox/compose_smoke.mjs",
-    "ci": "npm run format:check && npm run lint && npm run typecheck && npm run test && npm run build"
+    "perf:budget": "node scripts/check-bundle-budget.mjs",
+    "ci": "npm run format:check && npm run lint && npm run typecheck && npm run test && npm run build && npm run perf:budget"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@eslint/js": "9.39.5",
     "@playwright/test": "1.65.2",
     "@types/supertest": "6.0.3",
@@ -61,6 +63,7 @@
       "ws": "8.23.1"
     },
     "mongodb": "7.10.0",
+    "parse5": "8.1.1",
     "semver": "6.3.2",
     "socket.io-adapter": "2.5.9",
     "ws": "8.23.1",

@@ -215,6 +215,7 @@ export function MembersPanel({
 
   return (
     <aside
+      id="members-panel"
       ref={panelRef}
       tabIndex={isMobileDrawer ? -1 : undefined}
       aria-label="Room participants"
@@ -278,12 +279,12 @@ export function MembersPanel({
 
       {/* Role Error Notification Banner */}
       {roleError && (
-        <div className="px-3 py-1.5 bg-destructive/10 border-b border-destructive/20 text-[11px] text-destructive flex items-center justify-between">
+        <div className="px-3 py-1.5 bg-destructive/10 border-b border-destructive/20 text-[11px] text-destructive-text flex items-center justify-between">
           <span>{roleError.message}</span>
           <button
             type="button"
             onClick={() => setRoleError(null)}
-            className="text-destructive hover:opacity-80 ml-2"
+            className="text-destructive-text hover:opacity-80 ml-2"
           >
             <X className="h-3 w-3" />
           </button>
@@ -325,7 +326,7 @@ export function MembersPanel({
               <div
                 key={m.id}
                 data-testid={`participant-${m.id}`}
-                className="flex items-center justify-between p-2.5 rounded-xl bg-surface-hover/20 hover:bg-surface-hover/40 border border-border-subtle/40 hover:border-border-subtle transition-all group"
+                className="flex items-center justify-between p-2.5 rounded-xl bg-surface-hover/20 hover:bg-surface-hover/40 border border-border-subtle/40 hover:border-border-subtle transition-colors duration-150 group"
               >
                 {/* Left: Avatar & Info Stack (Name + Online status beneath) */}
                 <div className="flex items-center gap-3 min-w-0">
@@ -339,6 +340,7 @@ export function MembersPanel({
                       {m.displayName.charAt(0).toUpperCase()}
                     </div>
                     <span
+                      role="img"
                       aria-label={statusLabel}
                       title={statusLabel}
                       className={cn(
@@ -394,7 +396,7 @@ export function MembersPanel({
                           setOpenRoleMenuId(openRoleMenuId === m.id ? null : m.id);
                         }}
                         className={cn(
-                          "px-2.5 py-1 rounded-md text-xs font-medium transition-all cursor-pointer flex items-center gap-1 focus:outline-none focus:ring-1 focus:ring-primary/60",
+                          "px-2.5 py-1 rounded-md text-xs font-medium transition-colors duration-150 cursor-pointer flex items-center gap-1 focus:outline-none focus:ring-1 focus:ring-primary/60",
                           m.role === "editor"
                             ? "bg-success/10 text-success border border-success/30 hover:bg-success/20"
                             : m.role === "viewer"
@@ -499,7 +501,7 @@ export function MembersPanel({
                         aria-label={`Actions for ${m.displayName}`}
                         title={`Actions for ${m.displayName}`}
                         className={cn(
-                          "h-7 w-7 text-text-subtle hover:text-text-primary hover:bg-surface-hover active:scale-95 transition-all shrink-0 rounded-md",
+                          "h-7 w-7 text-text-subtle hover:text-text-primary hover:bg-surface-hover active:scale-95 transition-[colors,transform] duration-150 shrink-0 rounded-md",
                           openActionMenuId === m.id &&
                             "bg-surface-hover text-text-primary"
                         )}
@@ -727,7 +729,7 @@ export function MembersPanel({
                 variant="primary"
                 size="sm"
                 disabled={isSubmitting}
-                className="bg-warning hover:bg-warning/90 text-primary-foreground font-medium"
+                className="bg-warning hover:bg-warning/90 text-warning-fg font-medium"
                 onClick={async () => {
                   const kickFn = onKickMember || onRemoveMember;
                   if (!kickFn) return;

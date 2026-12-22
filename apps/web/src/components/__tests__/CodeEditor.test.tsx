@@ -1,7 +1,12 @@
-import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { describe, it, expect, vi, afterEach } from "vitest";
+import { render, screen, waitFor } from "@testing-library/react";
 import { CodeEditor, normalizeLanguage } from "../CodeEditor.js";
 import * as monaco from "monaco-editor/esm/vs/editor/editor.api.js";
+import * as vimLoader from "../../lib/vimLoader.js";
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe("CodeEditor", () => {
   it("normalizes language strings accurately", () => {
@@ -206,5 +211,82 @@ describe("CodeEditor", () => {
       true
     );
     expect(initialEditor.getOption(monaco.editor.EditorOption.wordWrap)).toBe("on");
+  });
+
+  it("loads Vim mode lazily only when keymap is vim and restores default cursor on disable", async () => {
+    const disposeSpy = vi.fn();
+    let attachedEditor: monaco.editor.IStandaloneCodeEditor | null = null;
+    const attachSpy = vi
+      .spyOn(vimLoader, "attachVimMode")
+      .mockImplementation(async (editor) => {
+        attachedEditor = editor;
+        return {
+          dispose: () => {
+            disposeSpy();
+            editor.updateOptions({
+              cursorStyle: "line",
+              cursorWidth: 0,
+              cursorBlinking: "blink",
+            });
+          },
+        };
+      });
+
+    let editorInstance: monaco.editor.IStandaloneCodeEditor | null = null;
+    const statusEl = document.createElement("div");
+
+    const { rerender } = render(
+      <CodeEditor
+        defaultValue="x = 1"
+        editorOptions={{ keymap: "vscode" }}
+        vimStatusBarNode={statusEl}
+        onMount={(e) => {
+          editorInstance = e;
+        }}
+      />
+    );
+
+    expect(attachSpy).not.toHaveBeenCalled();
+
+    rerender(
+      <CodeEditor
+        defaultValue="x = 1"
+        editorOptions={{ keymap: "vim" }}
+        vimStatusBarNode={statusEl}
+        onMount={(e) => {
+          editorInstance = e;
+        }}
+      />
+    );
+
+    await waitFor(() => {
+      expect(attachSpy).toHaveBeenCalledTimes(1);
+    });
+    expect(attachedEditor).toBe(editorInstance);
+
+    const updateSpy = vi.spyOn(
+      editorInstance as unknown as monaco.editor.IStandaloneCodeEditor,
+      "updateOptions"
+    );
+
+    rerender(
+      <CodeEditor
+        defaultValue="x = 1"
+        editorOptions={{ keymap: "vscode" }}
+        vimStatusBarNode={statusEl}
+        onMount={(e) => {
+          editorInstance = e;
+        }}
+      />
+    );
+
+    await waitFor(() => {
+      expect(disposeSpy).toHaveBeenCalledTimes(1);
+    });
+    expect(updateSpy).toHaveBeenCalledWith({
+      cursorStyle: "line",
+      cursorWidth: 0,
+      cursorBlinking: "blink",
+    });
   });
 });

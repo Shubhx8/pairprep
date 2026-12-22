@@ -84,7 +84,7 @@ export function ChatMessageItem({
   return (
     <div
       className={cn(
-        "flex flex-col my-1.5 max-w-[85%] group transition-all",
+        "flex flex-col my-1.5 max-w-[85%] group transition-colors duration-150",
         isOwn ? "ml-auto items-end" : "mr-auto items-start"
       )}
       data-testid={`chat-message-${message.id}`}
@@ -108,7 +108,7 @@ export function ChatMessageItem({
       {/* Bubble container - compact w-fit WhatsApp inspired styling */}
       <div
         className={cn(
-          "w-fit max-w-full px-3.5 py-1.5 rounded-2xl text-sm leading-relaxed break-words shadow-xs select-text transition-all",
+          "w-fit max-w-full px-3.5 py-1.5 rounded-2xl text-sm leading-relaxed break-words shadow-xs select-text transition-colors duration-150",
           isOwn
             ? "bg-primary text-primary-fg rounded-tr-xs font-normal"
             : "bg-surface text-text-primary border border-border-subtle hover:border-border-subtle/80 rounded-tl-xs",

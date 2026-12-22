@@ -15,6 +15,7 @@ import "monaco-editor/esm/vs/editor/contrib/linesOperations/browser/linesOperati
 import "monaco-editor/esm/vs/editor/contrib/multicursor/browser/multicursor.js";
 import "monaco-editor/esm/vs/editor/contrib/parameterHints/browser/parameterHints.js";
 import "monaco-editor/esm/vs/editor/contrib/suggest/browser/suggestController.js";
+import "monaco-editor/esm/vs/editor/contrib/toggleTabFocusMode/browser/toggleTabFocusMode.js";
 import "monaco-editor/esm/vs/editor/contrib/wordOperations/browser/wordOperations.js";
 import "monaco-editor/esm/vs/editor/contrib/wordPartOperations/browser/wordPartOperations.js";
 import "monaco-editor/esm/vs/editor/standalone/browser/quickAccess/standaloneGotoLineQuickAccess.js";
@@ -43,6 +44,7 @@ import {
   loadEditorFont,
 } from "../lib/fontLoader.js";
 import { Skeleton } from "./ui/Skeleton.js";
+import { attachVimMode, type AttachedVimSession } from "../lib/vimLoader.js";
 
 export const ALLOWED_LANGUAGES = ["python", "javascript", "cpp"] as const;
 export type SupportedEditorLanguage = (typeof ALLOWED_LANGUAGES)[number];
@@ -66,6 +68,8 @@ export interface CodeEditorProps extends Omit<
   appearanceSettings?: Partial<UserAppearanceSettings>;
   resolvedTheme?: ResolvedThemeId;
   deferFontLoad?: boolean;
+  vimStatusBarNode?: HTMLElement | null;
+  onVimWriteCommand?: () => void;
   onFontSizeChange?: (nextFontSize: number) => void;
   onCursorPositionChange?: (position: { line: number; column: number }) => void;
   onMount?: (
@@ -99,6 +103,8 @@ export const CodeEditor: FC<CodeEditorProps> = ({
   appearanceSettings,
   resolvedTheme,
   deferFontLoad = false,
+  vimStatusBarNode,
+  onVimWriteCommand,
   onFontSizeChange,
   onCursorPositionChange,
   onMount,
@@ -147,6 +153,9 @@ export const CodeEditor: FC<CodeEditorProps> = ({
   );
   fontSizeRef.current =
     appearanceSettings?.fontSize ?? DEFAULT_APPEARANCE_SETTINGS.fontSize;
+  const vimSessionRef = useRef<AttachedVimSession | null>(null);
+  const onVimWriteRef = useRef(onVimWriteCommand);
+  onVimWriteRef.current = onVimWriteCommand;
 
   // 1. Initialize Monaco Editor Instance
   useEffect(() => {
@@ -203,7 +212,7 @@ export const CodeEditor: FC<CodeEditorProps> = ({
         multiCursorModifier: "alt",
         glyphMargin: true,
         scrollBeyondLastLine: false,
-        padding: { top: 12, bottom: 12 },
+        padding: { top: 22, bottom: 12 },
         overviewRulerLanes: 0,
         renderLineHighlight: "all",
       });
@@ -315,6 +324,10 @@ export const CodeEditor: FC<CodeEditorProps> = ({
       }
 
       if (editorRef.current) {
+        if (vimSessionRef.current) {
+          vimSessionRef.current.dispose();
+          vimSessionRef.current = null;
+        }
         if (onDisposeRef.current) {
           onDisposeRef.current();
         }
@@ -371,6 +384,45 @@ export const CodeEditor: FC<CodeEditorProps> = ({
     editorOptions?.lineNumbers,
     editorOptions?.bracketPairColorization,
   ]);
+
+  // 4a. Lazy-load optional Vim keymap only when keymap === "vim" (UIX-10)
+  const keymap = editorOptions?.keymap ?? "vscode";
+  useEffect(() => {
+    const editor = editorRef.current;
+    if (!isReady || !editor || keymap !== "vim") {
+      if (vimSessionRef.current) {
+        vimSessionRef.current.dispose();
+        vimSessionRef.current = null;
+      }
+      return;
+    }
+
+    let cancelled = false;
+    void attachVimMode(editor, vimStatusBarNode ?? null, () => {
+      onVimWriteRef.current?.();
+    })
+      .then((session) => {
+        if (cancelled || !editorRef.current) {
+          session.dispose();
+          return;
+        }
+        vimSessionRef.current?.dispose();
+        vimSessionRef.current = session;
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          console.error("[CodeEditor] Failed to load Vim mode:", err);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+      if (vimSessionRef.current) {
+        vimSessionRef.current.dispose();
+        vimSessionRef.current = null;
+      }
+    };
+  }, [isReady, keymap, vimStatusBarNode]);
 
   // 4b. Synchronize theme, font, size, ligatures, and line spacing + remeasure fonts (UIX-3..UIX-5)
   useEffect(() => {

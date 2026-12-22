@@ -29,6 +29,7 @@
     "framer-motion": "12.43.0",
     "lucide-react": "1.57.0",
     "monaco-editor": "0.52.2",
+    "monaco-vim": "0.4.4",
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "react-resizable-panels": "4.27.1",

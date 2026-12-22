@@ -1,11 +1,13 @@
 import { Toaster as SonnerToaster, toast } from "sonner";
+import { useUserSettingsContext } from "../../lib/UserSettingsContext.js";
 
 export { toast };
 
 export function Toaster() {
+  const { polarity } = useUserSettingsContext();
   return (
     <SonnerToaster
-      theme="dark"
+      theme={polarity}
       className="toaster group"
       toastOptions={{
         unstyled: true,

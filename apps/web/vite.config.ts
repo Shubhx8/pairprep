@@ -32,11 +32,28 @@ function siteUrlPlugin(): Plugin {
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), tailwindcss(), siteUrlPlugin()],
+  optimizeDeps: {
+    include: ["monaco-vim"],
+  },
   build: {
+    manifest: true,
     rollupOptions: {
       output: {
         manualChunks(id) {
-          if (id.includes("monaco-editor") || id.includes("y-monaco")) {
+          if (
+            id.includes("commonjsHelpers") ||
+            id.includes("vite/preload-helper") ||
+            /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/.test(id)
+          ) {
+            return "react-vendor";
+          }
+          if (/[\\/]node_modules[\\/](yjs|lib0|@hocuspocus)[\\/]/.test(id)) {
+            return "yjs-sync";
+          }
+          if (/[\\/]node_modules[\\/]monaco-vim[\\/]/.test(id)) {
+            return "monaco-vim";
+          }
+          if (/[\\/]node_modules[\\/](monaco-editor|y-monaco)[\\/]/.test(id)) {
             return "monaco-editor";
           }
         },

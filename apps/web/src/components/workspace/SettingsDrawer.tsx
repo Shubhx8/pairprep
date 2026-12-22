@@ -548,6 +548,44 @@ export const SettingsDrawer: FC = () => {
                 </div>
               </div>
 
+              {/* Keymap Selector: VS Code vs Lazy Vim */}
+              <div className="rounded-lg border border-border-subtle bg-canvas p-2.5 space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-medium text-text-primary">Keymap</span>
+                  <span className="text-[11px] text-text-subtle">
+                    Vim loads on demand
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    data-testid="drawer-keymap-vscode"
+                    aria-pressed={editor.keymap === "vscode"}
+                    onClick={() => updateEditor({ keymap: "vscode" }, true)}
+                    className={`py-1.5 px-2 rounded text-xs border cursor-pointer transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                      editor.keymap === "vscode"
+                        ? "bg-primary/15 border-primary text-primary font-medium"
+                        : "border-border-subtle text-text-secondary hover:bg-surface-hover"
+                    }`}
+                  >
+                    VS Code (Default)
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="drawer-keymap-vim"
+                    aria-pressed={editor.keymap === "vim"}
+                    onClick={() => updateEditor({ keymap: "vim" }, true)}
+                    className={`py-1.5 px-2 rounded text-xs border cursor-pointer transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                      editor.keymap === "vim"
+                        ? "bg-primary/15 border-primary text-primary font-medium"
+                        : "border-border-subtle text-text-secondary hover:bg-surface-hover"
+                    }`}
+                  >
+                    Vim Mode
+                  </button>
+                </div>
+              </div>
+
               {(
                 [
                   {

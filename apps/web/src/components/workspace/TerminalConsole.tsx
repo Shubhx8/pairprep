@@ -337,7 +337,7 @@ export function TerminalConsole({
     <div
       data-testid="terminal-console"
       className={cn(
-        "bg-surface border border-border-subtle rounded-xl flex flex-col overflow-hidden shadow-xs transition-all duration-200 motion-reduce:transition-none",
+        "bg-surface border border-border-subtle rounded-xl flex flex-col overflow-hidden shadow-xs transition-[height] duration-200 motion-reduce:transition-none",
         fillContainer
           ? "h-full min-h-0"
           : isExpanded
@@ -506,7 +506,7 @@ export function TerminalConsole({
               <Play className="h-3 w-3 fill-current" aria-hidden="true" />
             )}
             <span className="font-semibold">Run</span>
-            <kbd className="hidden md:inline text-[11px] opacity-80 font-mono px-1 rounded bg-canvas/40 ml-0.5">
+            <kbd className="hidden md:inline text-[11px] font-mono px-1 rounded border border-current/30 ml-0.5">
               ^↵
             </kbd>
           </Button>

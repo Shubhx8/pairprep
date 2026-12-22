@@ -4,6 +4,7 @@
   color-scheme: dark;
   --bg-canvas: #050507;
   --bg-surface: #0c0c0f;
+  --bg-surface-subtle: #111115;
   --bg-surface-hover: #18181c;
   --overlay: rgba(5, 5, 7, 0.85);
   --border-subtle: #222228;
@@ -36,6 +37,7 @@
   color-scheme: dark;
   --bg-canvas: #000000;
   --bg-surface: #0a0a0a;
+  --bg-surface-subtle: #0a0a0a;
   --bg-surface-hover: #1a1a1a;
   --overlay: rgba(0, 0, 0, 0.88);
   --border-subtle: #475569;
@@ -63,6 +65,7 @@
   color-scheme: dark;
   --bg-canvas: #1e222a;
   --bg-surface: #282c34;
+  --bg-surface-subtle: #22262e;
   --bg-surface-hover: #323842;
   --overlay: rgba(24, 27, 33, 0.84);
   --border-subtle: #3e4451;
@@ -90,6 +93,7 @@
   color-scheme: dark;
   --bg-canvas: #1e1f29;
   --bg-surface: #282a36;
+  --bg-surface-subtle: #232530;
   --bg-surface-hover: #383b4c;
   --overlay: rgba(20, 21, 29, 0.84);
   --border-subtle: #44475a;
@@ -117,6 +121,7 @@
   color-scheme: dark;
   --bg-canvas: #010409;
   --bg-surface: #0d1117;
+  --bg-surface-subtle: #11161e;
   --bg-surface-hover: #161b22;
   --overlay: rgba(1, 4, 9, 0.84);
   --border-subtle: #30363d;
@@ -144,6 +149,7 @@
   color-scheme: dark;
   --bg-canvas: #16161e;
   --bg-surface: #1a1b26;
+  --bg-surface-subtle: #1c1d28;
   --bg-surface-hover: #24283b;
   --overlay: rgba(16, 16, 24, 0.84);
   --border-subtle: #3b4261;
@@ -171,6 +177,7 @@
   color-scheme: dark;
   --bg-canvas: #181825;
   --bg-surface: #1e1e2e;
+  --bg-surface-subtle: #222234;
   --bg-surface-hover: #313244;
   --overlay: rgba(17, 17, 27, 0.84);
   --border-subtle: #45475a;
@@ -198,6 +205,7 @@
   color-scheme: dark;
   --bg-canvas: #242933;
   --bg-surface: #2e3440;
+  --bg-surface-subtle: #292e39;
   --bg-surface-hover: #3b4252;
   --overlay: rgba(26, 30, 38, 0.82);
   --border-subtle: #434c5e;
@@ -225,6 +233,7 @@
   color-scheme: dark;
   --bg-canvas: #002b36;
   --bg-surface: #073642;
+  --bg-surface-subtle: #05313c;
   --bg-surface-hover: #0d4655;
   --overlay: rgba(0, 26, 33, 0.8);
   --border-subtle: #0e4b5a;
@@ -252,6 +261,7 @@
   color-scheme: light;
   --bg-canvas: #f8fafc;
   --bg-surface: #ffffff;
+  --bg-surface-subtle: #f1f5f9;
   --bg-surface-hover: #f1f5f9;
   --overlay: rgba(15, 23, 42, 0.45);
   --border-subtle: #cbd5e1;
@@ -279,6 +289,7 @@
   color-scheme: light;
   --bg-canvas: #ffffff;
   --bg-surface: #f8fafc;
+  --bg-surface-subtle: #f8fafc;
   --bg-surface-hover: #e2e8f0;
   --overlay: rgba(0, 0, 0, 0.55);
   --border-subtle: #475569;
@@ -306,6 +317,7 @@
   color-scheme: light;
   --bg-canvas: #f6f8fa;
   --bg-surface: #ffffff;
+  --bg-surface-subtle: #f0f3f6;
   --bg-surface-hover: #eaeef2;
   --overlay: rgba(31, 35, 40, 0.45);
   --border-subtle: #d0d7de;
@@ -333,6 +345,7 @@
   color-scheme: light;
   --bg-canvas: #e6e9ef;
   --bg-surface: #eff1f5;
+  --bg-surface-subtle: #e6e9ef;
   --bg-surface-hover: #dce0e8;
   --overlay: rgba(45, 48, 71, 0.45);
   --border-subtle: #bcc0cc;
@@ -360,6 +373,7 @@
   color-scheme: light;
   --bg-canvas: #fdf6e3;
   --bg-surface: #eee8d5;
+  --bg-surface-subtle: #eee8d5;
   --bg-surface-hover: #e4ddc8;
   --overlay: rgba(7, 54, 66, 0.45);
   --border-subtle: #d3cbb7;
@@ -386,6 +400,7 @@
 @theme {
   --color-canvas: var(--bg-canvas);
   --color-surface: var(--bg-surface);
+  --color-surface-subtle: var(--bg-surface-subtle);
   --color-surface-hover: var(--bg-surface-hover);
   --color-overlay: var(--overlay);
   --color-border-subtle: var(--border-subtle);

@@ -308,13 +308,18 @@ test.describe("Task 17 — Full Phase 1 Gate End-to-End Suite", () => {
       await hostInput.focus();
       await hostPage.keyboard.press("Control+j");
       await expect(hostPage.getByTestId("chat-panel")).toBeVisible({ timeout: 5_000 });
+      await expect(hostPage.getByTestId("chat-composer-textarea")).toBeFocused({
+        timeout: 5_000,
+      });
 
       await hostInput.focus();
+      await expect(hostInput).toBeFocused({ timeout: 5_000 });
       await hostPage.keyboard.press("Control+b");
       await expect(hostPage.getByTestId("members-panel")).toBeVisible({ timeout: 5_000 });
 
       // Switch back to Chat via Ctrl+J from inside Monaco and exchange messages (CH-1..CH-4)
       await hostInput.focus();
+      await expect(hostInput).toBeFocused({ timeout: 5_000 });
       await hostPage.keyboard.press("Control+j");
       await expect(hostPage.getByTestId("chat-panel")).toBeVisible({ timeout: 5_000 });
       await guestInput.focus();

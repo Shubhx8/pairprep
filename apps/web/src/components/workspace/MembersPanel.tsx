@@ -325,7 +325,7 @@ export function MembersPanel({
               <div
                 key={m.id}
                 data-testid={`participant-${m.id}`}
-                className="flex items-center justify-between p-2.5 rounded-xl bg-surface-hover/20 hover:bg-surface-hover/40 border border-border-subtle/40 hover:border-border-subtle transition-all group"
+                className="flex items-center justify-between p-2.5 rounded-xl bg-surface-hover/20 hover:bg-surface-hover/40 border border-border-subtle/40 hover:border-border-subtle transition-colors duration-150 group"
               >
                 {/* Left: Avatar & Info Stack (Name + Online status beneath) */}
                 <div className="flex items-center gap-3 min-w-0">
@@ -394,7 +394,7 @@ export function MembersPanel({
                           setOpenRoleMenuId(openRoleMenuId === m.id ? null : m.id);
                         }}
                         className={cn(
-                          "px-2.5 py-1 rounded-md text-xs font-medium transition-all cursor-pointer flex items-center gap-1 focus:outline-none focus:ring-1 focus:ring-primary/60",
+                          "px-2.5 py-1 rounded-md text-xs font-medium transition-colors duration-150 cursor-pointer flex items-center gap-1 focus:outline-none focus:ring-1 focus:ring-primary/60",
                           m.role === "editor"
                             ? "bg-success/10 text-success border border-success/30 hover:bg-success/20"
                             : m.role === "viewer"
@@ -499,7 +499,7 @@ export function MembersPanel({
                         aria-label={`Actions for ${m.displayName}`}
                         title={`Actions for ${m.displayName}`}
                         className={cn(
-                          "h-7 w-7 text-text-subtle hover:text-text-primary hover:bg-surface-hover active:scale-95 transition-all shrink-0 rounded-md",
+                          "h-7 w-7 text-text-subtle hover:text-text-primary hover:bg-surface-hover active:scale-95 transition-[colors,transform] duration-150 shrink-0 rounded-md",
                           openActionMenuId === m.id &&
                             "bg-surface-hover text-text-primary"
                         )}
@@ -727,7 +727,7 @@ export function MembersPanel({
                 variant="primary"
                 size="sm"
                 disabled={isSubmitting}
-                className="bg-warning hover:bg-warning/90 text-primary-foreground font-medium"
+                className="bg-warning hover:bg-warning/90 text-warning-fg font-medium"
                 onClick={async () => {
                   const kickFn = onKickMember || onRemoveMember;
                   if (!kickFn) return;

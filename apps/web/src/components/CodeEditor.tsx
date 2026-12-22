@@ -212,7 +212,7 @@ export const CodeEditor: FC<CodeEditorProps> = ({
         multiCursorModifier: "alt",
         glyphMargin: true,
         scrollBeyondLastLine: false,
-        padding: { top: 12, bottom: 12 },
+        padding: { top: 22, bottom: 12 },
         overviewRulerLanes: 0,
         renderLineHighlight: "all",
       });

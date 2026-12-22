@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider, useAuth } from "./lib/authContext.js";
 import { UserSettingsProvider } from "./lib/UserSettingsContext.js";
 import { CommandPaletteProvider } from "./lib/CommandPaletteContext.js";
+import { Skeleton } from "./components/ui/Skeleton.js";
 
 const LandingPage = lazy(() => import("./marketing/landing.js"));
 const LoginPage = lazy(() => import("./marketing/login.js"));
@@ -22,14 +23,36 @@ const LazySettingsDrawer = lazy(() =>
   }))
 );
 
+export function AppShellSkeleton() {
+  return (
+    <main
+      data-testid="app-loading-skeleton"
+      aria-label="Loading workspace"
+      className="min-h-screen bg-canvas text-text-primary flex flex-col"
+    >
+      <div className="h-14 border-b border-border-subtle bg-surface px-4 flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <Skeleton className="h-7 w-7 rounded-lg" />
+          <Skeleton className="h-5 w-28" />
+        </div>
+        <div className="flex items-center gap-2">
+          <Skeleton className="h-8 w-8 rounded-md" />
+          <Skeleton className="h-8 w-24 rounded-md" />
+        </div>
+      </div>
+      <div className="flex-1 mx-auto max-w-7xl w-full p-6 grid grid-cols-1 md:grid-cols-3 gap-4 content-start">
+        <Skeleton className="h-40 rounded-xl" />
+        <Skeleton className="h-40 rounded-xl" />
+        <Skeleton className="h-40 rounded-xl" />
+      </div>
+    </main>
+  );
+}
+
 export function RootRoute() {
   const { status } = useAuth();
   if (status === "loading") {
-    return (
-      <div className="bg-canvas text-text-secondary flex min-h-screen items-center justify-center font-mono text-sm">
-        Loading PairPrep...
-      </div>
-    );
+    return <AppShellSkeleton />;
   }
   if (status === "authenticated") {
     return <Navigate to="/dashboard" replace />;
@@ -40,11 +63,7 @@ export function RootRoute() {
 export function ProtectedRoute({ children }: { children: ReactNode }) {
   const { status } = useAuth();
   if (status === "loading") {
-    return (
-      <div className="bg-canvas text-text-secondary flex min-h-screen items-center justify-center font-mono text-sm">
-        Loading PairPrep...
-      </div>
-    );
+    return <AppShellSkeleton />;
   }
   if (status !== "authenticated") {
     return <Navigate to="/login" replace />;
@@ -63,13 +82,7 @@ export default function App() {
               <LazySettingsDrawer />
             </Suspense>
 
-            <Suspense
-              fallback={
-                <div className="bg-canvas text-text-secondary flex min-h-screen items-center justify-center font-mono text-sm">
-                  Loading PairPrep...
-                </div>
-              }
-            >
+            <Suspense fallback={<AppShellSkeleton />}>
               <Routes>
                 <Route path="/" element={<RootRoute />} />
                 <Route path="/login" element={<LoginPage />} />

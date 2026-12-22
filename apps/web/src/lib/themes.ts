@@ -270,7 +270,7 @@ export function getMonacoThemeName(theme: ThemeId, systemScheme?: ThemePolarity)
   return `pairprep-${resolveThemeId(theme, systemScheme)}`;
 }
 
-const MONACO_THEME_DEFINITIONS: Record<
+export const MONACO_THEME_DEFINITIONS: Record<
   ResolvedThemeId,
   monaco.editor.IStandaloneThemeData
 > = {
@@ -278,7 +278,7 @@ const MONACO_THEME_DEFINITIONS: Record<
     base: "vs-dark",
     inherit: true,
     rules: [
-      { token: "comment", foreground: "71717a", fontStyle: "italic" },
+      { token: "comment", foreground: "858592", fontStyle: "italic" },
       { token: "keyword", foreground: "34d399" },
       { token: "string", foreground: "fbbf24" },
       { token: "number", foreground: "38bdf8" },
@@ -287,7 +287,7 @@ const MONACO_THEME_DEFINITIONS: Record<
     colors: {
       "editor.background": "#050507",
       "editor.foreground": "#f4f4f5",
-      "editorLineNumber.foreground": "#52525b",
+      "editorLineNumber.foreground": "#7a7a86",
       "editorLineNumber.activeForeground": "#f4f4f5",
       "editor.selectionBackground": "#164e3d",
       "editor.lineHighlightBackground": "#121216",
@@ -320,7 +320,7 @@ const MONACO_THEME_DEFINITIONS: Record<
     base: "vs-dark",
     inherit: true,
     rules: [
-      { token: "comment", foreground: "7f848e", fontStyle: "italic" },
+      { token: "comment", foreground: "8f98ab", fontStyle: "italic" },
       { token: "keyword", foreground: "c678dd" },
       { token: "string", foreground: "98c379" },
       { token: "number", foreground: "d19a66" },
@@ -329,7 +329,7 @@ const MONACO_THEME_DEFINITIONS: Record<
     colors: {
       "editor.background": "#282c34",
       "editor.foreground": "#abb2bf",
-      "editorLineNumber.foreground": "#636d83",
+      "editorLineNumber.foreground": "#8a94a8",
       "editorLineNumber.activeForeground": "#abb2bf",
       "editor.selectionBackground": "#3e4451",
       "editor.lineHighlightBackground": "#2c313c",
@@ -341,7 +341,7 @@ const MONACO_THEME_DEFINITIONS: Record<
     base: "vs-dark",
     inherit: true,
     rules: [
-      { token: "comment", foreground: "6272a4", fontStyle: "italic" },
+      { token: "comment", foreground: "8e9ccb", fontStyle: "italic" },
       { token: "keyword", foreground: "ff79c6" },
       { token: "string", foreground: "f1fa8c" },
       { token: "number", foreground: "bd93f9" },
@@ -350,7 +350,7 @@ const MONACO_THEME_DEFINITIONS: Record<
     colors: {
       "editor.background": "#282a36",
       "editor.foreground": "#f8f8f2",
-      "editorLineNumber.foreground": "#6272a4",
+      "editorLineNumber.foreground": "#8b99c9",
       "editorLineNumber.activeForeground": "#f8f8f2",
       "editor.selectionBackground": "#44475a",
       "editor.lineHighlightBackground": "#383b4c",
@@ -371,7 +371,7 @@ const MONACO_THEME_DEFINITIONS: Record<
     colors: {
       "editor.background": "#0d1117",
       "editor.foreground": "#e6edf3",
-      "editorLineNumber.foreground": "#6e7681",
+      "editorLineNumber.foreground": "#7d8590",
       "editorLineNumber.activeForeground": "#e6edf3",
       "editor.selectionBackground": "#1f6feb4d",
       "editor.lineHighlightBackground": "#161b22",
@@ -383,7 +383,7 @@ const MONACO_THEME_DEFINITIONS: Record<
     base: "vs-dark",
     inherit: true,
     rules: [
-      { token: "comment", foreground: "565f89", fontStyle: "italic" },
+      { token: "comment", foreground: "828cc2", fontStyle: "italic" },
       { token: "keyword", foreground: "bb9af7" },
       { token: "string", foreground: "9ece6a" },
       { token: "number", foreground: "ff9e64" },
@@ -392,7 +392,7 @@ const MONACO_THEME_DEFINITIONS: Record<
     colors: {
       "editor.background": "#1a1b26",
       "editor.foreground": "#c0caf5",
-      "editorLineNumber.foreground": "#565f89",
+      "editorLineNumber.foreground": "#7c86b8",
       "editorLineNumber.activeForeground": "#c0caf5",
       "editor.selectionBackground": "#283457",
       "editor.lineHighlightBackground": "#24283b",
@@ -404,7 +404,7 @@ const MONACO_THEME_DEFINITIONS: Record<
     base: "vs-dark",
     inherit: true,
     rules: [
-      { token: "comment", foreground: "6c7086", fontStyle: "italic" },
+      { token: "comment", foreground: "8b8fa9", fontStyle: "italic" },
       { token: "keyword", foreground: "cba6f7" },
       { token: "string", foreground: "a6e3a1" },
       { token: "number", foreground: "fab387" },
@@ -413,7 +413,7 @@ const MONACO_THEME_DEFINITIONS: Record<
     colors: {
       "editor.background": "#1e1e2e",
       "editor.foreground": "#cdd6f4",
-      "editorLineNumber.foreground": "#6c7086",
+      "editorLineNumber.foreground": "#878ba6",
       "editorLineNumber.activeForeground": "#cdd6f4",
       "editor.selectionBackground": "#45475a",
       "editor.lineHighlightBackground": "#31324480",
@@ -425,7 +425,7 @@ const MONACO_THEME_DEFINITIONS: Record<
     base: "vs-dark",
     inherit: true,
     rules: [
-      { token: "comment", foreground: "616e88", fontStyle: "italic" },
+      { token: "comment", foreground: "97a3bb", fontStyle: "italic" },
       { token: "keyword", foreground: "81a1c1" },
       { token: "string", foreground: "a3be8c" },
       { token: "number", foreground: "b48ead" },
@@ -434,7 +434,7 @@ const MONACO_THEME_DEFINITIONS: Record<
     colors: {
       "editor.background": "#2e3440",
       "editor.foreground": "#eceff4",
-      "editorLineNumber.foreground": "#616e88",
+      "editorLineNumber.foreground": "#939fb7",
       "editorLineNumber.activeForeground": "#eceff4",
       "editor.selectionBackground": "#434c5e",
       "editor.lineHighlightBackground": "#3b4252",
@@ -446,7 +446,7 @@ const MONACO_THEME_DEFINITIONS: Record<
     base: "vs-dark",
     inherit: true,
     rules: [
-      { token: "comment", foreground: "657b83", fontStyle: "italic" },
+      { token: "comment", foreground: "8ea1a6", fontStyle: "italic" },
       { token: "keyword", foreground: "859900" },
       { token: "string", foreground: "2aa198" },
       { token: "number", foreground: "d33682" },
@@ -455,7 +455,7 @@ const MONACO_THEME_DEFINITIONS: Record<
     colors: {
       "editor.background": "#073642",
       "editor.foreground": "#fdf6e3",
-      "editorLineNumber.foreground": "#839496",
+      "editorLineNumber.foreground": "#899ca1",
       "editorLineNumber.activeForeground": "#fdf6e3",
       "editor.selectionBackground": "#0d4655",
       "editor.lineHighlightBackground": "#0d4655",
@@ -518,7 +518,7 @@ const MONACO_THEME_DEFINITIONS: Record<
     colors: {
       "editor.background": "#ffffff",
       "editor.foreground": "#1f2328",
-      "editorLineNumber.foreground": "#6e7781",
+      "editorLineNumber.foreground": "#57606a",
       "editorLineNumber.activeForeground": "#1f2328",
       "editor.selectionBackground": "#ddf4ff",
       "editor.lineHighlightBackground": "#f6f8fa",
@@ -530,7 +530,7 @@ const MONACO_THEME_DEFINITIONS: Record<
     base: "vs",
     inherit: true,
     rules: [
-      { token: "comment", foreground: "6c6f85", fontStyle: "italic" },
+      { token: "comment", foreground: "595c70", fontStyle: "italic" },
       { token: "keyword", foreground: "8839ef" },
       { token: "string", foreground: "28751e" },
       { token: "number", foreground: "9c5308" },
@@ -539,7 +539,7 @@ const MONACO_THEME_DEFINITIONS: Record<
     colors: {
       "editor.background": "#eff1f5",
       "editor.foreground": "#2d3047",
-      "editorLineNumber.foreground": "#6c6f85",
+      "editorLineNumber.foreground": "#595c70",
       "editorLineNumber.activeForeground": "#2d3047",
       "editor.selectionBackground": "#ccd0da",
       "editor.lineHighlightBackground": "#e6e9ef",
@@ -551,7 +551,7 @@ const MONACO_THEME_DEFINITIONS: Record<
     base: "vs",
     inherit: true,
     rules: [
-      { token: "comment", foreground: "586e75", fontStyle: "italic" },
+      { token: "comment", foreground: "485c63", fontStyle: "italic" },
       { token: "keyword", foreground: "6b7d00" },
       { token: "string", foreground: "0f625a" },
       { token: "number", foreground: "b02067" },
@@ -560,7 +560,7 @@ const MONACO_THEME_DEFINITIONS: Record<
     colors: {
       "editor.background": "#eee8d5",
       "editor.foreground": "#073642",
-      "editorLineNumber.foreground": "#586e75",
+      "editorLineNumber.foreground": "#485c63",
       "editorLineNumber.activeForeground": "#073642",
       "editor.selectionBackground": "#d3cbb7",
       "editor.lineHighlightBackground": "#e4ddc8",

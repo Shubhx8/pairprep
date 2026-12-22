@@ -337,7 +337,7 @@ export function TerminalConsole({
     <div
       data-testid="terminal-console"
       className={cn(
-        "bg-surface border border-border-subtle rounded-xl flex flex-col overflow-hidden shadow-xs transition-all duration-200 motion-reduce:transition-none",
+        "bg-surface border border-border-subtle rounded-xl flex flex-col overflow-hidden shadow-xs transition-[height] duration-200 motion-reduce:transition-none",
         fillContainer
           ? "h-full min-h-0"
           : isExpanded

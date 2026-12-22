@@ -324,7 +324,9 @@ function Hero() {
               </div>
               <div className="relative mt-5 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
                 <div>
-                  <h3 className="text-xl md:text-2xl">PairPrep · Practice room</h3>
+                  <p className="text-xl font-medium md:text-2xl">
+                    PairPrep · Practice room
+                  </p>
                   <p className="mt-1 text-xs text-panel-muted">
                     A shared space to think, code and grow together
                   </p>
@@ -867,12 +869,12 @@ function Process() {
                     ref={(el) => {
                       nodes.current[i] = el;
                     }}
-                    className={`relative z-10 grid h-8 w-8 place-items-center rounded-full text-[11px] font-medium transition-all duration-500 ease-out md:h-12 md:w-12 md:text-xs ${on ? "shadow-button scale-110 bg-primary text-primary-foreground" : "border bg-background text-muted-foreground"}`}
+                    className={`relative z-10 grid h-8 w-8 place-items-center rounded-full text-[11px] font-medium transition-[transform,background-color,box-shadow,color] duration-200 ease-out md:h-12 md:w-12 md:text-xs ${on ? "shadow-button scale-110 bg-primary text-primary-foreground" : "border bg-background text-muted-foreground"}`}
                   >
                     {s.n}
                   </span>
                   <div
-                    className={`shadow-soft grid gap-4 rounded-3xl border bg-card p-3 transition-all duration-500 ease-out md:grid-cols-2 ${on ? "scale-100 opacity-100" : "scale-[0.97] opacity-100"}`}
+                    className={`shadow-soft grid gap-4 rounded-3xl border bg-card p-3 transition-[transform,opacity] duration-200 ease-out md:grid-cols-2 ${on ? "scale-100 opacity-100" : "scale-[0.97] opacity-100"}`}
                   >
                     <div className="relative min-h-40 overflow-hidden rounded-2xl">
                       <img

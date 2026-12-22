@@ -28,7 +28,7 @@ import {
   loadHighlightsEnabled,
   saveHighlightsEnabled,
 } from "../lib/liveIndicatorHelpers.js";
-import { downloadCodeFile } from "../lib/exportCode.js";
+import { buildExportFilename, downloadCodeFile } from "../lib/exportCode.js";
 import type { RoomSyncStatus } from "../hooks/useRoomSync.js";
 import { FileCode, Lock, Code2, Activity, Sparkles, Download } from "lucide-react";
 
@@ -400,6 +400,7 @@ export const CollaborativeEditor: FC<CollaborativeEditorProps> = ({
   }, [isLatencyDebug, provider, doc]);
 
   const ext = EXTENSIONS[language] || "txt";
+  const exportFilename = buildExportFilename(roomTitle, language);
 
   return (
     <div
@@ -475,8 +476,8 @@ export const CollaborativeEditor: FC<CollaborativeEditorProps> = ({
           <button
             type="button"
             onClick={handleExportCode}
-            aria-label="Download code"
-            title={`Download main.${ext}`}
+            aria-label={`Download ${exportFilename}`}
+            title={`Download ${exportFilename}`}
             data-testid="export-code-button"
             className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium border border-border-subtle bg-surface text-text-secondary hover:text-text-primary hover:bg-surface-hover transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >

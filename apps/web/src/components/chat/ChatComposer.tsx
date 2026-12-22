@@ -175,7 +175,7 @@ export function ChatComposer({
       )}
 
       {/* Compact, modern Card Container */}
-      <div className="rounded-xl border border-border-subtle bg-canvas/40 hover:border-border-subtle/80 focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/20 transition-all p-2 flex flex-col gap-1 shadow-xs">
+      <div className="rounded-xl border border-border-subtle bg-canvas/40 hover:border-border-subtle/80 focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/20 transition-colors duration-150 p-2 flex flex-col gap-1 shadow-xs">
         {/* Quick Emoji Tray (toggled or active) */}
         {showEmojiPicker && !isEffectivelyDisabled && (
           <div className="flex items-center gap-1 pb-1 mb-1 border-b border-border-subtle/60 overflow-x-auto custom-scroll animate-in fade-in duration-150">
@@ -185,7 +185,7 @@ export function ChatComposer({
                 type="button"
                 tabIndex={-1}
                 onClick={() => handleInsertEmoji(emoji)}
-                className="h-6 w-6 rounded hover:bg-surface-hover active:scale-95 flex items-center justify-center text-sm transition-all cursor-pointer shrink-0"
+                className="h-6 w-6 rounded hover:bg-surface-hover active:scale-95 flex items-center justify-center text-sm transition-[colors,transform] duration-150 cursor-pointer shrink-0"
                 title={`Insert ${emoji}`}
                 aria-label={`Insert ${emoji}`}
               >
@@ -295,7 +295,7 @@ export function ChatComposer({
                 isLoading={isSubmitting}
                 aria-label="Send message"
                 data-testid="chat-composer-send-button"
-                className="rounded-lg px-3 py-1 h-6 text-xs font-semibold gap-1 shadow-sm active:scale-[0.96] transition-all cursor-pointer"
+                className="rounded-lg px-3 py-1 h-6 text-xs font-semibold gap-1 shadow-sm active:scale-[0.96] transition-[colors,transform] duration-150 cursor-pointer"
               >
                 <span className="hidden sm:inline">Send</span>
                 <SendHorizontal className="h-3 w-3" />

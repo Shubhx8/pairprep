@@ -37,10 +37,20 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
-          if (id.includes("monaco-vim")) {
+          if (
+            id.includes("commonjsHelpers") ||
+            id.includes("vite/preload-helper") ||
+            /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/.test(id)
+          ) {
+            return "react-vendor";
+          }
+          if (/[\\/]node_modules[\\/](yjs|lib0|@hocuspocus)[\\/]/.test(id)) {
+            return "yjs-sync";
+          }
+          if (/[\\/]node_modules[\\/]monaco-vim[\\/]/.test(id)) {
             return "monaco-vim";
           }
-          if (id.includes("monaco-editor") || id.includes("y-monaco")) {
+          if (/[\\/]node_modules[\\/](monaco-editor|y-monaco)[\\/]/.test(id)) {
             return "monaco-editor";
           }
         },

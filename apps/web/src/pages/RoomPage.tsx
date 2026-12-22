@@ -75,7 +75,6 @@ import {
   MessageSquare,
   Clock,
   Keyboard,
-  X,
   LogOut,
   StopCircle,
   Trash2,
@@ -109,6 +108,34 @@ function toConsoleStateFromRecord(record: RunRecordDto): ConsoleRunState {
     errorMessage: null,
     retryAfterSec: null,
   };
+}
+
+function EditorLoadingSkeleton() {
+  return (
+    <div
+      data-testid="editor-loading-fallback"
+      aria-label="Loading collaborative editor"
+      className="flex flex-1 min-h-0 flex-col bg-surface border border-border-subtle rounded-xl p-4 space-y-3"
+    >
+      <div className="flex items-center justify-between pb-2 border-b border-border-subtle">
+        <div className="flex items-center gap-2">
+          <Skeleton className="h-4 w-16" />
+          <Skeleton className="h-6 w-24 rounded" />
+        </div>
+        <div className="flex items-center gap-2">
+          <Skeleton className="h-5 w-20 rounded-full" />
+          <Skeleton className="h-5 w-20 rounded-full" />
+        </div>
+      </div>
+      <div className="flex-1 space-y-2.5 pt-1">
+        <Skeleton className="h-4 w-2/3" />
+        <Skeleton className="h-4 w-1/2" />
+        <Skeleton className="h-4 w-5/6" />
+        <Skeleton className="h-4 w-3/4" />
+        <Skeleton className="h-4 w-1/3" />
+      </div>
+    </div>
+  );
 }
 
 export default function RoomPage() {
@@ -1284,7 +1311,7 @@ export default function RoomPage() {
   // 1. Loading State
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-canvas text-text-primary p-6 flex flex-col justify-center items-center">
+      <main className="min-h-screen bg-canvas text-text-primary p-6 flex flex-col justify-center items-center">
         <div className="max-w-md w-full space-y-4">
           <Skeleton className="h-8 w-48 mx-auto" />
           <Skeleton className="h-4 w-72 mx-auto" />
@@ -1294,7 +1321,7 @@ export default function RoomPage() {
             <Skeleton className="h-10 w-full" />
           </div>
         </div>
-      </div>
+      </main>
     );
   }
 
@@ -1302,7 +1329,7 @@ export default function RoomPage() {
   if (error) {
     if (error.code === "ROOM_NOT_FOUND") {
       return (
-        <div className="min-h-screen bg-canvas text-text-primary flex flex-col justify-center items-center px-4">
+        <main className="min-h-screen bg-canvas text-text-primary flex flex-col justify-center items-center px-4">
           <EmptyState
             title="Room Not Found"
             description="The practice room link you followed does not exist or may have been deleted."
@@ -1313,13 +1340,13 @@ export default function RoomPage() {
               </Button>
             }
           />
-        </div>
+        </main>
       );
     }
 
     if (error.code === "ROOM_FULL") {
       return (
-        <div className="min-h-screen bg-canvas text-text-primary flex flex-col justify-center items-center px-4">
+        <main className="min-h-screen bg-canvas text-text-primary flex flex-col justify-center items-center px-4">
           <EmptyState
             title="Room is Full"
             description="This practice room has reached its maximum capacity of 6 participants."
@@ -1330,36 +1357,36 @@ export default function RoomPage() {
               </Button>
             }
           />
-        </div>
+        </main>
       );
     }
 
     if (error.code === "RATE_LIMIT_EXCEEDED" && countdown) {
       return (
-        <div className="min-h-screen bg-canvas text-text-primary flex flex-col justify-center items-center px-4">
+        <main className="min-h-screen bg-canvas text-text-primary flex flex-col justify-center items-center px-4">
           <ErrorState
             title="Rate Limit Exceeded"
             message={`Too many requests. Please wait ${countdown} seconds before retrying.`}
             onRetry={countdown === 0 ? fetchRoom : undefined}
           />
-        </div>
+        </main>
       );
     }
 
     return (
-      <div className="min-h-screen bg-canvas text-text-primary flex flex-col justify-center items-center px-4">
+      <main className="min-h-screen bg-canvas text-text-primary flex flex-col justify-center items-center px-4">
         <ErrorState
           title="Unable to load room"
           message={error.message}
           onRetry={fetchRoom}
         />
-      </div>
+      </main>
     );
   }
 
   if (lifecycleNotice?.type === "removed") {
     return (
-      <div
+      <main
         data-testid="removed-screen"
         className="min-h-screen bg-canvas text-text-primary flex flex-col justify-center items-center px-4"
       >
@@ -1373,13 +1400,13 @@ export default function RoomPage() {
             </Button>
           }
         />
-      </div>
+      </main>
     );
   }
 
   if (lifecycleNotice?.type === "deleted") {
     return (
-      <div
+      <main
         data-testid="deleted-screen"
         className="min-h-screen bg-canvas text-text-primary flex flex-col justify-center items-center px-4"
       >
@@ -1393,7 +1420,7 @@ export default function RoomPage() {
             </Button>
           }
         />
-      </div>
+      </main>
     );
   }
 
@@ -1411,7 +1438,7 @@ export default function RoomPage() {
   // 3. Non-member visiting an Ended Room -> Closed screen
   if (!isMember && isEnded) {
     return (
-      <div className="min-h-screen bg-canvas text-text-primary flex flex-col justify-center items-center px-4">
+      <main className="min-h-screen bg-canvas text-text-primary flex flex-col justify-center items-center px-4">
         <EmptyState
           title="Room Closed"
           description="This practice session has ended and is no longer accepting new participants."
@@ -1422,14 +1449,14 @@ export default function RoomPage() {
             </Button>
           }
         />
-      </div>
+      </main>
     );
   }
 
   // 3b. Non-member visiting a Full Room -> "Room is Full" screen (PRD ROOM-4)
   if (!isMember && room.memberCount >= 6) {
     return (
-      <div className="min-h-screen bg-canvas text-text-primary flex flex-col justify-center items-center px-4">
+      <main className="min-h-screen bg-canvas text-text-primary flex flex-col justify-center items-center px-4">
         <EmptyState
           title="Room is Full"
           description="This practice room has reached its maximum capacity of 6 participants."
@@ -1440,14 +1467,14 @@ export default function RoomPage() {
             </Button>
           }
         />
-      </div>
+      </main>
     );
   }
 
   // 4. Join Flow (Non-member, Open Room)
   if (!isMember) {
     return (
-      <div className="min-h-screen bg-canvas text-text-primary flex flex-col justify-center items-center px-4 py-12">
+      <main className="min-h-screen bg-canvas text-text-primary flex flex-col justify-center items-center px-4 py-12">
         <div className="max-w-md w-full bg-surface border border-border-subtle rounded-2xl p-6 sm:p-8 shadow-2xl space-y-6">
           <div className="flex items-center justify-between border-b border-border-subtle pb-4">
             <div>
@@ -1562,7 +1589,7 @@ export default function RoomPage() {
             </Link>
           </div>
         </div>
-      </div>
+      </main>
     );
   }
 
@@ -1610,9 +1637,9 @@ export default function RoomPage() {
       {/* Ended Room Read-Only Notice */}
       {isEnded && (
         <div
-          role="banner"
+          role="note"
           data-testid="room-ended-banner"
-          className="bg-muted text-text-secondary border-b border-border-subtle px-4 py-2 text-center text-xs font-medium flex items-center justify-center gap-2 shrink-0"
+          className="bg-surface-subtle text-text-secondary border-b border-border-subtle px-4 py-2 text-center text-xs font-medium flex items-center justify-center gap-2 shrink-0"
         >
           <Lock className="h-3.5 w-3.5" />
           This room has ended and is in read-only mode.
@@ -1622,12 +1649,12 @@ export default function RoomPage() {
       {/* Room Application Header */}
       <header
         data-testid="room-header"
-        className="border-b border-border-subtle bg-surface/90 backdrop-blur-md sticky top-0 z-20 h-14 px-3 sm:px-4 flex items-center justify-between shrink-0 select-none"
+        className="border-b border-border-subtle bg-surface/90 backdrop-blur-md sticky top-0 z-20 h-14 px-2 sm:px-4 gap-1.5 sm:gap-3 flex items-center justify-between shrink-0 select-none"
       >
-        <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+        <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 flex-1 overflow-hidden">
           <Link
             to="/dashboard"
-            className="flex items-center gap-1.5 text-xs text-text-subtle hover:text-text-primary transition-colors shrink-0"
+            className="flex items-center gap-1.5 text-xs text-text-subtle hover:text-text-primary transition-colors duration-150 shrink-0"
             title="Back to Dashboard"
             aria-label="Back to Dashboard"
           >
@@ -1637,11 +1664,11 @@ export default function RoomPage() {
 
           <span className="h-4 w-px bg-border-subtle shrink-0" />
 
-          <div className="flex items-center gap-2 min-w-0">
-            <h1 className="font-semibold text-sm sm:text-base text-text-primary truncate max-w-[140px] sm:max-w-xs md:max-w-md">
+          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+            <h1 className="font-semibold text-sm sm:text-base text-text-primary truncate max-w-[100px] sm:max-w-xs md:max-w-md">
               {fullRoom.title}
             </h1>
-            <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-surface-subtle border border-border-subtle text-text-secondary uppercase shrink-0">
+            <span className="px-1.5 sm:px-2 py-0.5 rounded text-[10px] font-mono bg-surface-subtle border border-border-subtle text-text-secondary uppercase shrink-0">
               {selectedLanguage ?? fullRoom.language}
             </span>
             <span
@@ -1670,12 +1697,12 @@ export default function RoomPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+        <div className="flex items-center gap-1 sm:gap-2.5 shrink-0">
           {/* Upper Layout Toggle Buttons Group (Problem, Members, Chat, Console, Reset) */}
           <div
             role="group"
             aria-label="Panel layout controls"
-            className="flex items-center bg-surface-subtle p-0.5 sm:p-1 rounded-xl border border-border-subtle shadow-xs gap-1"
+            className="flex items-center bg-surface-subtle p-0.5 sm:p-1 rounded-xl border border-border-subtle shadow-xs gap-0.5 sm:gap-1"
           >
             {/* Toggle Problem Panel */}
             <Button
@@ -1687,7 +1714,7 @@ export default function RoomPage() {
               title="Toggle Problem Panel (Left)"
               data-testid="problem-toggle-button"
               className={cn(
-                "gap-1.5 h-8 px-2 text-xs font-medium transition-all",
+                "gap-1.5 h-7 px-1.5 sm:h-8 sm:px-2 text-xs font-medium transition-colors duration-150",
                 isProblemOpen
                   ? "bg-primary/15 text-primary border border-primary/30 hover:bg-primary/25 shadow-xs"
                   : "text-text-subtle hover:text-text-primary hover:bg-surface"
@@ -1709,7 +1736,7 @@ export default function RoomPage() {
               title="Toggle Participants Panel (Left) [Ctrl+B]"
               data-testid="members-toggle-button"
               className={cn(
-                "gap-1.5 h-8 px-2.5 text-xs font-medium transition-all",
+                "gap-1 sm:gap-1.5 h-7 px-1.5 sm:h-8 sm:px-2.5 text-xs font-medium transition-colors duration-150",
                 isMembersOpen
                   ? "bg-primary/15 text-primary border border-primary/30 hover:bg-primary/25 shadow-xs"
                   : "text-text-subtle hover:text-text-primary hover:bg-surface"
@@ -1717,7 +1744,7 @@ export default function RoomPage() {
             >
               <Users className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Members</span>
-              <span className="px-1.5 py-0.2 rounded-full bg-surface text-[10px] font-mono text-text-secondary border border-border-subtle">
+              <span className="px-1 sm:px-1.5 py-0.2 rounded-full bg-surface text-[10px] font-mono text-text-secondary border border-border-subtle">
                 {onlineCount}
               </span>
             </Button>
@@ -1734,7 +1761,7 @@ export default function RoomPage() {
               title="Toggle Room Chat Panel (Right) [Ctrl+J]"
               data-testid="chat-trigger-button"
               className={cn(
-                "relative gap-1.5 h-8 px-2.5 text-xs font-medium transition-all",
+                "relative gap-1.5 h-7 px-1.5 sm:h-8 sm:px-2.5 text-xs font-medium transition-colors duration-150",
                 isChatOpen
                   ? "bg-primary/15 text-primary border border-primary/30 hover:bg-primary/25 shadow-xs"
                   : "text-text-subtle hover:text-text-primary hover:bg-surface"
@@ -1760,7 +1787,7 @@ export default function RoomPage() {
               title="Toggle Console Panel"
               data-testid="console-toggle-button"
               className={cn(
-                "hidden lg:inline-flex gap-1.5 h-8 px-2 text-xs font-medium transition-all",
+                "hidden lg:inline-flex gap-1.5 h-8 px-2 text-xs font-medium transition-colors duration-150",
                 !settings.layout.consoleCollapsed
                   ? "bg-primary/15 text-primary border border-primary/30 hover:bg-primary/25 shadow-xs"
                   : "text-text-subtle hover:text-text-primary hover:bg-surface"
@@ -1777,7 +1804,7 @@ export default function RoomPage() {
               aria-label="Reset layout"
               title="Reset layout to defaults"
               data-testid="reset-layout-button"
-              className="hidden sm:inline-flex gap-1 h-8 px-2 text-xs font-medium text-text-subtle hover:text-text-primary hover:bg-surface transition-all"
+              className="hidden sm:inline-flex gap-1 h-8 px-2 text-xs font-medium text-text-subtle hover:text-text-primary hover:bg-surface transition-colors duration-150"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               <span className="hidden xl:inline">Reset layout</span>
@@ -1804,7 +1831,7 @@ export default function RoomPage() {
               aria-label="Workspace settings"
               title="Workspace settings (Ctrl+,)"
               data-testid="settings-drawer-button"
-              className="inline-flex gap-1 h-8 px-2 text-xs font-medium text-text-subtle hover:text-text-primary hover:bg-surface transition-colors duration-150"
+              className="inline-flex gap-1 h-7 px-1.5 sm:h-8 sm:px-2 text-xs font-medium text-text-subtle hover:text-text-primary hover:bg-surface transition-colors duration-150"
             >
               <Settings className="h-3.5 w-3.5" />
             </Button>
@@ -1820,7 +1847,7 @@ export default function RoomPage() {
             variant="outline"
             size="sm"
             onClick={handleCopyLink}
-            className="gap-1.5 text-xs h-8 px-2.5"
+            className="gap-1.5 text-xs h-7 px-1.5 sm:h-8 sm:px-2.5"
             title="Copy room invite link"
           >
             {copied ? (
@@ -1845,7 +1872,7 @@ export default function RoomPage() {
                 setLeaveError(null);
                 setIsLeaveModalOpen(true);
               }}
-              className="gap-1.5 text-xs h-8 px-2.5 text-destructive border-destructive/30 hover:bg-destructive/10"
+              className="gap-1.5 text-xs h-7 px-1.5 sm:h-8 sm:px-2.5 text-destructive border-destructive/30 hover:bg-destructive/10"
               title="Leave Room"
               data-testid="leave-room-button"
             >
@@ -1860,7 +1887,7 @@ export default function RoomPage() {
               role="group"
               aria-label="Room controls"
               data-testid="room-controls-section"
-              className="flex items-center gap-1.5"
+              className="flex items-center gap-1 sm:gap-1.5"
             >
               {/* End Practice Session (when not ended) */}
               {!isEnded && (
@@ -1871,7 +1898,7 @@ export default function RoomPage() {
                     setEndError(null);
                     setIsEndModalOpen(true);
                   }}
-                  className="gap-1.5 text-xs h-8 px-2.5"
+                  className="gap-1.5 text-xs h-7 px-1.5 sm:h-8 sm:px-2.5"
                   title="End Practice Session"
                   data-testid="end-session-button"
                 >
@@ -1889,7 +1916,7 @@ export default function RoomPage() {
                   setDeleteConfirmationInput("");
                   setIsDeleteModalOpen(true);
                 }}
-                className="gap-1.5 text-xs h-8 px-2.5 text-destructive border-destructive/30 hover:bg-destructive/10"
+                className="gap-1.5 text-xs h-7 px-1.5 sm:h-8 sm:px-2.5 text-destructive border-destructive/30 hover:bg-destructive/10"
                 title="Delete Room"
                 data-testid="delete-room-button"
               >
@@ -1962,16 +1989,7 @@ export default function RoomPage() {
                 className="flex-1 min-h-0"
               >
                 <Panel id="editor" minSize="35%" className="min-h-0 flex flex-col">
-                  <Suspense
-                    fallback={
-                      <div
-                        data-testid="editor-loading-fallback"
-                        className="flex flex-1 items-center justify-center min-h-[300px] bg-canvas-subtle border border-border rounded-xl text-text-muted text-sm font-mono"
-                      >
-                        Loading collaborative editor...
-                      </div>
-                    }
-                  >
+                  <Suspense fallback={<EditorLoadingSkeleton />}>
                     <CollaborativeEditor
                       doc={sync.doc}
                       provider={sync.provider}
@@ -2275,16 +2293,7 @@ export default function RoomPage() {
                   mobileTab === "editor" ? "flex-1 min-h-0 flex flex-col" : "hidden"
                 }
               >
-                <Suspense
-                  fallback={
-                    <div
-                      data-testid="editor-loading-fallback"
-                      className="flex flex-1 items-center justify-center min-h-[260px] bg-canvas-subtle border border-border rounded-xl text-text-muted text-sm font-mono"
-                    >
-                      Loading collaborative editor...
-                    </div>
-                  }
-                >
+                <Suspense fallback={<EditorLoadingSkeleton />}>
                   <CollaborativeEditor
                     doc={sync.doc}
                     provider={sync.provider}
@@ -2418,66 +2427,77 @@ export default function RoomPage() {
         )}
       </main>
 
-      {/* Keyboard Shortcuts Cheatsheet Modal */}
-      {isShortcutsOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Keyboard Shortcuts"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-overlay/70 backdrop-blur-xs animate-in fade-in duration-150"
-          onClick={() => setIsShortcutsOpen(false)}
+      {/* Keyboard Shortcuts Cheatsheet Modal (Radix Modal: Esc close, focus trap, accessible heading) */}
+      <Modal open={isShortcutsOpen} onOpenChange={setIsShortcutsOpen}>
+        <ModalContent
+          data-testid="keyboard-shortcuts-modal"
+          className="sm:max-w-sm rounded-2xl p-5"
         >
-          <div
-            className="bg-surface border border-border-subtle rounded-2xl p-5 max-w-sm w-full shadow-2xl space-y-4"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between border-b border-border-subtle pb-3">
-              <div className="flex items-center gap-2">
-                <Keyboard className="h-4 w-4 text-primary" />
-                <h3 className="text-sm font-semibold text-text-primary">
-                  Workspace Shortcuts
-                </h3>
-              </div>
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => setIsShortcutsOpen(false)}
-                aria-label="Close shortcuts dialog"
-                className="h-7 w-7 text-text-subtle hover:text-text-primary"
-              >
-                <X className="h-4 w-4" />
-              </Button>
+          <ModalHeader className="mb-3 pb-3 border-b border-border-subtle">
+            <div className="flex items-center gap-2">
+              <Keyboard className="h-4 w-4 text-primary" aria-hidden="true" />
+              <ModalTitle className="text-sm font-semibold">
+                Workspace Shortcuts
+              </ModalTitle>
             </div>
+            <ModalDescription className="sr-only">
+              Keyboard shortcuts for navigating PairPrep panels, editor settings, and code
+              execution.
+            </ModalDescription>
+          </ModalHeader>
 
-            <div className="space-y-2 text-xs">
-              <div className="flex items-center justify-between py-1.5 border-b border-border-subtle/50">
-                <span className="text-text-secondary">Toggle Participants Panel</span>
-                <kbd className="px-2 py-0.5 rounded bg-canvas border border-border-subtle font-mono text-[11px] text-primary">
-                  Ctrl + B
-                </kbd>
-              </div>
-              <div className="flex items-center justify-between py-1.5 border-b border-border-subtle/50">
-                <span className="text-text-secondary">Toggle Room Chat Panel</span>
-                <kbd className="px-2 py-0.5 rounded bg-canvas border border-border-subtle font-mono text-[11px] text-primary">
-                  Ctrl + J
-                </kbd>
-              </div>
-              <div className="flex items-center justify-between py-1.5 border-b border-border-subtle/50">
-                <span className="text-text-secondary">Run Code in Sandbox</span>
-                <kbd className="px-2 py-0.5 rounded bg-canvas border border-border-subtle font-mono text-[11px] text-primary">
-                  Ctrl + Enter
-                </kbd>
-              </div>
-              <div className="flex items-center justify-between py-1.5">
-                <span className="text-text-secondary">Close Open Drawers</span>
-                <kbd className="px-2 py-0.5 rounded bg-canvas border border-border-subtle font-mono text-[11px] text-text-subtle">
-                  Escape
-                </kbd>
-              </div>
+          <div className="space-y-2 text-xs">
+            <div className="flex items-center justify-between py-1.5 border-b border-border-subtle/50">
+              <span className="text-text-secondary">Command Palette</span>
+              <kbd className="px-2 py-0.5 rounded bg-canvas border border-border-subtle font-mono text-[11px] text-primary">
+                Ctrl + Shift + P
+              </kbd>
+            </div>
+            <div className="flex items-center justify-between py-1.5 border-b border-border-subtle/50">
+              <span className="text-text-secondary">Workspace Settings</span>
+              <kbd className="px-2 py-0.5 rounded bg-canvas border border-border-subtle font-mono text-[11px] text-primary">
+                Ctrl + ,
+              </kbd>
+            </div>
+            <div className="flex items-center justify-between py-1.5 border-b border-border-subtle/50">
+              <span className="text-text-secondary">Toggle Participants Panel</span>
+              <kbd className="px-2 py-0.5 rounded bg-canvas border border-border-subtle font-mono text-[11px] text-primary">
+                Ctrl + B
+              </kbd>
+            </div>
+            <div className="flex items-center justify-between py-1.5 border-b border-border-subtle/50">
+              <span className="text-text-secondary">Toggle Room Chat Panel</span>
+              <kbd className="px-2 py-0.5 rounded bg-canvas border border-border-subtle font-mono text-[11px] text-primary">
+                Ctrl + J
+              </kbd>
+            </div>
+            <div className="flex items-center justify-between py-1.5 border-b border-border-subtle/50">
+              <span className="text-text-secondary">Run Code in Sandbox</span>
+              <kbd className="px-2 py-0.5 rounded bg-canvas border border-border-subtle font-mono text-[11px] text-primary">
+                Ctrl + Enter
+              </kbd>
+            </div>
+            <div className="flex items-center justify-between py-1.5 border-b border-border-subtle/50">
+              <span className="text-text-secondary">Editor Text Size</span>
+              <kbd className="px-2 py-0.5 rounded bg-canvas border border-border-subtle font-mono text-[11px] text-primary">
+                Ctrl + / - / 0
+              </kbd>
+            </div>
+            <div className="flex items-center justify-between py-1.5 border-b border-border-subtle/50">
+              <span className="text-text-secondary">Toggle Editor Tab Focus</span>
+              <kbd className="px-2 py-0.5 rounded bg-canvas border border-border-subtle font-mono text-[11px] text-primary">
+                Ctrl + M
+              </kbd>
+            </div>
+            <div className="flex items-center justify-between py-1.5">
+              <span className="text-text-secondary">Close Open Drawers</span>
+              <kbd className="px-2 py-0.5 rounded bg-canvas border border-border-subtle font-mono text-[11px] text-text-subtle">
+                Escape
+              </kbd>
             </div>
           </div>
-        </div>
-      )}
+        </ModalContent>
+      </Modal>
 
       {/* Leave Room Modal */}
       {isLeaveModalOpen && (

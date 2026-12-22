@@ -105,7 +105,7 @@ export default function DashboardPage() {
   // If visitor is anonymous, render sign-in prompt
   if (status === "anonymous") {
     return (
-      <div className="min-h-screen bg-canvas text-text-primary flex flex-col justify-center items-center px-4">
+      <main className="min-h-screen bg-canvas text-text-primary flex flex-col justify-center items-center px-4">
         <div className="max-w-md w-full bg-surface border border-border-subtle rounded-2xl p-8 text-center shadow-xl">
           <div className="inline-flex p-3 rounded-xl bg-primary/10 text-primary mb-4">
             <FolderCode className="h-8 w-8" />
@@ -124,7 +124,7 @@ export default function DashboardPage() {
             </Button>
           </div>
         </div>
-      </div>
+      </main>
     );
   }
 
@@ -292,7 +292,7 @@ export default function DashboardPage() {
                 return (
                   <div
                     key={room.id}
-                    className="group bg-surface hover:bg-surface-hover border border-border-subtle hover:border-primary/40 rounded-xl p-5 transition-all duration-150 flex flex-col justify-between shadow-sm"
+                    className="group bg-surface hover:bg-surface-hover border border-border-subtle hover:border-primary/40 rounded-xl p-5 transition-colors duration-150 flex flex-col justify-between shadow-sm"
                   >
                     <div>
                       <div className="flex items-center justify-between gap-2 mb-3">
@@ -304,7 +304,7 @@ export default function DashboardPage() {
                         <span
                           className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium ${
                             room.status === "ended" || room.status === "archived"
-                              ? "bg-muted text-text-subtle"
+                              ? "bg-surface-subtle text-text-subtle"
                               : "bg-primary/10 text-primary"
                           }`}
                         >
@@ -319,9 +319,9 @@ export default function DashboardPage() {
                         </span>
                       </div>
 
-                      <h3 className="font-semibold text-base text-text-primary group-hover:text-primary transition-colors line-clamp-1">
+                      <h2 className="font-semibold text-base text-text-primary group-hover:text-primary transition-colors duration-150 line-clamp-1">
                         {room.title}
-                      </h3>
+                      </h2>
 
                       <div className="mt-3 flex items-center gap-4 text-xs text-text-subtle">
                         <span className="flex items-center gap-1">
@@ -344,7 +344,7 @@ export default function DashboardPage() {
                         size="sm"
                         variant="secondary"
                         onClick={() => navigate(`/r/${room.slug}`)}
-                        className="gap-1 text-xs group-hover:bg-primary group-hover:text-primary-foreground transition-colors"
+                        className="gap-1 text-xs group-hover:bg-primary group-hover:text-primary-fg transition-colors duration-150"
                       >
                         Enter Room <ArrowRight className="h-3 w-3" />
                       </Button>

@@ -11,3 +11,5 @@ export * from "./idempotency_keys.js";
 export * from "./durable_operations.js";
 export * from "./room_bans.js";
 export * from "./room_kicks.js";
+export * from "./problems.js";
+export * from "./problem_tests.js";

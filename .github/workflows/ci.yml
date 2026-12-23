@@ -121,6 +121,7 @@ jobs:
   sandbox:
     name: Sandbox Escape & Abuse Suite
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     steps:
       - name: Checkout repository
@@ -152,6 +153,9 @@ jobs:
 
       - name: Run local runner-stop resilience check
         run: npm run test:runner-resilience
+
+      - name: Validate problem bank reference solutions (PB-3, 8x3 languages)
+        run: npm run test:problem-bank
 
       - name: Verify zero leftover sandbox containers
         if: always()

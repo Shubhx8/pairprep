@@ -443,11 +443,35 @@ export class RunnerExecutor {
     } finally {
       if (watchdog) clearTimeout(watchdog);
       if (attachDestroy) attachDestroy();
-      await this.docker
-        .removeContainer(containerId, { force: true, v: true })
-        .catch(() => {});
+      await this.forceRemoveWithRetry(containerId);
+      // Always release tracking after bounded retries so SandboxJanitor can sweep
+      // any container that survived a prolonged Docker daemon stall.
       this.activeContainerIds.delete(containerId);
     }
+  }
+
+  private async forceRemoveWithRetry(containerId: string): Promise<boolean> {
+    const backoffsMs = [0, 200, 600];
+    let lastError: unknown = null;
+
+    for (let attempt = 0; attempt < backoffsMs.length; attempt++) {
+      const waitMs = backoffsMs[attempt]!;
+      if (waitMs > 0) {
+        await new Promise<void>((resolve) => setTimeout(resolve, waitMs));
+      }
+      try {
+        await this.docker.removeContainer(containerId, { force: true, v: true });
+        return true;
+      } catch (err) {
+        lastError = err;
+      }
+    }
+
+    console.error(
+      `[runner] failed to force-remove container ${containerId} after ${backoffsMs.length} attempts:`,
+      lastError instanceof Error ? lastError.message : lastError
+    );
+    return false;
   }
 
   private toExecuteResponse(

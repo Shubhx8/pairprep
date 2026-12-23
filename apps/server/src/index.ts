@@ -22,6 +22,7 @@ import { meRouter } from "./routes/me.js";
 import { attachSyncServer, SyncServerInstance } from "./sync/hocuspocus.js";
 import { attachSocketServer, SocketServerInstance } from "./events/socketServer.js";
 import { roomsRouter } from "./routes/rooms.js";
+import { problemsRouter } from "./routes/problems.js";
 import { defaultRunQueue, getDefaultRunnerClient, runsRouter } from "./routes/runs.js";
 import {
   getDatabaseStatus,
@@ -160,6 +161,9 @@ app.use("/api/v1/me", meRouter);
 
 // 8. roomsRouter (fine-grained authorization handled per route within router)
 app.use("/api/v1/rooms", roomsRouter);
+
+// 8b. problemsRouter (PB-1..PB-2 read-only bank API; never exposes hidden tests)
+app.use("/api/v1/problems", problemsRouter);
 
 // 9. runsRouter (POST /api/v1/rooms/:slug/run and GET /api/v1/runs/:id)
 app.use("/api/v1", runsRouter);

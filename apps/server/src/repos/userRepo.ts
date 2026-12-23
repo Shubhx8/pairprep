@@ -48,7 +48,7 @@ export class UserRepo {
     try {
       const user = await UserModel.findOneAndUpdate(filter, update, {
         upsert: true,
-        new: true,
+        returnDocument: "after",
         runValidators: true,
         setDefaultsOnInsert: true,
       }).exec();
@@ -73,7 +73,7 @@ export class UserRepo {
     return UserModel.findByIdAndUpdate(
       id,
       { $set: { displayName } },
-      { new: true, runValidators: true }
+      { returnDocument: "after", runValidators: true }
     ).exec();
   }
 

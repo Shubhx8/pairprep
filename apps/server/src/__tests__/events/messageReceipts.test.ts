@@ -56,7 +56,7 @@ describe("T09 Controlled Remediation — Genuine WhatsApp Message Receipts & Per
           excludedRecipientIds: { $ne: "user_bob" },
         },
         { $addToSet: { deliveredTo: "user_bob" } },
-        { new: true }
+        { returnDocument: "after" }
       );
       expect(result?.deliveredTo).toContain("user_bob");
     });
@@ -95,7 +95,7 @@ describe("T09 Controlled Remediation — Genuine WhatsApp Message Receipts & Per
           excludedRecipientIds: { $ne: "user_bob" },
         },
         { $addToSet: { readBy: "user_bob", deliveredTo: "user_bob" } },
-        { new: true }
+        { returnDocument: "after" }
       );
       expect(result?.readBy).toContain("user_bob");
       expect(result?.deliveredTo).toContain("user_bob");
@@ -202,7 +202,7 @@ describe("T09 Controlled Remediation — Genuine WhatsApp Message Receipts & Per
           excludedRecipientIds: { $ne: "user_bob" },
         },
         { $addToSet: { deliveredTo: "user_bob" } },
-        { new: true }
+        { returnDocument: "after" }
       );
     });
 

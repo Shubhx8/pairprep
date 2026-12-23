@@ -182,7 +182,7 @@ export class MessageRepo {
         excludedRecipientIds: { $ne: memberId },
       },
       { $addToSet: { deliveredTo: memberId } },
-      { new: true }
+      { returnDocument: "after" }
     ).exec();
   }
 
@@ -203,7 +203,7 @@ export class MessageRepo {
         excludedRecipientIds: { $ne: memberId },
       },
       { $addToSet: { readBy: memberId, deliveredTo: memberId } },
-      { new: true }
+      { returnDocument: "after" }
     ).exec();
   }
 

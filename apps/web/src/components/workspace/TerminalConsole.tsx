@@ -156,6 +156,8 @@ export interface TerminalConsoleProps {
   onRun?: (stdin: string) => void;
   onClear?: () => void;
   fillContainer?: boolean;
+  isExpanded?: boolean;
+  onToggleExpand?: () => void;
   className?: string;
 }
 
@@ -173,10 +175,14 @@ export function TerminalConsole({
   onRun,
   onClear,
   fillContainer = false,
+  isExpanded: controlledIsExpanded,
+  onToggleExpand,
   className,
 }: TerminalConsoleProps) {
   const [activeTab, setActiveTab] = useState<TabType>("output");
-  const [isExpanded, setIsExpanded] = useState(false);
+  const [internalExpanded, setInternalExpanded] = useState(false);
+  const isExpanded =
+    controlledIsExpanded !== undefined ? controlledIsExpanded : internalExpanded;
   const [internalStdin, setInternalStdin] = useState("");
   const [showFullOutput, setShowFullOutput] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -548,9 +554,16 @@ export function TerminalConsole({
             type="button"
             variant="ghost"
             size="icon"
-            onClick={() => setIsExpanded((prev) => !prev)}
-            aria-label={isExpanded ? "Collapse Console Height" : "Expand Console Height"}
-            title={isExpanded ? "Collapse Console" : "Expand Console"}
+            onClick={() => {
+              if (onToggleExpand) {
+                onToggleExpand();
+              } else {
+                setInternalExpanded((prev) => !prev);
+              }
+            }}
+            aria-label={isExpanded ? "Minimize Console Height" : "Expand Console Height"}
+            aria-pressed={isExpanded}
+            title={isExpanded ? "Minimize Console" : "Expand Console"}
             className="h-7 w-7 text-text-secondary hover:text-text-primary focus-visible:ring-2 focus-visible:ring-ring"
             data-testid="terminal-expand-button"
           >

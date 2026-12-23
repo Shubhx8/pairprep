@@ -97,7 +97,7 @@ export class IdempotencyRepo {
             {
               $set: { startedAt: now },
             },
-            { new: true }
+            { returnDocument: "after" }
           ).exec();
 
           if (taken) {

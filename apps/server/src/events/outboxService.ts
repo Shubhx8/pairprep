@@ -113,7 +113,7 @@ export class OutboxService {
           ...extraUpdates,
         },
       },
-      { new: true }
+      { returnDocument: "after" }
     ).exec();
 
     if (updateDoc) {

@@ -431,7 +431,7 @@ describe("T09 Phase 2 — Corrective Verification (H-1, H-2, H-3, M-1, M-2, M-3,
       expect(findOneAndUpdateSpy).toHaveBeenCalledWith(
         expect.objectContaining({ roomId: testRoomId, _id: memberDocId }),
         expect.objectContaining({ $set: { tombstoneOpId: opId } }),
-        { new: true }
+        { returnDocument: "after" }
       );
       // Verify room memberCount update
       expect(updateOneSpy).toHaveBeenCalledWith(

@@ -3,7 +3,7 @@ import { Writable } from "node:stream";
 import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import type {
   AttachStreamOptions,
   AttachedContainerStream,
@@ -565,5 +565,43 @@ describe("apps/runner unit suite", () => {
     } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }
+  });
+
+  it("retries force-removal in finally when startContainer times out and clears activeContainerIds", async () => {
+    const docker = new FakeDockerClient();
+    const originalStart = docker.startContainer.bind(docker);
+    docker.startContainer = async (id: string) => {
+      await originalStart(id);
+      throw new Error(
+        `Docker API request timed out after 10000ms: /containers/${id}/start`
+      );
+    };
+
+    let removeAttempts = 0;
+    const originalRemove = docker.removeContainer.bind(docker);
+    docker.removeContainer = async (id: string) => {
+      removeAttempts++;
+      if (removeAttempts === 1) {
+        throw new Error("Transient Docker daemon timeout during remove");
+      }
+      await originalRemove(id);
+    };
+
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const executor = new RunnerExecutor(docker, { meminfoPath: meminfoFile });
+
+    await expect(
+      executor.execute({
+        runId: "start-timeout-cleanup",
+        language: "python",
+        source: "print(1)",
+        stdin: "",
+      })
+    ).rejects.toThrow(/timed out after 10000ms/);
+
+    expect(removeAttempts).toBe(2);
+    expect(docker.removedContainers).toHaveLength(1);
+    expect(executor.activeContainerIds.size).toBe(0);
+    errSpy.mockRestore();
   });
 });

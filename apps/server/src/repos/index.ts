@@ -8,3 +8,5 @@ export * from "./messageRepo.js";
 export * from "./clientMapRepo.js";
 export * from "./eventRepo.js";
 export * from "./idempotencyRepo.js";
+export * from "./problemRepo.js";
+export * from "./problemTestRepo.js";

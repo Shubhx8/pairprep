@@ -1,0 +1,387 @@
+import { z } from "zod";
+
+export const PROBLEM_TITLE_MAX_CHARS = 120;
+export const PROBLEM_STATEMENT_MAX_BYTES = 16 * 1024;
+export const PROBLEM_CONSTRAINTS_MAX_BYTES = 4 * 1024;
+export const PROBLEM_SAMPLE_FIELD_MAX_BYTES = 4 * 1024;
+export const PROBLEM_SAMPLE_EXPLANATION_MAX_BYTES = 2 * 1024;
+export const PROBLEM_STARTER_CODE_MAX_BYTES = 8 * 1024;
+export const PROBLEM_TEST_FIELD_MAX_BYTES = 16 * 1024;
+export const PROBLEM_MAX_TOPICS = 5;
+export const PROBLEM_MIN_BANK_SAMPLES = 2;
+export const PROBLEM_MIN_BANK_TESTS = 6;
+export const PROBLEM_MIN_BANK_HIDDEN_TESTS = 3;
+export const PROBLEM_MAX_TESTS = 25;
+export const PROBLEM_TEST_TIME_LIMIT_MIN_MS = 250;
+export const PROBLEM_TEST_TIME_LIMIT_DEFAULT_MS = 2000;
+export const PROBLEM_TEST_TIME_LIMIT_MAX_MS = 5000;
+export const PROBLEM_QUERY_DEFAULT_LIMIT = 20;
+export const PROBLEM_QUERY_MAX_LIMIT = 50;
+export const PROBLEM_QUERY_MAX_LEN = 60;
+
+const textEncoder = new TextEncoder();
+
+export function utf8ByteLength(value: string): number {
+  return textEncoder.encode(value).length;
+}
+
+const utf8BytesWithin = (maxBytes: number) => (value: string) =>
+  utf8ByteLength(value) <= maxBytes;
+
+export const ProblemDifficultySchema = z.enum(["easy", "medium", "hard"]);
+export type ProblemDifficulty = z.infer<typeof ProblemDifficultySchema>;
+
+export const ProblemVisibilitySchema = z.enum(["bank", "private"]);
+export type ProblemVisibility = z.infer<typeof ProblemVisibilitySchema>;
+
+export const ProblemVisibilityFilterSchema = z.enum(["bank", "mine", "all"]);
+export type ProblemVisibilityFilter = z.infer<typeof ProblemVisibilityFilterSchema>;
+
+export const ProblemSlugSchema = z
+  .string()
+  .trim()
+  .min(2)
+  .max(80)
+  .regex(/^[a-z0-9-]+$/, "slug must contain only lowercase letters, digits, and hyphens");
+
+export const ProblemTopicSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(32)
+  .regex(
+    /^[a-z0-9-]+$/,
+    "topic must contain only lowercase letters, digits, and hyphens"
+  );
+
+export const ProblemSampleSchema = z
+  .object({
+    input: z
+      .string()
+      .max(PROBLEM_SAMPLE_FIELD_MAX_BYTES * 2)
+      .refine(utf8BytesWithin(PROBLEM_SAMPLE_FIELD_MAX_BYTES), {
+        message: `sample input exceeds ${PROBLEM_SAMPLE_FIELD_MAX_BYTES} UTF-8 bytes`,
+      }),
+    expected: z
+      .string()
+      .max(PROBLEM_SAMPLE_FIELD_MAX_BYTES * 2)
+      .refine(utf8BytesWithin(PROBLEM_SAMPLE_FIELD_MAX_BYTES), {
+        message: `sample expected output exceeds ${PROBLEM_SAMPLE_FIELD_MAX_BYTES} UTF-8 bytes`,
+      }),
+    explanation: z
+      .string()
+      .max(PROBLEM_SAMPLE_EXPLANATION_MAX_BYTES * 2)
+      .refine(utf8BytesWithin(PROBLEM_SAMPLE_EXPLANATION_MAX_BYTES), {
+        message: `sample explanation exceeds ${PROBLEM_SAMPLE_EXPLANATION_MAX_BYTES} UTF-8 bytes`,
+      })
+      .optional(),
+  })
+  .strict();
+
+export type ProblemSample = z.infer<typeof ProblemSampleSchema>;
+
+export const ProblemStarterCodeSchema = z
+  .object({
+    python: z
+      .string()
+      .min(1)
+      .max(PROBLEM_STARTER_CODE_MAX_BYTES * 2)
+      .refine(utf8BytesWithin(PROBLEM_STARTER_CODE_MAX_BYTES), {
+        message: `python starter code exceeds ${PROBLEM_STARTER_CODE_MAX_BYTES} UTF-8 bytes`,
+      }),
+    cpp: z
+      .string()
+      .min(1)
+      .max(PROBLEM_STARTER_CODE_MAX_BYTES * 2)
+      .refine(utf8BytesWithin(PROBLEM_STARTER_CODE_MAX_BYTES), {
+        message: `cpp starter code exceeds ${PROBLEM_STARTER_CODE_MAX_BYTES} UTF-8 bytes`,
+      }),
+    javascript: z
+      .string()
+      .min(1)
+      .max(PROBLEM_STARTER_CODE_MAX_BYTES * 2)
+      .refine(utf8BytesWithin(PROBLEM_STARTER_CODE_MAX_BYTES), {
+        message: `javascript starter code exceeds ${PROBLEM_STARTER_CODE_MAX_BYTES} UTF-8 bytes`,
+      }),
+  })
+  .strict();
+
+export type ProblemStarterCode = z.infer<typeof ProblemStarterCodeSchema>;
+
+export const ProblemTestCaseInputSchema = z
+  .object({
+    order: z.number().int().min(0),
+    input: z
+      .string()
+      .max(PROBLEM_TEST_FIELD_MAX_BYTES * 2)
+      .refine(utf8BytesWithin(PROBLEM_TEST_FIELD_MAX_BYTES), {
+        message: `test input exceeds ${PROBLEM_TEST_FIELD_MAX_BYTES} UTF-8 bytes`,
+      }),
+    expected: z
+      .string()
+      .max(PROBLEM_TEST_FIELD_MAX_BYTES * 2)
+      .refine(utf8BytesWithin(PROBLEM_TEST_FIELD_MAX_BYTES), {
+        message: `test expected output exceeds ${PROBLEM_TEST_FIELD_MAX_BYTES} UTF-8 bytes`,
+      }),
+    isHidden: z.boolean(),
+    timeLimitMs: z
+      .number()
+      .int()
+      .min(PROBLEM_TEST_TIME_LIMIT_MIN_MS)
+      .max(PROBLEM_TEST_TIME_LIMIT_MAX_MS)
+      .default(PROBLEM_TEST_TIME_LIMIT_DEFAULT_MS),
+  })
+  .strict();
+
+export type ProblemTestCaseInput = z.infer<typeof ProblemTestCaseInputSchema>;
+
+/**
+ * Validates static starter bank JSON files in content/problems/bank/*.json.
+ * Enforces PB-1 counts, byte limits, unique ordering, and that `samples` match
+ * the leading visible (`isHidden: false`) entries in `tests`.
+ */
+export const ProblemBankFileSchema = z
+  .object({
+    slug: ProblemSlugSchema,
+    title: z.string().trim().min(2).max(PROBLEM_TITLE_MAX_CHARS),
+    difficulty: ProblemDifficultySchema,
+    topics: z.array(ProblemTopicSchema).min(1).max(PROBLEM_MAX_TOPICS),
+    source: z.string().trim().min(1).max(64),
+    license: z.string().trim().min(1).max(64),
+    statementMd: z
+      .string()
+      .min(1)
+      .max(PROBLEM_STATEMENT_MAX_BYTES * 2)
+      .refine(utf8BytesWithin(PROBLEM_STATEMENT_MAX_BYTES), {
+        message: `statementMd exceeds ${PROBLEM_STATEMENT_MAX_BYTES} UTF-8 bytes`,
+      }),
+    constraintsMd: z
+      .string()
+      .min(1)
+      .max(PROBLEM_CONSTRAINTS_MAX_BYTES * 2)
+      .refine(utf8BytesWithin(PROBLEM_CONSTRAINTS_MAX_BYTES), {
+        message: `constraintsMd exceeds ${PROBLEM_CONSTRAINTS_MAX_BYTES} UTF-8 bytes`,
+      }),
+    samples: z.array(ProblemSampleSchema).min(PROBLEM_MIN_BANK_SAMPLES),
+    starterCode: ProblemStarterCodeSchema,
+    tests: z
+      .array(ProblemTestCaseInputSchema)
+      .min(PROBLEM_MIN_BANK_TESTS)
+      .max(PROBLEM_MAX_TESTS),
+  })
+  .strict()
+  .superRefine((data, ctx) => {
+    const seenOrders = new Set<number>();
+    for (let i = 0; i < data.tests.length; i++) {
+      const t = data.tests[i]!;
+      if (seenOrders.has(t.order)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["tests", i, "order"],
+          message: `Duplicate test order ${t.order}`,
+        });
+      }
+      seenOrders.add(t.order);
+    }
+
+    const hiddenCount = data.tests.filter((t) => t.isHidden).length;
+    if (hiddenCount < PROBLEM_MIN_BANK_HIDDEN_TESTS) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["tests"],
+        message: `Bank problem requires at least ${PROBLEM_MIN_BANK_HIDDEN_TESTS} hidden tests (got ${hiddenCount})`,
+      });
+    }
+
+    const sorted = [...data.tests].sort((a, b) => a.order - b.order);
+    for (let i = 0; i < data.samples.length; i++) {
+      const sample = data.samples[i]!;
+      const test = sorted[i];
+      if (!test) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["samples", i],
+          message: `Sample ${i} has no corresponding leading test case`,
+        });
+        continue;
+      }
+      if (test.isHidden) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["samples", i],
+          message: `Leading test case at order ${test.order} corresponding to sample ${i} must have isHidden: false`,
+        });
+      }
+      if (test.input !== sample.input || test.expected !== sample.expected) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["samples", i],
+          message: `Sample ${i} input/expected must match leading visible test at order ${test.order}`,
+        });
+      }
+    }
+  });
+
+export type ProblemBankFile = z.infer<typeof ProblemBankFileSchema>;
+
+export const ProblemSummaryDtoSchema = z
+  .object({
+    id: z.string(),
+    slug: ProblemSlugSchema,
+    title: z.string(),
+    difficulty: ProblemDifficultySchema,
+    topics: z.array(ProblemTopicSchema),
+    testCount: z.number().int().nonnegative(),
+    hiddenTestCount: z.number().int().nonnegative(),
+    visibility: ProblemVisibilitySchema,
+    source: z.string(),
+    license: z.string(),
+  })
+  .strict();
+
+export type ProblemSummaryDto = z.infer<typeof ProblemSummaryDtoSchema>;
+
+export const ProblemDetailDtoSchema = z
+  .object({
+    id: z.string(),
+    slug: ProblemSlugSchema,
+    title: z.string(),
+    statementMd: z.string(),
+    constraintsMd: z.string(),
+    difficulty: ProblemDifficultySchema,
+    topics: z.array(ProblemTopicSchema),
+    samples: z.array(ProblemSampleSchema),
+    starterCode: ProblemStarterCodeSchema,
+    testCount: z.number().int().nonnegative(),
+    hiddenTestCount: z.number().int().nonnegative(),
+    visibility: ProblemVisibilitySchema,
+    source: z.string(),
+    license: z.string(),
+  })
+  .strict();
+
+export type ProblemDetailDto = z.infer<typeof ProblemDetailDtoSchema>;
+
+export const ProblemListQuerySchema = z
+  .object({
+    difficulty: ProblemDifficultySchema.optional(),
+    topic: ProblemTopicSchema.optional(),
+    q: z.string().trim().max(PROBLEM_QUERY_MAX_LEN).optional(),
+    visibility: ProblemVisibilityFilterSchema.default("bank"),
+    cursor: z
+      .string()
+      .regex(/^[0-9a-fA-F]{24}$/, "cursor must be a valid 24-hex ObjectId")
+      .optional(),
+    limit: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(PROBLEM_QUERY_MAX_LIMIT)
+      .default(PROBLEM_QUERY_DEFAULT_LIMIT),
+  })
+  .strict();
+
+export type ProblemListQuery = z.infer<typeof ProblemListQuerySchema>;
+
+export const ProblemListResponseSchema = z
+  .object({
+    items: z.array(ProblemSummaryDtoSchema),
+    nextCursor: z.string().nullable(),
+  })
+  .strict();
+
+export type ProblemListResponse = z.infer<typeof ProblemListResponseSchema>;
+
+/**
+ * Canonical judge output normalization shared by T18 validation and T19 judging.
+ * - Normalizes CRLF/CR line endings to LF.
+ * - Trims trailing spaces/tabs on every line.
+ * - Trims trailing blank lines at the end of output.
+ * Preserves case, leading indentation, and internal whitespace.
+ */
+export function normalizeJudgeOutput(raw: string): string {
+  const lf = raw.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+  const lines = lf.split("\n").map((line) => line.replace(/[ \t]+$/, ""));
+  while (lines.length > 0 && lines[lines.length - 1] === "") {
+    lines.pop();
+  }
+  return lines.join("\n");
+}
+
+/**
+ * Escapes all regular expression metacharacters so user search queries can never
+ * trigger invalid regex syntax or ReDoS backtracking in MongoDB $regex filters.
+ */
+export function escapeRegexLiteral(input: string): string {
+  return input.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+interface ProblemDocLike {
+  id?: string;
+  _id?: unknown;
+  slug: string;
+  title: string;
+  statementMd?: string;
+  constraintsMd?: string;
+  difficulty: ProblemDifficulty;
+  topics: string[];
+  samples?: ProblemSample[];
+  starterCode?: ProblemStarterCode;
+  testCount: number;
+  hiddenTestCount: number;
+  visibility: ProblemVisibility;
+  source: string;
+  license: string;
+}
+
+/**
+ * Strict allowlist DTO mapper for list responses.
+ * Drops ownerId, tests, hiddenTests, referenceSolutions, and statement body.
+ */
+export function toProblemSummaryDto(doc: ProblemDocLike): ProblemSummaryDto {
+  const id = doc.id ? String(doc.id) : String(doc._id ?? "");
+  return ProblemSummaryDtoSchema.parse({
+    id,
+    slug: doc.slug,
+    title: doc.title,
+    difficulty: doc.difficulty,
+    topics: [...doc.topics],
+    testCount: doc.testCount,
+    hiddenTestCount: doc.hiddenTestCount,
+    visibility: doc.visibility,
+    source: doc.source,
+    license: doc.license,
+  });
+}
+
+/**
+ * Strict allowlist DTO mapper for single-problem detail responses.
+ * Drops ownerId, tests, hiddenTests, and referenceSolutions.
+ */
+export function toProblemDetailDto(doc: ProblemDocLike): ProblemDetailDto {
+  const id = doc.id ? String(doc.id) : String(doc._id ?? "");
+  return ProblemDetailDtoSchema.parse({
+    id,
+    slug: doc.slug,
+    title: doc.title,
+    statementMd: doc.statementMd ?? "",
+    constraintsMd: doc.constraintsMd ?? "",
+    difficulty: doc.difficulty,
+    topics: [...doc.topics],
+    samples: (doc.samples ?? []).map((s) => ({
+      input: s.input,
+      expected: s.expected,
+      ...(s.explanation !== undefined ? { explanation: s.explanation } : {}),
+    })),
+    starterCode: {
+      python: doc.starterCode?.python ?? "",
+      cpp: doc.starterCode?.cpp ?? "",
+      javascript: doc.starterCode?.javascript ?? "",
+    },
+    testCount: doc.testCount,
+    hiddenTestCount: doc.hiddenTestCount,
+    visibility: doc.visibility,
+    source: doc.source,
+    license: doc.license,
+  });
+}

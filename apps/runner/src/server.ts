@@ -5,6 +5,10 @@ import {
   RunnerExecuteRequestSchema,
   RunnerHealthResponseSchema,
 } from "@pairprep/shared";
+import {
+  JUDGE_RUNNER_MAX_BODY_BYTES,
+  RunnerJudgeRequestSchema,
+} from "@pairprep/shared/submissions";
 import type { DockerClient } from "./dockerClient.js";
 import { RunnerBusyError, type RunnerExecutor } from "./executor.js";
 
@@ -87,6 +91,7 @@ export interface RunnerServerDeps {
   readonly docker: Pick<DockerClient, "ping">;
   readonly runnerSecret: string;
   readonly maxBodyBytes: number;
+  readonly maxJudgeBodyBytes?: number;
 }
 
 export function createRunnerServer(deps: RunnerServerDeps): http.Server {
@@ -206,6 +211,119 @@ async function handleRequest(
         },
       });
       return;
+    }
+  }
+
+  if (method === "POST" && urlPath === "/judge") {
+    if (!verifyRunnerSecret(req.headers["x-runner-secret"], deps.runnerSecret)) {
+      sendJson(res, 401, {
+        error: {
+          code: "UNAUTHORIZED",
+          message: "Invalid or missing X-Runner-Secret header",
+        },
+      });
+      return;
+    }
+
+    // Reject before reading up to 1.5 MiB body to protect the 64 MiB V8 heap budget.
+    if (deps.executor.isBusy) {
+      req.resume();
+      sendJson(res, 503, {
+        error: {
+          code: "RUNNER_BUSY",
+          message: `Runner already executing run ${deps.executor.activeRunId ?? "active"}`,
+        },
+      });
+      return;
+    }
+
+    const maxJudgeBytes = deps.maxJudgeBodyBytes ?? JUDGE_RUNNER_MAX_BODY_BYTES;
+    let rawBody: string;
+    try {
+      rawBody = await readBoundedBody(req, maxJudgeBytes);
+    } catch (err) {
+      if (err instanceof PayloadTooLargeError) {
+        sendJson(res, 413, {
+          error: {
+            code: "PAYLOAD_TOO_LARGE",
+            message: err.message,
+          },
+        });
+        return;
+      }
+      sendJson(res, 400, {
+        error: {
+          code: "BAD_REQUEST",
+          message: "Failed to read request body",
+        },
+      });
+      return;
+    }
+
+    let parsedJson: unknown;
+    try {
+      parsedJson = JSON.parse(rawBody);
+    } catch {
+      sendJson(res, 400, {
+        error: {
+          code: "INVALID_JSON",
+          message: "Request body is not valid JSON",
+        },
+      });
+      return;
+    }
+
+    const validated = RunnerJudgeRequestSchema.safeParse(parsedJson);
+    if (!validated.success) {
+      sendJson(res, 400, {
+        error: {
+          code: "VALIDATION_ERROR",
+          message: validated.error.issues[0]?.message ?? "Invalid judge payload",
+        },
+      });
+      return;
+    }
+
+    // Abort strictly on res "close" when response has NOT finished (Node 22 emits req "close"
+    // as soon as POST body finishes reading while res is still open).
+    const abortController = new AbortController();
+    const onResClose = () => {
+      if (!res.writableEnded) {
+        abortController.abort();
+      }
+    };
+    res.once("close", onResClose);
+
+    try {
+      const result = await deps.executor.judgeBatch(validated.data, {
+        signal: abortController.signal,
+      });
+      if (!res.writableEnded && !res.destroyed) {
+        sendJson(res, 200, result);
+      }
+      return;
+    } catch (err) {
+      if (res.writableEnded || res.destroyed) {
+        return;
+      }
+      if (err instanceof RunnerBusyError) {
+        sendJson(res, 503, {
+          error: {
+            code: err.code,
+            message: err.message,
+          },
+        });
+        return;
+      }
+      sendJson(res, 500, {
+        error: {
+          code: "RUNNER_INTERNAL_ERROR",
+          message: err instanceof Error ? err.message : "Runner judge failure",
+        },
+      });
+      return;
+    } finally {
+      res.off("close", onResClose);
     }
   }
 

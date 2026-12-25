@@ -65,6 +65,7 @@ declare global {
   namespace Express {
     interface Request {
       idempotencyKey?: string;
+      idempotencyStartedAt?: Date;
     }
   }
 }
@@ -200,6 +201,7 @@ export function idempotencyMiddleware(
     .catch((err) => next(err));
 
   function setupLeaseHandling(leaseStartedAt: Date) {
+    req.idempotencyStartedAt = leaseStartedAt;
     let responseBody: unknown = undefined;
     const originalJson = res.json.bind(res);
 

@@ -29,6 +29,7 @@ async function main(): Promise<void> {
     docker,
     runnerSecret: config.RUNNER_SECRET,
     maxBodyBytes: config.MAX_REQUEST_BODY_BYTES,
+    maxJudgeBodyBytes: config.MAX_JUDGE_BODY_BYTES,
   });
 
   server.listen(config.PORT, config.HOST, () => {

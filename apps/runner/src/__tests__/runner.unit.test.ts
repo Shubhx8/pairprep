@@ -291,7 +291,7 @@ describe("apps/runner unit suite", () => {
       })
     ).toBe("Time Limit");
 
-    // Early SIGKILL not from deadline and not OOM -> Runtime Error
+    // PID-1 SIGKILL (137) without watchdog/deadline/output-cap -> Memory Limit (T19 cgroup v2 race fix)
     expect(
       resolveStepVerdict({
         oomKilled: false,
@@ -301,7 +301,7 @@ describe("apps/runner unit suite", () => {
         outputCapExceeded: false,
         isCompileStep: false,
       })
-    ).toBe("Runtime Error");
+    ).toBe("Memory Limit");
 
     expect(
       resolveStepVerdict({
@@ -603,5 +603,230 @@ describe("apps/runner unit suite", () => {
     expect(docker.removedContainers).toHaveLength(1);
     expect(executor.activeContainerIds.size).toBe(0);
     errSpy.mockRestore();
+  });
+
+  it("classifies PID-1 137 race and V8 heap OOM accurately without false positives on MemoryError", () => {
+    expect(
+      resolveStepVerdict({
+        oomKilled: false,
+        watchdogFired: false,
+        exitCode: 137,
+        deadlineReached: false,
+        outputCapExceeded: false,
+        isCompileStep: false,
+      })
+    ).toBe("Memory Limit");
+
+    expect(
+      resolveStepVerdict({
+        oomKilled: false,
+        watchdogFired: true,
+        exitCode: 137,
+        deadlineReached: true,
+        outputCapExceeded: false,
+        isCompileStep: false,
+      })
+    ).toBe("Time Limit");
+
+    expect(
+      resolveStepVerdict({
+        oomKilled: false,
+        watchdogFired: false,
+        exitCode: 134,
+        deadlineReached: false,
+        outputCapExceeded: false,
+        isCompileStep: false,
+        stderrRaw:
+          "FATAL ERROR: Ineffective mark-compacts near heap limit Allocation failed - JavaScript heap out of memory",
+      })
+    ).toBe("Memory Limit");
+
+    expect(
+      resolveStepVerdict({
+        oomKilled: false,
+        watchdogFired: false,
+        exitCode: 1,
+        deadlineReached: false,
+        outputCapExceeded: false,
+        isCompileStep: false,
+        stderrRaw: "Traceback (most recent call last):\nMemoryError: fake user error\n",
+      })
+    ).toBe("Runtime Error");
+  });
+
+  it("judgeBatch compiles C++ once, never uploads expected outputs, and short-circuits on Compile Error", async () => {
+    const docker = new FakeDockerClient();
+    const executor = new RunnerExecutor(docker, { meminfoPath: meminfoFile });
+
+    // Compile Error -> 0 runtime containers launched
+    docker.onWait = async () => ({
+      exitCode: 1,
+      oomKilled: false,
+      frames: [encodeDockerFrame(2, Buffer.from("main.cpp:1:1: error: oops\n"))],
+    });
+    const ceRes = await executor.judgeBatch({
+      runId: "judge-cpp-ce",
+      language: "cpp",
+      source: "bad cpp",
+      stopOnFirstFatal: true,
+      batchWallTimeMs: 25_000,
+      tests: [
+        { index: 0, timeLimitMs: 2000, input: "1\n", expected: "CANARY_EXP" },
+        { index: 1, timeLimitMs: 2000, input: "2\n", expected: "CANARY_EXP2" },
+      ],
+    });
+    expect(ceRes.verdictSummary).toBe("Compile Error");
+    expect(ceRes.results).toEqual([]);
+    expect(docker.createdSpecs).toHaveLength(1);
+    expect(docker.uploadedArchives[0]!.names).toEqual(["main.cpp"]);
+
+    // Successful C++ compile -> 1 compile + 2 fresh runtime containers, 0 expected files
+    const docker2 = new FakeDockerClient();
+    const executor2 = new RunnerExecutor(docker2, { meminfoPath: meminfoFile });
+    docker2.onWait = async (_id, callIndex) => {
+      if (callIndex === 1) {
+        return {
+          exitCode: 0,
+          frames: [encodeDockerFrame(1, Buffer.from("FAKE_ELF_BINARY"))],
+        };
+      }
+      return {
+        exitCode: 0,
+        frames: [
+          encodeDockerFrame(1, Buffer.from(callIndex === 2 ? "ok1\n" : "wrong\n")),
+        ],
+      };
+    };
+
+    const okRes = await executor2.judgeBatch({
+      runId: "judge-cpp-ok",
+      language: "cpp",
+      source: "int main(){}",
+      stopOnFirstFatal: true,
+      batchWallTimeMs: 25_000,
+      tests: [
+        { index: 0, timeLimitMs: 2000, input: "1\n", expected: "ok1" },
+        {
+          index: 1,
+          timeLimitMs: 2000,
+          input: "2\n",
+          expected: "CANARY_EXP_NEVER_IN_CTR",
+        },
+      ],
+    });
+
+    expect(okRes.verdictSummary).toBe("Wrong Answer");
+    expect(okRes.passedTests).toBe(1);
+    expect(okRes.totalTests).toBe(2);
+    expect(docker2.createdSpecs).toHaveLength(3);
+    expect(docker2.removedContainers).toHaveLength(3);
+    expect(docker2.uploadedArchives[0]!.names).toEqual(["main.cpp"]);
+    expect(docker2.uploadedArchives[1]!.names).toEqual(["a.out", "stdin.txt"]);
+    expect(docker2.uploadedArchives[1]!.modes).toEqual([0o555, 0o444]);
+    expect(docker2.uploadedArchives[2]!.names).toEqual(["a.out", "stdin.txt"]);
+    for (const spec of docker2.createdSpecs) {
+      expect(spec.Cmd.join(" ")).not.toContain("timeout");
+      expect(spec.Cmd.join(" ")).not.toContain("CANARY_EXP_NEVER_IN_CTR");
+    }
+  });
+
+  it("POST /judge rejects with 503 RUNNER_BUSY before reading a large body", async () => {
+    const docker = new FakeDockerClient();
+    let releaseFirst!: () => void;
+    const firstGate = new Promise<void>((r) => {
+      releaseFirst = r;
+    });
+    docker.onWait = async (_id, idx) => {
+      if (idx === 1) await firstGate;
+      return { exitCode: 0, frames: [encodeDockerFrame(1, Buffer.from("1\n"))] };
+    };
+
+    const executor = new RunnerExecutor(docker, { meminfoPath: meminfoFile });
+    const secret = "unit-runner-header-fixture-value";
+    const server = createRunnerServer({
+      executor,
+      docker,
+      runnerSecret: secret,
+      maxBodyBytes: 192 * 1024,
+      maxJudgeBodyBytes: 1_572_864,
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const port = (server.address() as { port: number }).port;
+
+    const post = (path: string, body: string) =>
+      new Promise<{ status: number; json: Record<string, unknown> }>(
+        (resolve, reject) => {
+          const buf = Buffer.from(body, "utf8");
+          const req = http.request(
+            {
+              host: "127.0.0.1",
+              port,
+              path,
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "Content-Length": String(buf.length),
+                "X-Runner-Secret": secret,
+              },
+            },
+            (res) => {
+              const chunks: Buffer[] = [];
+              res.on("data", (c: Buffer) => chunks.push(c));
+              res.on("end", () =>
+                resolve({
+                  status: res.statusCode ?? 0,
+                  json: JSON.parse(Buffer.concat(chunks).toString("utf8")),
+                })
+              );
+            }
+          );
+          req.on("error", reject);
+          req.write(buf);
+          req.end();
+        }
+      );
+
+    try {
+      const first = post(
+        "/execute",
+        JSON.stringify({ runId: "busy-1", language: "python", source: "print(1)" })
+      );
+      await new Promise((r) => setTimeout(r, 30));
+
+      const busyJudge = await post("/judge", "{invalid-not-even-parsed".repeat(100));
+      expect(busyJudge.status).toBe(503);
+      expect((busyJudge.json.error as { code: string }).code).toBe("RUNNER_BUSY");
+
+      releaseFirst();
+      await first;
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+
+  it("aborts a mid-run step with Execution aborted (never Memory Limit) and removes the container", async () => {
+    const docker = new FakeDockerClient();
+    const controller = new AbortController();
+    docker.onWait = async () => {
+      controller.abort();
+      return { exitCode: 137, oomKilled: false, frames: [] };
+    };
+
+    const executor = new RunnerExecutor(docker, { meminfoPath: meminfoFile });
+    await expect(
+      executor.execute(
+        {
+          runId: "abort-mid-run",
+          language: "python",
+          source: "import time; time.sleep(10)",
+          stdin: "",
+        },
+        controller.signal
+      )
+    ).rejects.toThrow("Execution aborted");
+
+    expect(docker.killedContainers).toHaveLength(1);
+    expect(docker.removedContainers).toHaveLength(1);
+    expect(executor.activeContainerIds.size).toBe(0);
   });
 });

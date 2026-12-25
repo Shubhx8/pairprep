@@ -115,6 +115,33 @@ export class ProblemRepo {
   }
 
   /**
+   * SERVER / JUDGE ONLY — resolves minimal problem metadata by ObjectId without
+   * enforcing caller ownership so an interview candidate can submit against the
+   * interviewer's attached private custom problem.
+   */
+  public async findMetadataByIdForJudge(problemId: string): Promise<{
+    _id: unknown;
+    visibility: ProblemVisibility;
+    ownerId: string | null;
+    testCount: number;
+    hiddenTestCount: number;
+  } | null> {
+    if (!mongoose.isValidObjectId(problemId)) {
+      return null;
+    }
+    return ProblemModel.findById(problemId)
+      .select("visibility ownerId testCount hiddenTestCount")
+      .lean<{
+        _id: unknown;
+        visibility: ProblemVisibility;
+        ownerId: string | null;
+        testCount: number;
+        hiddenTestCount: number;
+      } | null>()
+      .exec();
+  }
+
+  /**
    * Idempotently upserts a bank problem by slug (ownerId: null, visibility: "bank").
    */
   public async upsertBankProblem(input: UpsertBankProblemInput): Promise<IProblem> {

@@ -9,6 +9,7 @@ import { EventModel } from "../models/events.js";
 import { ClientMapModel } from "../models/client_map.js";
 import { GuestModel } from "../models/guests.js";
 import { DurableOperationModel } from "../models/durable_operations.js";
+import { SubmissionModel } from "../models/submissions.js";
 import { AppError } from "../errors/AppError.js";
 import { roomMutationBarrier } from "../events/roomMutationBarrier.js";
 import { roomBanRepo } from "./roomBanRepo.js";
@@ -250,6 +251,7 @@ export class RoomRepo {
     await GuestModel.deleteMany({ roomId }).exec();
     await ClientMapModel.deleteMany({ roomId }).exec();
     await RoomMemberModel.deleteMany({ roomId }).exec();
+    await SubmissionModel.deleteMany({ roomId }).exec();
     await roomBanRepo.deleteBansForRoom(roomId);
     await roomKickRepo.deleteKicksForRoom(roomId);
 

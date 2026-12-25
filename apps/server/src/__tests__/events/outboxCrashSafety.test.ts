@@ -12,6 +12,7 @@ import { MessageModel } from "../../models/messages.js";
 import { EventModel } from "../../models/events.js";
 import { GuestModel } from "../../models/guests.js";
 import { ClientMapModel } from "../../models/client_map.js";
+import { SubmissionModel } from "../../models/submissions.js";
 import { syncRegistry } from "../../sync/syncRegistry.js";
 import { abortRoomPersistence } from "../../sync/persistence.js";
 import { presenceTracker } from "../../events/presenceTracker.js";
@@ -57,6 +58,9 @@ describe("T09 Phase 2 — Outbox Crash-Safety & Durability (CH-3, ROOM-3, SEC-7)
       exec: vi.fn().mockResolvedValue({ acknowledged: true }),
     } as never);
     vi.spyOn(RoomMemberModel, "deleteMany").mockReturnValue({
+      exec: vi.fn().mockResolvedValue({ acknowledged: true }),
+    } as never);
+    vi.spyOn(SubmissionModel, "deleteMany").mockReturnValue({
       exec: vi.fn().mockResolvedValue({ acknowledged: true }),
     } as never);
   });

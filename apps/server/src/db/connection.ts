@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import { rootLogger } from "../middleware/logger.js";
 import { DocUpdateModel } from "../models/doc_updates.js";
 import { DocSnapshotModel } from "../models/doc_snapshots.js";
+import { SubmissionModel } from "../models/submissions.js";
 
 interface RetryOptions {
   maxRetries?: number;
@@ -124,6 +125,7 @@ export async function verifyRequiredDatabaseIndexes(): Promise<void> {
   // 1. Await model index initialization (creates declared schema indexes if not already built)
   await DocUpdateModel.init();
   await DocSnapshotModel.init();
+  await SubmissionModel.init();
 
   // 2. Query MongoDB's physical index catalog directly via the collection driver
   const indexes = await DocUpdateModel.collection.listIndexes().toArray();

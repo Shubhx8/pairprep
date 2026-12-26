@@ -14,6 +14,14 @@ import {
   stripAnsiAndControl,
   truncateUtf8ToBytes,
 } from "@pairprep/shared";
+import {
+  JUDGE_BATCH_WALL_TIME_MS,
+  SUBMIT_EVENT_NAMES,
+  type RunnerJudgeResponse,
+  type RunnerJudgeTestInput,
+  type SubmitQueuedEventPayload,
+  type SubmitStartedEventPayload,
+} from "@pairprep/shared/submissions";
 import { AppError } from "../errors/AppError.js";
 import { roomMutationBarrier } from "../events/roomMutationBarrier.js";
 import { rootLogger } from "../middleware/logger.js";
@@ -27,6 +35,7 @@ export interface SocketBroadcaster {
 }
 
 interface QueuedRunJob {
+  readonly kind: "run";
   readonly runId: string;
   readonly roomId: string;
   readonly language: ExecutionLanguage;
@@ -37,6 +46,36 @@ interface QueuedRunJob {
   queueTimer: ReturnType<typeof setTimeout> | null;
 }
 
+export interface SubmitJobCallbacks {
+  readonly onQueuePosition?: (queuePosition: number) => Promise<void> | void;
+  readonly onStarted?: (startedAt: Date) => Promise<void> | void;
+  readonly onResult: (result: RunnerJudgeResponse, finishedAt: Date) => Promise<void>;
+  readonly onInternalError: (safeMessage: string, finishedAt: Date) => Promise<void>;
+}
+
+interface QueuedSubmitJob {
+  readonly kind: "submit";
+  readonly submissionId: string;
+  readonly roomId: string;
+  readonly language: ExecutionLanguage;
+  readonly source: string;
+  readonly tests: readonly RunnerJudgeTestInput[];
+  readonly submittedBy: RunByDto;
+  readonly enqueuedAtMs: number;
+  readonly callbacks: SubmitJobCallbacks;
+  queueTimer: ReturnType<typeof setTimeout> | null;
+}
+
+type QueuedJob = QueuedRunJob | QueuedSubmitJob;
+
+function getJobId(job: QueuedJob): string {
+  return job.kind === "run" ? job.runId : job.submissionId;
+}
+
+function getJobOwnerId(job: QueuedJob): string {
+  return job.kind === "run" ? job.runBy.id : job.submittedBy.id;
+}
+
 export interface RunQueueOptions {
   readonly maxActive?: number;
   readonly maxWaiting?: number;
@@ -44,9 +83,9 @@ export interface RunQueueOptions {
 }
 
 export class RunQueue {
-  private readonly waiting: QueuedRunJob[] = [];
+  private readonly waiting: QueuedJob[] = [];
   private readonly pendingUsers = new Set<string>();
-  private activeJob: QueuedRunJob | null = null;
+  private activeJob: QueuedJob | null = null;
   private activePromise: Promise<void> | null = null;
   private activeAbortController: AbortController | null = null;
   private shuttingDown = false;
@@ -77,14 +116,7 @@ export class RunQueue {
     };
   }
 
-  enqueue(input: {
-    runId?: string;
-    roomId: string;
-    language: ExecutionLanguage;
-    source: string;
-    stdin: string;
-    runBy: RunByDto;
-  }): RunEnqueueResponse {
+  private assertCanEnqueue(ownerId: string): void {
     if (this.shuttingDown) {
       throw new AppError(
         "Code execution service is shutting down",
@@ -101,9 +133,9 @@ export class RunQueue {
       );
     }
 
-    if (this.pendingUsers.has(input.runBy.id)) {
+    if (this.pendingUsers.has(ownerId)) {
       throw new AppError(
-        "You already have a code run queued or in progress",
+        "You already have a code run or submission queued or in progress",
         409,
         "RUN_ALREADY_PENDING"
       );
@@ -117,12 +149,25 @@ export class RunQueue {
         "RUN_QUEUE_FULL"
       );
     }
+  }
+
+  enqueue(input: {
+    runId?: string;
+    roomId: string;
+    language: ExecutionLanguage;
+    source: string;
+    stdin: string;
+    runBy: RunByDto;
+  }): RunEnqueueResponse {
+    this.assertCanEnqueue(input.runBy.id);
 
     const runId = input.runId ?? crypto.randomUUID();
+    const activeCount = this.activeJob ? 1 : 0;
     const queuePosition = this.waiting.length + 1;
     const createdAt = new Date();
 
     const job: QueuedRunJob = {
+      kind: "run",
       runId,
       roomId: input.roomId,
       language: input.language,
@@ -147,10 +192,8 @@ export class RunQueue {
       job.queueTimer = setTimeout(() => {
         this.handleQueueTimeout(job.runId);
       }, this.queueTimeoutMs);
-      this.waiting.push(job);
-    } else {
-      this.waiting.push(job);
     }
+    this.waiting.push(job);
 
     const queuedPayload: RunQueuedPayload = {
       runId,
@@ -171,8 +214,70 @@ export class RunQueue {
     };
   }
 
-  private handleQueueTimeout(runId: string): void {
-    const idx = this.waiting.findIndex((j) => j.runId === runId);
+  /**
+   * Enqueues a Submit judge batch onto the SAME single FIFO queue as Run
+   * (1 active + 5 waiting, 1 pending job per user) so Run and Submit never execute
+   * concurrently on the 1 GiB VM.
+   */
+  enqueueSubmit(input: {
+    submissionId: string;
+    roomId: string;
+    language: ExecutionLanguage;
+    source: string;
+    tests: readonly RunnerJudgeTestInput[];
+    submittedBy: RunByDto;
+    callbacks: SubmitJobCallbacks;
+  }): { submissionId: string; status: "queued"; queuePosition: number } {
+    this.assertCanEnqueue(input.submittedBy.id);
+
+    const activeCount = this.activeJob ? 1 : 0;
+    const queuePosition = this.waiting.length + 1;
+    const createdAt = new Date();
+
+    const job: QueuedSubmitJob = {
+      kind: "submit",
+      submissionId: input.submissionId,
+      roomId: input.roomId,
+      language: input.language,
+      source: input.source,
+      tests: input.tests,
+      submittedBy: input.submittedBy,
+      enqueuedAtMs: createdAt.getTime(),
+      callbacks: input.callbacks,
+      queueTimer: null,
+    };
+
+    this.pendingUsers.add(input.submittedBy.id);
+
+    if (activeCount >= this.maxActive) {
+      job.queueTimer = setTimeout(() => {
+        this.handleQueueTimeout(job.submissionId);
+      }, this.queueTimeoutMs);
+    }
+    this.waiting.push(job);
+
+    // Safe metadata only — zero test inputs or outputs ever emitted via room broadcast.
+    const queuedPayload: SubmitQueuedEventPayload = {
+      submissionId: input.submissionId,
+      roomId: input.roomId,
+      language: input.language,
+      queuePosition,
+      queuedAt: createdAt.toISOString(),
+      submittedBy: input.submittedBy,
+    };
+    this.emitToRoom(input.roomId, SUBMIT_EVENT_NAMES.QUEUED, queuedPayload);
+
+    this.dispatchNext();
+
+    return {
+      submissionId: input.submissionId,
+      status: "queued",
+      queuePosition,
+    };
+  }
+
+  private handleQueueTimeout(jobId: string): void {
+    const idx = this.waiting.findIndex((j) => getJobId(j) === jobId);
     if (idx === -1) return;
 
     const [job] = this.waiting.splice(idx, 1);
@@ -183,20 +288,25 @@ export class RunQueue {
       job.queueTimer = null;
     }
 
-    this.pendingUsers.delete(job.runBy.id);
+    this.pendingUsers.delete(getJobOwnerId(job));
     this.refreshQueuePositions();
 
     const finishedAt = new Date();
-    this.finishWithInternalError(
+    void this.finishWithInternalError(
       job,
-      "Run timed out waiting in execution queue; please retry.",
+      "Execution timed out waiting in queue; please retry.",
       finishedAt
     );
   }
 
   private refreshQueuePositions(): void {
     this.waiting.forEach((waitingJob, idx) => {
-      this.runStore.updateQueuePosition(waitingJob.runId, idx + 1);
+      const pos = idx + 1;
+      if (waitingJob.kind === "run") {
+        this.runStore.updateQueuePosition(waitingJob.runId, pos);
+      } else if (waitingJob.callbacks.onQueuePosition) {
+        Promise.resolve(waitingJob.callbacks.onQueuePosition(pos)).catch(() => {});
+      }
     });
   }
 
@@ -204,7 +314,7 @@ export class RunQueue {
     if (this.shuttingDown) return;
     if (this.activeJob !== null) return;
 
-    let job: QueuedRunJob | undefined;
+    let job: QueuedJob | undefined;
     while (this.waiting.length > 0) {
       const candidate = this.waiting.shift();
       if (!candidate) continue;
@@ -215,10 +325,10 @@ export class RunQueue {
       }
 
       if (!roomMutationBarrier.isRoomOpen(candidate.roomId)) {
-        this.pendingUsers.delete(candidate.runBy.id);
-        this.finishWithInternalError(
+        this.pendingUsers.delete(getJobOwnerId(candidate));
+        void this.finishWithInternalError(
           candidate,
-          "Room is no longer available; run cancelled.",
+          "Room is no longer available; execution cancelled.",
           new Date()
         );
         continue;
@@ -235,31 +345,43 @@ export class RunQueue {
     this.activeAbortController = new AbortController();
 
     const startedAt = new Date();
-    this.runStore.markStarted(job.runId, startedAt);
+    if (job.kind === "run") {
+      this.runStore.markStarted(job.runId, startedAt);
+      const startedPayload: RunStartedPayload = {
+        runId: job.runId,
+        roomId: job.roomId,
+        language: job.language,
+        startedAt: startedAt.toISOString(),
+        runBy: job.runBy,
+      };
+      this.emitToRoom(job.roomId, ServerEventName.RUN_STARTED, startedPayload);
+    } else {
+      const startedPayload: SubmitStartedEventPayload = {
+        submissionId: job.submissionId,
+        roomId: job.roomId,
+        language: job.language,
+        startedAt: startedAt.toISOString(),
+        submittedBy: job.submittedBy,
+      };
+      this.emitToRoom(job.roomId, SUBMIT_EVENT_NAMES.STARTED, startedPayload);
+    }
 
-    const startedPayload: RunStartedPayload = {
-      runId: job.runId,
-      roomId: job.roomId,
-      language: job.language,
-      startedAt: startedAt.toISOString(),
-      runBy: job.runBy,
-    };
-    this.emitToRoom(job.roomId, ServerEventName.RUN_STARTED, startedPayload);
-
-    this.activePromise = this.executeJob(job, this.activeAbortController.signal).finally(
-      () => {
-        this.activeJob = null;
-        this.activeAbortController = null;
-        this.activePromise = null;
-        this.pendingUsers.delete(job.runBy.id);
-        this.dispatchNext();
-      }
-    );
+    this.activePromise = (
+      job.kind === "run"
+        ? this.executeRunJob(job, this.activeAbortController.signal)
+        : this.executeSubmitJob(job, startedAt, this.activeAbortController.signal)
+    ).finally(() => {
+      this.activeJob = null;
+      this.activeAbortController = null;
+      this.activePromise = null;
+      this.pendingUsers.delete(getJobOwnerId(job));
+      this.dispatchNext();
+    });
   }
 
-  private async executeJob(job: QueuedRunJob, signal: AbortSignal): Promise<void> {
+  private async executeRunJob(job: QueuedRunJob, signal: AbortSignal): Promise<void> {
     if (!this.runnerClient) {
-      this.finishWithInternalError(
+      await this.finishWithInternalError(
         job,
         "Code execution service is temporarily unavailable; please retry.",
         new Date()
@@ -338,7 +460,7 @@ export class RunQueue {
         "Code execution failed inside runner dispatch"
       );
 
-      this.finishWithInternalError(
+      await this.finishWithInternalError(
         job,
         "Code execution service is temporarily unavailable; please retry.",
         new Date()
@@ -346,42 +468,109 @@ export class RunQueue {
     }
   }
 
-  private finishWithInternalError(
-    job: QueuedRunJob,
+  private async executeSubmitJob(
+    job: QueuedSubmitJob,
+    startedAt: Date,
+    signal: AbortSignal
+  ): Promise<void> {
+    if (job.callbacks.onStarted) {
+      await Promise.resolve(job.callbacks.onStarted(startedAt)).catch(() => {});
+    }
+
+    if (!this.runnerClient || typeof this.runnerClient.judgeBatch !== "function") {
+      await this.finishWithInternalError(
+        job,
+        "Judge service is temporarily unavailable; please retry.",
+        new Date()
+      );
+      return;
+    }
+
+    try {
+      const judgeResult = await this.runnerClient.judgeBatch(
+        {
+          runId: `sub_${job.submissionId.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 48)}`,
+          language: job.language,
+          source: job.source,
+          stopOnFirstFatal: true,
+          batchWallTimeMs: JUDGE_BATCH_WALL_TIME_MS,
+          tests: [...job.tests],
+        },
+        signal
+      );
+
+      await job.callbacks.onResult(judgeResult, new Date());
+    } catch (err) {
+      rootLogger.warn(
+        {
+          submissionId: job.submissionId,
+          roomId: job.roomId,
+          language: job.language,
+          errorName: err instanceof Error ? err.name : "UnknownError",
+        },
+        "Submission judging failed inside runner dispatch"
+      );
+
+      await this.finishWithInternalError(
+        job,
+        "Judge service is temporarily unavailable; please retry.",
+        new Date()
+      );
+    }
+  }
+
+  private async finishWithInternalError(
+    job: QueuedJob,
     safeMessage: string,
     finishedAt: Date
-  ): void {
-    this.runStore.markFinished(job.runId, {
-      verdict: "Internal Error",
-      exitCode: null,
-      signal: null,
-      stdout: "",
-      stderr: safeMessage,
-      truncated: false,
-      stdoutTruncated: false,
-      stderrTruncated: false,
-      durationMs: 0,
-      finishedAt,
-    });
+  ): Promise<void> {
+    if (job.kind === "run") {
+      this.runStore.markFinished(job.runId, {
+        verdict: "Internal Error",
+        exitCode: null,
+        signal: null,
+        stdout: "",
+        stderr: safeMessage,
+        truncated: false,
+        stdoutTruncated: false,
+        stderrTruncated: false,
+        durationMs: 0,
+        finishedAt,
+      });
 
-    const finishedPayload: RunFinishedPayload = {
-      runId: job.runId,
-      roomId: job.roomId,
-      language: job.language,
-      verdict: "Internal Error",
-      exitCode: null,
-      signal: null,
-      stdout: "",
-      stderr: safeMessage,
-      truncated: false,
-      stdoutTruncated: false,
-      stderrTruncated: false,
-      durationMs: 0,
-      finishedAt: finishedAt.toISOString(),
-      runBy: job.runBy,
-    };
+      const finishedPayload: RunFinishedPayload = {
+        runId: job.runId,
+        roomId: job.roomId,
+        language: job.language,
+        verdict: "Internal Error",
+        exitCode: null,
+        signal: null,
+        stdout: "",
+        stderr: safeMessage,
+        truncated: false,
+        stdoutTruncated: false,
+        stderrTruncated: false,
+        durationMs: 0,
+        finishedAt: finishedAt.toISOString(),
+        runBy: job.runBy,
+      };
 
-    this.emitToRoom(job.roomId, ServerEventName.RUN_FINISHED, finishedPayload);
+      this.emitToRoom(job.roomId, ServerEventName.RUN_FINISHED, finishedPayload);
+      return;
+    }
+
+    try {
+      await job.callbacks.onInternalError(safeMessage, finishedAt);
+    } catch (err) {
+      rootLogger.warn(
+        {
+          submissionId: job.submissionId,
+          roomId: job.roomId,
+          errorName: err instanceof Error ? err.name : "UnknownError",
+        },
+        "Failed to finalize submission internal error state"
+      );
+    }
   }
 
   private emitToRoom(roomId: string, event: string, payload: unknown): void {
@@ -396,6 +585,7 @@ export class RunQueue {
   async shutdown(): Promise<void> {
     this.shuttingDown = true;
 
+    const pendingCleanups: Promise<void>[] = [];
     while (this.waiting.length > 0) {
       const job = this.waiting.shift();
       if (!job) continue;
@@ -403,11 +593,13 @@ export class RunQueue {
         clearTimeout(job.queueTimer);
         job.queueTimer = null;
       }
-      this.pendingUsers.delete(job.runBy.id);
-      this.finishWithInternalError(
-        job,
-        "Execution cancelled because server is shutting down; please retry.",
-        new Date()
+      this.pendingUsers.delete(getJobOwnerId(job));
+      pendingCleanups.push(
+        this.finishWithInternalError(
+          job,
+          "Execution cancelled because server is shutting down; please retry.",
+          new Date()
+        )
       );
     }
 
@@ -415,8 +607,8 @@ export class RunQueue {
       this.activeAbortController.abort();
     }
 
-    if (this.activePromise) {
-      await Promise.allSettled([this.activePromise]);
-    }
+    await Promise.allSettled(
+      this.activePromise ? [...pendingCleanups, this.activePromise] : pendingCleanups
+    );
   }
 }

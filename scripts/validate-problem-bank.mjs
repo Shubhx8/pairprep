@@ -8,6 +8,10 @@ import {
   ProblemBankFileSchema,
   normalizeJudgeOutput,
 } from "../packages/shared/dist/problems/index.js";
+import {
+  JUDGE_BATCH_WALL_TIME_MS,
+  JUDGE_CLI_BATCH_WALL_TIME_MS,
+} from "../packages/shared/dist/submissions/index.js";
 import { DEFAULT_DOCKER_SOCKET_PATH } from "../apps/runner/dist/config.js";
 import { HttpDockerClient } from "../apps/runner/dist/dockerClient.js";
 import { RunnerExecutor } from "../apps/runner/dist/executor.js";
@@ -110,45 +114,57 @@ async function main() {
 
       const source = fs.readFileSync(refPath, "utf8");
       const solStart = Date.now();
-      let solFailed = false;
+      const runId = `pb3_${problem.slug.replace(/[^a-z0-9]/gi, "").slice(0, 12)}_${lang.key.slice(0, 2)}`;
 
-      for (const test of sortedTests) {
-        totalTestRuns++;
-        const runId = `pb3_${problem.slug.replace(/[^a-z0-9]/gi, "").slice(0, 12)}_${lang.key.slice(0, 2)}_${test.order}`;
-        const res = await executor.execute({
+      // Uses compile-once (C++20) + fresh disposable container per test (AD-7, PB-3).
+      const batch = await executor.judgeBatch(
+        {
           runId,
           language: lang.key,
           source,
-          stdin: test.input,
-        });
+          stopOnFirstFatal: false,
+          batchWallTimeMs: JUDGE_BATCH_WALL_TIME_MS,
+          tests: sortedTests.map((t) => ({
+            index: t.order,
+            timeLimitMs: t.timeLimitMs,
+            input: t.input,
+            expected: t.expected,
+          })),
+        },
+        { overrideBatchWallTimeMs: JUDGE_CLI_BATCH_WALL_TIME_MS }
+      );
 
-        const check = verifyReferenceOutput(res.verdict, res.stdout, test.expected);
-        if (!check.ok) {
-          solFailed = true;
-          const errMsg = `${problem.slug} [${lang.key}] test #${test.order} (${test.isHidden ? "hidden" : "sample"}): ${check.reason}`;
-          if (res.stderr) {
-            console.error(`FAIL ${errMsg} stderr=${res.stderr.slice(0, 200)}`);
-          } else {
-            console.error(`FAIL ${errMsg}`);
-          }
-          failures.push(errMsg);
-          break;
-        }
-      }
-
+      totalTestRuns += batch.results.length;
       const elapsedMs = Date.now() - solStart;
-      if (!solFailed) {
+
+      if (
+        batch.verdictSummary === "Accepted" &&
+        batch.passedTests === sortedTests.length &&
+        batch.results.length === sortedTests.length
+      ) {
         passedSolutions++;
+        const compileNote =
+          batch.compileDurationMs !== undefined
+            ? ` (compile=${batch.compileDurationMs}ms)`
+            : "";
         console.log(
-          `PASS ${problem.slug} [${lang.key}] ${sortedTests.length}/${sortedTests.length} tests (${elapsedMs}ms)`
+          `PASS ${problem.slug} [${lang.key}] ${batch.passedTests}/${sortedTests.length} tests (${elapsedMs}ms)${compileNote}`
         );
+      } else {
+        const firstFail = batch.results.find((r) => r.verdict !== "Accepted");
+        const detail = firstFail
+          ? `test #${firstFail.index}: verdict=${firstFail.verdict}${firstFail.stderr ? ` stderr=${firstFail.stderr.slice(0, 200)}` : ""}`
+          : `verdictSummary=${batch.verdictSummary}${batch.compileStderr ? ` compileStderr=${batch.compileStderr.slice(0, 200)}` : ""}`;
+        const errMsg = `${problem.slug} [${lang.key}] (${batch.passedTests}/${sortedTests.length}): ${detail}`;
+        console.error(`FAIL ${errMsg}`);
+        failures.push(errMsg);
       }
     }
   }
 
   const totalSec = ((Date.now() - startedAll) / 1000).toFixed(1);
   console.log(
-    `\nProblem bank validation summary: ${passedSolutions}/${totalSolutions} solutions passed across ${totalTestRuns} sandbox runs in ${totalSec}s.`
+    `\nProblem bank validation summary (judgeBatch): ${passedSolutions}/${totalSolutions} solutions passed across ${totalTestRuns} sandbox runs in ${totalSec}s.`
   );
 
   if (failures.length > 0) {

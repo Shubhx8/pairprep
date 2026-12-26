@@ -14,6 +14,10 @@
     "./problems": {
       "types": "./dist/problems/index.d.ts",
       "import": "./dist/problems/index.js"
+    },
+    "./submissions": {
+      "types": "./dist/submissions/index.d.ts",
+      "import": "./dist/submissions/index.js"
     }
   },
   "scripts": {

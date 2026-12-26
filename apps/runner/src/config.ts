@@ -15,6 +15,7 @@ const RunnerEnvSchema = z.object({
     .int()
     .positive()
     .default(192 * 1024),
+  MAX_JUDGE_BODY_BYTES: z.coerce.number().int().positive().default(1_572_864),
   JANITOR_INTERVAL_MS: z.coerce.number().int().positive().default(10_000),
   JANITOR_MAX_AGE_MS: z.coerce.number().int().positive().default(30_000),
 });

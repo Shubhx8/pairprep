@@ -13,3 +13,4 @@ export * from "./room_bans.js";
 export * from "./room_kicks.js";
 export * from "./problems.js";
 export * from "./problem_tests.js";
+export * from "./submissions.js";

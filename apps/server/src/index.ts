@@ -24,6 +24,7 @@ import { attachSocketServer, SocketServerInstance } from "./events/socketServer.
 import { roomsRouter } from "./routes/rooms.js";
 import { problemsRouter } from "./routes/problems.js";
 import { defaultRunQueue, getDefaultRunnerClient, runsRouter } from "./routes/runs.js";
+import { submissionsRouter } from "./routes/submissions.js";
 import {
   getDatabaseStatus,
   connectDatabase,
@@ -167,6 +168,9 @@ app.use("/api/v1/problems", problemsRouter);
 
 // 9. runsRouter (POST /api/v1/rooms/:slug/run and GET /api/v1/runs/:id)
 app.use("/api/v1", runsRouter);
+
+// 9b. submissionsRouter (POST /rooms/:slug/submit, GET /rooms/:slug/submissions, GET /submissions/:id)
+app.use("/api/v1", submissionsRouter);
 
 // Root smoke test endpoint
 app.get("/", (_req: Request, res: Response) => {

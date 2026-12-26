@@ -105,6 +105,7 @@ export class SyncRegistry {
       status: "open" | "live" | "ended" | "archived";
       type?: string;
       startedAt?: Date | null;
+      candidateCanEdit?: boolean;
     }
   >();
   private isShuttingDownState = false;
@@ -979,13 +980,14 @@ export class SyncRegistry {
   }
 
   /**
-   * Coordinates in-memory room permissions when room lifecycle changes.
+   * Coordinates in-memory room permissions when room lifecycle or candidateCanEdit changes.
    */
   updateRoomLifecycle(
     roomId: string,
     status: "open" | "live" | "ended" | "archived",
     type?: string,
-    startedAt?: Date | null
+    startedAt?: Date | null,
+    candidateCanEdit?: boolean
   ): void {
     const existing = this.roomMetadata.get(roomId);
     this.roomMetadata.set(roomId, {
@@ -993,6 +995,8 @@ export class SyncRegistry {
       status,
       type: type ?? existing?.type,
       startedAt: startedAt !== undefined ? startedAt : existing?.startedAt,
+      candidateCanEdit:
+        candidateCanEdit !== undefined ? candidateCanEdit : existing?.candidateCanEdit,
     });
 
     if (status === "ended" || status === "archived") {
@@ -1048,7 +1052,11 @@ export class SyncRegistry {
     }
 
     if (role === "candidate") {
-      if (!roomMeta || roomMeta.status !== "live") {
+      if (
+        !roomMeta ||
+        roomMeta.status !== "live" ||
+        roomMeta.candidateCanEdit === false
+      ) {
         return true;
       }
     }

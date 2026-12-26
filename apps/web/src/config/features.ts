@@ -1,5 +1,5 @@
 export const features = {
-  interviewMode: false,
+  interviewMode: true,
   sessionReplay: false,
   scorecard: false,
   showRoadmap: false,

@@ -12,6 +12,15 @@ export class RoomFullError extends AppError {
   }
 }
 
+export class InterviewRoomFullError extends AppError {
+  constructor(
+    message = "Interview room is full (maximum 1 interviewer and 1 candidate)"
+  ) {
+    super(message, 409, "INTERVIEW_ROOM_FULL");
+    this.name = "InterviewRoomFullError";
+  }
+}
+
 export class RoomMemberRepo {
   /**
    * PRD ROOM-4: Enforce max 6 participants atomically with fenced self-healing (>60s).
@@ -56,13 +65,13 @@ export class RoomMemberRepo {
         return updated ?? existing;
       }
 
-      // Owner member slot is pre-allocated on createRoom (memberCount: 1)
-      if (data.role === "owner") {
+      // Owner / creator interviewer member slot is pre-allocated on createRoom (memberCount: 1)
+      if (data.role === "owner" || data.role === "interviewer") {
         const ownerMember = new RoomMemberModel({
           roomId: data.roomId,
           memberId: data.memberId,
           displayName: data.displayName,
-          role: "owner",
+          role: data.role,
           isGuest: false,
           lastOpId: data.opId,
           joinOpId: data.opId,
@@ -87,12 +96,16 @@ export class RoomMemberRepo {
         );
       }
 
+      const isInterview = room.type === "interview";
+      const maxMembers = isInterview ? 2 : 6;
+      const effectiveRole = isInterview ? "candidate" : data.role;
+
       // 3. Conditional atomic increment
       const now = new Date();
       let updatedRoom = await RoomModel.findOneAndUpdate(
         {
           _id: data.roomId,
-          memberCount: { $lt: 6 },
+          memberCount: { $lt: maxMembers },
           status: { $in: ["open", "live"] },
         },
         { $inc: { memberCount: 1 }, $set: { memberCountUpdatedAt: now } },
@@ -123,7 +136,7 @@ export class RoomMemberRepo {
             roomId: data.roomId,
           }).exec();
 
-          if (actualCount < 6) {
+          if (actualCount < maxMembers) {
             const healed = await RoomModel.findOneAndUpdate(
               {
                 _id: data.roomId,
@@ -136,11 +149,11 @@ export class RoomMemberRepo {
               { returnDocument: "after" }
             ).exec();
 
-            if (healed && healed.memberCount < 6) {
+            if (healed && healed.memberCount < maxMembers) {
               updatedRoom = await RoomModel.findOneAndUpdate(
                 {
                   _id: data.roomId,
-                  memberCount: { $lt: 6 },
+                  memberCount: { $lt: maxMembers },
                   status: { $in: ["open", "live"] },
                 },
                 { $inc: { memberCount: 1 }, $set: { memberCountUpdatedAt: new Date() } },
@@ -159,7 +172,7 @@ export class RoomMemberRepo {
           if (concurrentWinner) {
             return concurrentWinner;
           }
-          throw new RoomFullError();
+          throw isInterview ? new InterviewRoomFullError() : new RoomFullError();
         }
       }
 
@@ -169,7 +182,7 @@ export class RoomMemberRepo {
           roomId: data.roomId,
           memberId: data.memberId,
           displayName: data.displayName,
-          role: data.role,
+          role: effectiveRole,
           isGuest: data.isGuest ?? false,
           guestExpiresAt: data.guestExpiresAt,
           lastOpId: data.opId,
@@ -211,6 +224,18 @@ export class RoomMemberRepo {
 
   public async findMember(roomId: string, memberId: string): Promise<IRoomMember | null> {
     return RoomMemberModel.findOne({ roomId, memberId }).exec();
+  }
+
+  public async hasActiveCandidate(roomId: string): Promise<boolean> {
+    const candidate = await RoomMemberModel.findOne({
+      roomId,
+      role: "candidate",
+      tombstoneOpId: { $exists: false },
+    })
+      .select("_id")
+      .lean()
+      .exec();
+    return candidate !== null;
   }
 
   public async findMemberByDocId(

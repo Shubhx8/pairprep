@@ -64,6 +64,7 @@ export interface CodeEditorProps extends Omit<
   defaultValue?: string;
   language?: SupportedEditorLanguage | string;
   readOnly?: boolean;
+  autocompleteEnabled?: boolean;
   editorOptions?: Partial<UserEditorSettings>;
   appearanceSettings?: Partial<UserAppearanceSettings>;
   resolvedTheme?: ResolvedThemeId;
@@ -99,6 +100,7 @@ export const CodeEditor: FC<CodeEditorProps> = ({
   defaultValue = "",
   language = "python",
   readOnly = false,
+  autocompleteEnabled = true,
   editorOptions,
   appearanceSettings,
   resolvedTheme,
@@ -333,6 +335,8 @@ export const CodeEditor: FC<CodeEditorProps> = ({
         }
         editorRef.current.dispose();
         editorRef.current = null;
+        autocompleteBoundEditorRef.current = null;
+        autocompleteCtxRef.current = null;
       }
 
       setIsReady(false);
@@ -354,6 +358,60 @@ export const CodeEditor: FC<CodeEditorProps> = ({
     if (!editorRef.current) return;
     editorRef.current.updateOptions({ readOnly });
   }, [readOnly]);
+
+  // 3b. Synchronize UIX-9 autocomplete toggle dynamically (no remount)
+  const autocompleteCtxRef = useRef<monaco.editor.IContextKey<boolean> | null>(null);
+  const autocompleteBoundEditorRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(
+    null
+  );
+  useEffect(() => {
+    const editor = editorRef.current;
+    if (!isReady || !editor) return;
+
+    if (autocompleteBoundEditorRef.current !== editor || !autocompleteCtxRef.current) {
+      autocompleteBoundEditorRef.current = editor;
+      autocompleteCtxRef.current = editor.createContextKey<boolean>(
+        "pairprepAutocompleteAllowed",
+        autocompleteEnabled
+      );
+      // Swallow Ctrl/Cmd+Space and WinCtrl+Space (macOS) plus Shift variants when disabled
+      const keybindings = [
+        monaco.KeyMod.CtrlCmd | monaco.KeyCode.Space,
+        monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.Space,
+        monaco.KeyMod.WinCtrl | monaco.KeyCode.Space,
+        monaco.KeyMod.WinCtrl | monaco.KeyMod.Shift | monaco.KeyCode.Space,
+      ];
+      for (const kb of keybindings) {
+        editor.addCommand(kb, () => {}, "!pairprepAutocompleteAllowed");
+      }
+    }
+
+    autocompleteCtxRef.current.set(autocompleteEnabled);
+
+    if (autocompleteEnabled) {
+      editor.updateOptions({
+        quickSuggestions: true,
+        suggestOnTriggerCharacters: true,
+        parameterHints: { enabled: true },
+        wordBasedSuggestions: "matchingDocuments",
+        snippetSuggestions: "inline",
+        tabCompletion: "off",
+        inlineSuggest: { enabled: true },
+      });
+    } else {
+      editor.updateOptions({
+        quickSuggestions: false,
+        suggestOnTriggerCharacters: false,
+        parameterHints: { enabled: false },
+        wordBasedSuggestions: "off",
+        snippetSuggestions: "none",
+        tabCompletion: "off",
+        inlineSuggest: { enabled: false },
+      });
+      editor.trigger("pairprep", "hideSuggestWidget", {});
+      editor.trigger("pairprep", "closeParameterHints", {});
+    }
+  }, [isReady, autocompleteEnabled]);
 
   // 4. Synchronize user editor preferences dynamically without recreating Monaco
   useEffect(() => {

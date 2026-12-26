@@ -143,6 +143,14 @@ export const ServerEventName = {
   RUN_QUEUED: "run:queued",
   RUN_STARTED: "run:started",
   RUN_FINISHED: "run:finished",
+  INTERVIEW_STATE: "interview:state",
+  INTERVIEW_SETTINGS_CHANGED: "interview:settings_changed",
+  SESSION_START: "session:start",
+  SESSION_END: "session:end",
+  TIMER_START: "timer:start",
+  TIMER_PAUSE: "timer:pause",
+  TIMER_EXTEND: "timer:extend",
+  TIMER_SYNC: "timer:sync",
   ERROR: "room:error",
 } as const;
 

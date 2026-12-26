@@ -126,17 +126,19 @@ export function InterviewTeaser() {
       </Reveal>
       <ol className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         {interviewSteps.map(({ text, icon: Icon }, i) => (
-          <Reveal key={text} delay={i * 0.08} className="h-full">
-            <li className="flex h-full flex-col rounded-3xl border bg-card p-5 shadow-soft transition hover:-translate-y-1">
-              <div className="flex items-center justify-between">
-                <span className="grid h-9 w-9 place-items-center rounded-full border bg-muted font-mono text-xs">
-                  0{i + 1}
-                </span>
-                <Icon className="h-4 w-4 text-muted-foreground" />
+          <li key={text} className="h-full">
+            <Reveal delay={i * 0.08} className="h-full">
+              <div className="flex h-full flex-col rounded-3xl border bg-card p-5 shadow-soft transition hover:-translate-y-1">
+                <div className="flex items-center justify-between">
+                  <span className="grid h-9 w-9 place-items-center rounded-full border bg-muted font-mono text-xs">
+                    0{i + 1}
+                  </span>
+                  <Icon className="h-4 w-4 text-muted-foreground" />
+                </div>
+                <span className="mt-8 text-base font-medium">{text}</span>
               </div>
-              <span className="mt-8 text-base font-medium">{text}</span>
-            </li>
-          </Reveal>
+            </Reveal>
+          </li>
         ))}
       </ol>
       <Reveal delay={0.2} className="mt-8 flex flex-col items-center gap-6">

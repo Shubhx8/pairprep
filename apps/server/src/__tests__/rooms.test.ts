@@ -324,14 +324,14 @@ describe("Room & Roles API (Task T05)", () => {
       expect(res1.body.room.id).not.toBe(res2.body.room.id);
     });
 
-    it("rejects non-practice types with 400", async () => {
+    it("rejects unknown room types with 400", async () => {
       const { agent } = await getAuthenticatedAgent();
       const res = await agent
         .post("/api/v1/rooms")
         .set("X-Requested-With", "pairprep")
         .send({
-          title: "Interview Room",
-          type: "interview",
+          title: "Unknown Mode Room",
+          type: "invalid_mode",
         });
       expect(res.status).toBe(400);
       expect(res.body.error.code).toBe("VALIDATION_ERROR");

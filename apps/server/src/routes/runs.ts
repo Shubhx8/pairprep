@@ -84,7 +84,7 @@ export function createRunsRouter(deps: CreateRunsRouterDeps = {}): Router {
   const limiters = deps.rateLimiters ?? defaultRunRateLimiters;
 
   async function verifyRunRoomPermissions(
-    room: { id: string; status: string },
+    room: { id: string; type?: string; status: string },
     principal: NonNullable<Request["principal"]>
   ): Promise<NonNullable<Request["roomMember"]>> {
     const isBanned = await roomBanRepo.isBanned(room.id, principal.type, principal.id);
@@ -114,16 +114,34 @@ export function createRunsRouter(deps: CreateRunsRouterDeps = {}): Router {
       );
     }
 
-    if (member.role !== "owner" && member.role !== "editor") {
-      throw new AppError("Insufficient permissions for code execution", 403, "FORBIDDEN");
-    }
-
     if (room.status === "ended" || room.status === "archived") {
       throw new AppError(
         "This room is ended or archived and cannot be modified",
         409,
         "ROOM_CLOSED"
       );
+    }
+
+    if (room.type === "interview") {
+      if (member.role !== "interviewer" && member.role !== "candidate") {
+        throw new AppError(
+          "Insufficient permissions for code execution",
+          403,
+          "FORBIDDEN"
+        );
+      }
+      if (member.role === "candidate" && room.status !== "live") {
+        throw new AppError(
+          "Code execution is only allowed while the interview is live",
+          409,
+          "ROOM_NOT_LIVE"
+        );
+      }
+      return member;
+    }
+
+    if (member.role !== "owner" && member.role !== "editor") {
+      throw new AppError("Insufficient permissions for code execution", 403, "FORBIDDEN");
     }
 
     return member;

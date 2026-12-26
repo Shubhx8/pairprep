@@ -22,9 +22,11 @@ import { meRouter } from "./routes/me.js";
 import { attachSyncServer, SyncServerInstance } from "./sync/hocuspocus.js";
 import { attachSocketServer, SocketServerInstance } from "./events/socketServer.js";
 import { roomsRouter } from "./routes/rooms.js";
+import { interviewsRouter } from "./routes/interviews.js";
 import { problemsRouter } from "./routes/problems.js";
 import { defaultRunQueue, getDefaultRunnerClient, runsRouter } from "./routes/runs.js";
 import { submissionsRouter } from "./routes/submissions.js";
+import { interviewTimerService } from "./services/interviewTimerService.js";
 import {
   getDatabaseStatus,
   connectDatabase,
@@ -163,6 +165,9 @@ app.use("/api/v1/me", meRouter);
 // 8. roomsRouter (fine-grained authorization handled per route within router)
 app.use("/api/v1/rooms", roomsRouter);
 
+// 8a. interviewsRouter (INT-2, INT-3, INT-7, UIX-9 lifecycle controls)
+app.use("/api/v1/rooms", interviewsRouter);
+
 // 8b. problemsRouter (PB-1..PB-2 read-only bank API; never exposes hidden tests)
 app.use("/api/v1/problems", problemsRouter);
 
@@ -227,6 +232,7 @@ export function setupGracefulShutdown(
     idleInterval.unref();
 
     stopArchiveJob();
+    interviewTimerService.stop();
 
     shutdownPromise = (async () => {
       // 1. Initiate onShutdown (sync server drain & persistence flush) concurrently
@@ -334,8 +340,14 @@ export async function bootstrapServer(
   // 8. Attach the Socket.IO room events server
   const socketServer = attachSocketServer(httpServer);
 
+  // 8b. Start interview timer sweeper & recover live timers strictly AFTER Socket.IO attaches
+  if (mongoUri) {
+    await interviewTimerService.start();
+  }
+
   // 9. Register graceful shutdown handlers
   const { handleShutdown } = setupGracefulShutdown(httpServer, async () => {
+    interviewTimerService.stop();
     await Promise.allSettled([
       defaultRunQueue.shutdown(),
       syncServer.drainAndShutdown(),

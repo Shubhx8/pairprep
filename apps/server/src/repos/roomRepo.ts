@@ -16,6 +16,12 @@ import { roomBanRepo } from "./roomBanRepo.js";
 import { roomKickRepo } from "./roomKickRepo.js";
 
 export class RoomRepo {
+  private onRoomDeletedHook: ((roomId: string) => void) | null = null;
+
+  public setOnRoomDeletedHook(hook: ((roomId: string) => void) | null): void {
+    this.onRoomDeletedHook = hook;
+  }
+
   /**
    * PRD ROOM-1 & T03: Generates a cryptographically unguessable room slug
    * with at least 128 bits of entropy encoded as base64url.
@@ -30,7 +36,10 @@ export class RoomRepo {
     ownerId: string;
     type?: "practice" | "interview";
     language?: "python" | "cpp" | "javascript";
+    problemId?: string;
     timeLimitSec?: number;
+    timerState?: "idle" | "running" | "paused" | "expired" | "stopped";
+    timerRemainingMs?: number;
     settings?: Record<string, unknown>;
     slug?: string;
     idempotencyKey?: string;
@@ -49,7 +58,12 @@ export class RoomRepo {
         type: data.type || "practice",
         language: data.language || "python",
         status: "open",
+        ...(data.problemId !== undefined ? { problemId: data.problemId } : {}),
         timeLimitSec: data.timeLimitSec,
+        ...(data.timerState !== undefined ? { timerState: data.timerState } : {}),
+        ...(data.timerRemainingMs !== undefined
+          ? { timerRemainingMs: data.timerRemainingMs }
+          : {}),
         settings: data.settings || {},
         memberCount: 1,
         memberCountUpdatedAt: now,
@@ -275,7 +289,198 @@ export class RoomRepo {
     // (expireAfterSeconds: 604800) for post-mortem audits and crash recovery verification.
 
     const room = await RoomModel.findByIdAndDelete(roomId).exec();
+    this.onRoomDeletedHook?.(roomId);
     return room !== null;
+  }
+
+  public async resetCandidateReadyIfOpen(roomId: string): Promise<IRoom | null> {
+    return RoomModel.findOneAndUpdate(
+      { _id: roomId, type: "interview", status: "open" },
+      { $set: { "settings.candidateReady": false, lastActivityAt: new Date() } },
+      { returnDocument: "after" }
+    ).exec();
+  }
+
+  public async setCandidateReady(roomId: string, ready: boolean): Promise<IRoom | null> {
+    return RoomModel.findOneAndUpdate(
+      { _id: roomId, type: "interview", status: "open" },
+      { $set: { "settings.candidateReady": ready, lastActivityAt: new Date() } },
+      { returnDocument: "after" }
+    ).exec();
+  }
+
+  public async startInterview(
+    roomId: string,
+    now: Date,
+    durationSec: number
+  ): Promise<IRoom | null> {
+    const remainingMs = durationSec * 1000;
+    const timerEndsAt = new Date(now.getTime() + remainingMs);
+    return RoomModel.findOneAndUpdate(
+      {
+        _id: roomId,
+        type: "interview",
+        status: "open",
+        "settings.candidateReady": true,
+      },
+      {
+        $set: {
+          status: "live",
+          startedAt: now,
+          timerState: "running",
+          timerEndsAt,
+          timerRemainingMs: remainingMs,
+          timerPausedAt: null,
+          lastActivityAt: now,
+        },
+      },
+      { returnDocument: "after" }
+    ).exec();
+  }
+
+  public async pauseInterviewTimer(
+    roomId: string,
+    expectedEndsAt: Date,
+    remainingMs: number,
+    now: Date
+  ): Promise<IRoom | null> {
+    return RoomModel.findOneAndUpdate(
+      {
+        _id: roomId,
+        type: "interview",
+        status: "live",
+        timerState: "running",
+        timerEndsAt: expectedEndsAt,
+      },
+      {
+        $set: {
+          timerState: "paused",
+          timerEndsAt: null,
+          timerRemainingMs: remainingMs,
+          timerPausedAt: now,
+          lastActivityAt: now,
+        },
+      },
+      { returnDocument: "after" }
+    ).exec();
+  }
+
+  public async resumeInterviewTimer(
+    roomId: string,
+    expectedRemainingMs: number,
+    now: Date
+  ): Promise<IRoom | null> {
+    const newEndsAt = new Date(now.getTime() + expectedRemainingMs);
+    return RoomModel.findOneAndUpdate(
+      {
+        _id: roomId,
+        type: "interview",
+        status: "live",
+        timerState: "paused",
+        timerRemainingMs: expectedRemainingMs,
+      },
+      {
+        $set: {
+          timerState: "running",
+          timerEndsAt: newEndsAt,
+          timerPausedAt: null,
+          lastActivityAt: now,
+        },
+      },
+      { returnDocument: "after" }
+    ).exec();
+  }
+
+  public async extendRunningInterviewTimer(
+    roomId: string,
+    expectedEndsAt: Date,
+    extendSec: number,
+    maxTotalSec: number,
+    now: Date
+  ): Promise<IRoom | null> {
+    const newEndsAt = new Date(expectedEndsAt.getTime() + extendSec * 1000);
+    return RoomModel.findOneAndUpdate(
+      {
+        _id: roomId,
+        type: "interview",
+        status: "live",
+        timerState: "running",
+        timerEndsAt: expectedEndsAt,
+        timeLimitSec: { $lte: maxTotalSec - extendSec },
+      },
+      {
+        $inc: { timeLimitSec: extendSec },
+        $set: { timerEndsAt: newEndsAt, lastActivityAt: now },
+      },
+      { returnDocument: "after" }
+    ).exec();
+  }
+
+  public async extendPausedInterviewTimer(
+    roomId: string,
+    expectedRemainingMs: number,
+    extendSec: number,
+    maxTotalSec: number,
+    now: Date
+  ): Promise<IRoom | null> {
+    return RoomModel.findOneAndUpdate(
+      {
+        _id: roomId,
+        type: "interview",
+        status: "live",
+        timerState: "paused",
+        timerRemainingMs: expectedRemainingMs,
+        timeLimitSec: { $lte: maxTotalSec - extendSec },
+      },
+      {
+        $inc: { timeLimitSec: extendSec, timerRemainingMs: extendSec * 1000 },
+        $set: { lastActivityAt: now },
+      },
+      { returnDocument: "after" }
+    ).exec();
+  }
+
+  public async updateInterviewSettings(
+    roomId: string,
+    patch: { candidateCanEdit?: boolean; autocompleteEnabled?: boolean }
+  ): Promise<IRoom | null> {
+    const setFields: Record<string, unknown> = { lastActivityAt: new Date() };
+    if (patch.candidateCanEdit !== undefined) {
+      setFields["settings.candidateCanEdit"] = patch.candidateCanEdit;
+    }
+    if (patch.autocompleteEnabled !== undefined) {
+      setFields["settings.autocompleteEnabled"] = patch.autocompleteEnabled;
+    }
+    return RoomModel.findOneAndUpdate(
+      { _id: roomId, type: "interview", status: { $in: ["open", "live"] } },
+      { $set: setFields },
+      { returnDocument: "after" }
+    ).exec();
+  }
+
+  public async markRoomEndedConditional(
+    roomId: string,
+    source: "manual" | "timer_expired",
+    opId: string,
+    now: Date
+  ): Promise<IRoom | null> {
+    return RoomModel.findOneAndUpdate(
+      { _id: roomId, status: { $in: ["open", "live"] } },
+      {
+        $set: {
+          status: "ended",
+          endedAt: now,
+          timerState: source === "timer_expired" ? "expired" : "stopped",
+          timerEndsAt: null,
+          timerRemainingMs: 0,
+          timerPausedAt: null,
+          statusOpId: opId,
+          lastActivityAt: now,
+        },
+        $addToSet: { appliedOpIds: opId },
+      },
+      { returnDocument: "after" }
+    ).exec();
   }
 
   /**

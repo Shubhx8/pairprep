@@ -284,7 +284,8 @@ export const RoomSchema = z.object({
   language: SupportedLanguageSchema,
   status: RoomStatusSchema,
   ownerId: z.string(),
-  timeLimitSec: z.number().min(300).max(7200).optional(),
+  problemId: z.string().optional(),
+  timeLimitSec: z.number().min(300).max(14400).optional(),
   members: z.array(RoomMemberSchema).max(6), // PRD ROOM-4: max 6 participants
   createdAt: z.string(),
   startedAt: z.string().optional(),
@@ -411,9 +412,14 @@ export const CreateRoomRequestSchema = z.object({
     .refine((val) => val.length >= 1 && val.length <= 100, {
       message: "Title must be between 1 and 100 characters after trimming",
     }),
-  type: z.literal("practice").default("practice"),
+  type: RoomTypeSchema.default("practice"),
   language: SupportedLanguageSchema.default("python"),
-  timeLimitSec: z.number().min(300).max(7200).optional(),
+  timeLimitSec: z.number().int().min(300).max(10800).optional(),
+  problemId: z
+    .string()
+    .trim()
+    .regex(/^[0-9a-fA-F]{24}$|^[a-z0-9-]+$/, "Invalid problem identifier")
+    .optional(),
   ownerName: z.string().trim().min(1).max(40).default("Anonymous Host"),
 });
 
@@ -461,6 +467,7 @@ export const RoomDtoSchema = z
     language: SupportedLanguageSchema,
     status: RoomStatusSchema,
     ownerId: z.string(),
+    problemId: z.string().optional(),
     timeLimitSec: z.number().optional(),
     memberCount: z.number().int().min(1).max(6),
     createdAt: z.string(),
@@ -558,6 +565,7 @@ export function toRoomDto(room: {
   language: "python" | "cpp" | "javascript";
   status: RoomStatus;
   ownerId: string;
+  problemId?: string;
   timeLimitSec?: number;
   memberCount?: number;
   createdAt: string | Date;
@@ -579,6 +587,7 @@ export function toRoomDto(room: {
       typeof room.createdAt === "string" ? room.createdAt : room.createdAt.toISOString(),
   };
 
+  if (room.problemId != null) dto["problemId"] = String(room.problemId);
   if (room.timeLimitSec !== undefined) dto["timeLimitSec"] = room.timeLimitSec;
   if (room.startedAt) {
     dto["startedAt"] =

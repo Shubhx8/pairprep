@@ -1,5 +1,23 @@
 import mongoose, { Schema, Document, Model } from "mongoose";
 
+export type RoomTimerState = "idle" | "running" | "paused" | "expired" | "stopped";
+
+export interface IRoomSettings {
+  autocompleteEnabled?: boolean;
+  candidateCanEdit?: boolean;
+  candidateReady?: boolean;
+  [key: string]: unknown;
+}
+
+const RoomSettingsSchema = new Schema<IRoomSettings>(
+  {
+    autocompleteEnabled: { type: Boolean, default: true },
+    candidateCanEdit: { type: Boolean, default: true },
+    candidateReady: { type: Boolean, default: false },
+  },
+  { _id: false, strict: false }
+);
+
 export interface IRoom extends Document {
   id: string;
   slug: string;
@@ -8,9 +26,13 @@ export interface IRoom extends Document {
   ownerId: string;
   language: "python" | "cpp" | "javascript";
   status: "open" | "live" | "ended" | "archived" | "deleted";
-  settings: Record<string, unknown>;
+  settings: IRoomSettings;
   problemId?: string;
   timeLimitSec?: number;
+  timerState?: RoomTimerState;
+  timerEndsAt?: Date | null;
+  timerRemainingMs?: number;
+  timerPausedAt?: Date | null;
   memberCount: number;
   memberCountUpdatedAt: Date;
   lastActivityAt: Date;
@@ -45,9 +67,16 @@ const RoomSchema = new Schema<IRoom>(
       enum: ["open", "live", "ended", "archived", "deleted"],
       default: "open",
     },
-    settings: { type: Schema.Types.Mixed, default: {} },
+    settings: { type: RoomSettingsSchema, default: () => ({}) },
     problemId: { type: String },
     timeLimitSec: { type: Number },
+    timerState: {
+      type: String,
+      enum: ["idle", "running", "paused", "expired", "stopped"],
+    },
+    timerEndsAt: { type: Date, default: null },
+    timerRemainingMs: { type: Number, min: 0 },
+    timerPausedAt: { type: Date, default: null },
     memberCount: { type: Number, default: 1, min: 1, max: 6 },
     memberCountUpdatedAt: { type: Date, default: Date.now },
     lastActivityAt: { type: Date, default: Date.now },
@@ -81,6 +110,16 @@ const RoomSchema = new Schema<IRoom>(
 RoomSchema.index({ slug: 1 }, { unique: true });
 RoomSchema.index({ ownerId: 1, createdAt: -1 });
 RoomSchema.index({ lastActivityAt: 1 });
+RoomSchema.index(
+  { type: 1, status: 1, timerState: 1, timerEndsAt: 1 },
+  {
+    partialFilterExpression: {
+      type: "interview",
+      status: "live",
+      timerState: "running",
+    },
+  }
+);
 RoomSchema.index(
   { ownerId: 1, idempotencyKey: 1 },
   {

@@ -1,4 +1,5 @@
 import { Router, Request, Response, NextFunction } from "express";
+import * as Y from "yjs";
 import {
   CreateRoomRequestSchema,
   JoinRoomRequestSchema,
@@ -10,15 +11,24 @@ import {
   toMessageDto,
   ChatHistoryQuerySchema,
 } from "@pairprep/shared";
+import {
+  INTERVIEW_EVENT_NAMES,
+  INTERVIEW_TIME_LIMIT_DEFAULT_SEC,
+  toInterviewStateDto,
+} from "@pairprep/shared/interview";
 import { roomRepo } from "../repos/roomRepo.js";
 import { roomBanRepo } from "../repos/roomBanRepo.js";
 import { roomKickRepo } from "../repos/roomKickRepo.js";
 import { roomMemberRepo } from "../repos/roomMemberRepo.js";
 import { guestRepo } from "../repos/guestRepo.js";
 import { messageRepo } from "../repos/messageRepo.js";
+import { problemRepo } from "../repos/problemRepo.js";
+import { docSnapshotRepo } from "../repos/docSnapshotRepo.js";
 import { getSocketServer } from "../events/socketServer.js";
 import { presenceTracker } from "../events/presenceTracker.js";
 import { outboxService } from "../events/outboxService.js";
+import { roomMutationBarrier } from "../events/roomMutationBarrier.js";
+import { emitRoomEvent, endRoomAtomically } from "../services/interviewTimerService.js";
 import {
   requireUser,
   requirePrincipal,
@@ -77,13 +87,50 @@ roomsRouter.post(
         req.idempotencyKey || (req.headers["idempotency-key"] as string | undefined);
       const trimmedIdempotencyKey = rawIdempotencyKey?.trim() || undefined;
 
+      const roomType = parseResult.data.type;
+      const language = parseResult.data.language;
+      const isInterview = roomType === "interview";
+      const timeLimitSec = isInterview
+        ? (parseResult.data.timeLimitSec ?? INTERVIEW_TIME_LIMIT_DEFAULT_SEC)
+        : parseResult.data.timeLimitSec;
+
+      let attachedProblem: Awaited<
+        ReturnType<typeof problemRepo.findReadableByIdOrSlug>
+      > = null;
+      if (parseResult.data.problemId) {
+        attachedProblem = await problemRepo.findReadableByIdOrSlug(
+          parseResult.data.problemId,
+          user.id
+        );
+        if (!attachedProblem) {
+          throw new AppError("Problem not found", 404, "PROBLEM_NOT_FOUND");
+        }
+      }
+      const canonicalProblemId = attachedProblem
+        ? String(attachedProblem._id)
+        : undefined;
+      const creatorRole: "owner" | "interviewer" = isInterview ? "interviewer" : "owner";
+
       let room: IRoom;
       try {
         room = await roomRepo.createRoom({
           title: parseResult.data.title,
-          type: "practice",
-          language: parseResult.data.language,
-          timeLimitSec: parseResult.data.timeLimitSec,
+          type: roomType,
+          language,
+          problemId: canonicalProblemId,
+          timeLimitSec,
+          ...(isInterview
+            ? {
+                timerState: "idle" as const,
+                timerRemainingMs:
+                  (timeLimitSec ?? INTERVIEW_TIME_LIMIT_DEFAULT_SEC) * 1000,
+                settings: {
+                  autocompleteEnabled: true,
+                  candidateCanEdit: true,
+                  candidateReady: false,
+                },
+              }
+            : {}),
           ownerId: user.id,
           idempotencyKey: trimmedIdempotencyKey,
         });
@@ -100,19 +147,27 @@ roomsRouter.post(
             trimmedIdempotencyKey
           );
           if (existing) {
+            const existingCreatorRole: "owner" | "interviewer" =
+              existing.type === "interview" ? "interviewer" : "owner";
             let owner = await roomMemberRepo.findMember(existing.id, user.id);
             if (!owner) {
               owner = await roomMemberRepo.addMember({
                 roomId: existing.id,
                 memberId: user.id,
                 displayName: user.displayName,
-                role: "owner",
+                role: existingCreatorRole,
                 isGuest: false,
               });
             }
+            const now = new Date();
+            const serverNow = now.toISOString();
             res.status(201).json({
               room: toRoomDto(existing),
               currentMember: toRoomMemberDto(owner),
+              serverNow,
+              ...(existing.type === "interview"
+                ? { interview: toInterviewStateDto(existing, now) }
+                : {}),
             });
             return;
           }
@@ -126,18 +181,40 @@ roomsRouter.post(
           roomId: room.id,
           memberId: user.id,
           displayName: user.displayName,
-          role: "owner",
+          role: creatorRole,
           isGuest: false,
         });
+
+        // Atomic starterCode seeding into doc_snapshots (seq: 0, Y.Text "code") whenever non-empty
+        const starterCode = attachedProblem?.starterCode?.[language];
+        if (typeof starterCode === "string" && starterCode.length > 0) {
+          const ydoc = new Y.Doc();
+          try {
+            ydoc.getText("code").insert(0, starterCode);
+            const encoded = Y.encodeStateAsUpdate(ydoc);
+            await docSnapshotRepo.createSnapshot({
+              roomId: room.id,
+              seq: 0,
+              state: Buffer.from(encoded),
+              text: starterCode,
+            });
+          } finally {
+            ydoc.destroy();
+          }
+        }
       } catch (memberErr) {
-        // Compensation: if owner member insert fails, delete the created room document
+        // Compensation: if member insert or starter snapshot fails, delete the created room document
         await roomRepo.deleteRoom(room.id);
         throw memberErr;
       }
 
+      const now = new Date();
+      const serverNow = now.toISOString();
       res.status(201).json({
         room: toRoomDto(room),
         currentMember: toRoomMemberDto(ownerMember),
+        serverNow,
+        ...(isInterview ? { interview: toInterviewStateDto(room, now) } : {}),
       });
     } catch (err) {
       handleRouteError(err, req, res, next);
@@ -264,9 +341,15 @@ roomsRouter.get(
       }
       const onlineMemberCount = distinctPrincipalIds.size;
 
+      const now = new Date();
+      const serverNow = now.toISOString();
       res.json({
         room: toRoomDto(room),
-        serverTime: new Date().toISOString(),
+        serverTime: serverNow,
+        serverNow,
+        ...(room.type === "interview"
+          ? { interview: toInterviewStateDto(room, now) }
+          : {}),
         currentMember: toRoomMemberDto(member, {
           isOnline:
             activeMemberIds.has(member.memberId) ||
@@ -360,6 +443,8 @@ roomsRouter.post(
           user.id,
           String(Date.now())
         );
+        const joinRole: "candidate" | "editor" =
+          room.type === "interview" ? "candidate" : "editor";
 
         const outboxResult = await outboxService.executeDurableOperation<IRoomMember>({
           opId,
@@ -368,7 +453,7 @@ roomsRouter.post(
           payload: {
             memberId: user.id,
             displayName: user.displayName,
-            role: "editor",
+            role: joinRole,
           },
           messageText: `${user.displayName} joined the room`,
           io,
@@ -377,7 +462,7 @@ roomsRouter.post(
               roomId: room.id,
               memberId: user.id,
               displayName: user.displayName,
-              role: "editor",
+              role: joinRole,
               isGuest: false,
               opId,
             });
@@ -408,12 +493,14 @@ roomsRouter.post(
       const displayName = parseResult.data.displayName;
 
       // Same-room guest rejoin
+      const guestJoinRole: "candidate" | "editor" =
+        room.type === "interview" ? "candidate" : "editor";
       if (req.principal?.type === "guest" && req.principal.roomId === room.id) {
         const member = await roomMemberRepo.addMember({
           roomId: room.id,
           memberId: req.principal.id,
           displayName,
-          role: "editor",
+          role: guestJoinRole,
           isGuest: true,
           guestExpiresAt: req.principal.guest.expiresAt,
         });
@@ -454,7 +541,7 @@ roomsRouter.post(
           payload: {
             memberId: guestDoc.id,
             displayName: guestDoc.displayName,
-            role: "editor",
+            role: guestJoinRole,
           },
           messageText: `${guestDoc.displayName} joined the room`,
           io,
@@ -463,7 +550,7 @@ roomsRouter.post(
               roomId: room.id,
               memberId: guestDoc.id,
               displayName: guestDoc.displayName,
-              role: "editor",
+              role: guestJoinRole,
               isGuest: true,
               guestExpiresAt: guestDoc.expiresAt,
               opId,
@@ -490,6 +577,7 @@ roomsRouter.post(
             oldGuestId,
             String(Date.now())
           );
+          const resetOldState: { room: IRoom | null } = { room: null };
           await outboxService.executeDurableOperation({
             opId: departureOpId,
             type: "remove",
@@ -500,13 +588,29 @@ roomsRouter.post(
             },
             io,
             mutation: async () => {
-              return roomMemberRepo.removeByMemberId(
-                oldRoomId,
-                oldGuestId,
-                departureOpId
-              );
+              return roomMutationBarrier.withAdmission(oldRoomId, async () => {
+                const oldMember = await roomMemberRepo.findMember(oldRoomId, oldGuestId);
+                const removed = await roomMemberRepo.removeByMemberId(
+                  oldRoomId,
+                  oldGuestId,
+                  departureOpId
+                );
+                if (removed && oldMember?.role === "candidate") {
+                  resetOldState.room =
+                    await roomRepo.resetCandidateReadyIfOpen(oldRoomId);
+                }
+                return removed;
+              });
             },
           });
+          if (resetOldState.room) {
+            const now = new Date();
+            emitRoomEvent(oldRoomId, INTERVIEW_EVENT_NAMES.STATE, {
+              roomId: oldRoomId,
+              serverNow: now.toISOString(),
+              interview: toInterviewStateDto(resetOldState.room, now),
+            });
+          }
           await guestRepo.deleteGuest(oldGuestId);
         } catch (err) {
           const errorName = err instanceof Error ? err.name : "UnknownError";
@@ -561,6 +665,7 @@ roomsRouter.post(
         String(Date.now())
       );
 
+      const resetLeaveState: { room: IRoom | null } = { room: null };
       await outboxService.executeDurableOperation({
         opId,
         type: "remove",
@@ -573,9 +678,24 @@ roomsRouter.post(
         messageText: `${member.displayName} left the room`,
         io,
         mutation: async () => {
-          return roomMemberRepo.removeMember(room.id, member.id, opId);
+          return roomMutationBarrier.withAdmission(room.id, async () => {
+            const removed = await roomMemberRepo.removeMember(room.id, member.id, opId);
+            if (removed && room.type === "interview" && member.role === "candidate") {
+              resetLeaveState.room = await roomRepo.resetCandidateReadyIfOpen(room.id);
+            }
+            return removed;
+          });
         },
       });
+
+      if (resetLeaveState.room) {
+        const now = new Date();
+        emitRoomEvent(room.id, INTERVIEW_EVENT_NAMES.STATE, {
+          roomId: room.id,
+          serverNow: now.toISOString(),
+          interview: toInterviewStateDto(resetLeaveState.room, now),
+        });
+      }
 
       // Disconnect member Socket.IO sockets after broadcast has gone out (< 1s revocation)
       presenceTracker.disconnectMemberSockets(room.id, member.id);
@@ -607,7 +727,7 @@ roomsRouter.patch(
   requirePrincipal,
   idempotencyMiddleware,
   requireMember,
-  requireRole(["owner"]),
+  requireRole(["owner", "interviewer"]),
   requireOpenRoom,
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
@@ -623,6 +743,13 @@ roomsRouter.patch(
       }
 
       const room = req.room!;
+      if (room.type === "interview") {
+        throw new AppError(
+          "Roles cannot be changed in interview rooms",
+          400,
+          "CANNOT_CHANGE_INTERVIEW_ROLE"
+        );
+      }
       // Accept only the membership id
       const targetMember = await roomMemberRepo.findMemberByDocId(room.id, targetId);
 
@@ -698,7 +825,7 @@ roomsRouter.delete(
   "/:slug/members/:id",
   requirePrincipal,
   requireMember,
-  requireRole(["owner"]),
+  requireRole(["owner", "interviewer"]),
   requireOpenRoom,
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     const targetId = getParam(req.params.id);
@@ -762,6 +889,7 @@ roomsRouter.delete(
         String(Date.now())
       );
 
+      const resetRemoveState: { room: IRoom | null } = { room: null };
       await outboxService.executeDurableOperation({
         opId,
         type: "remove",
@@ -774,9 +902,32 @@ roomsRouter.delete(
         messageText: `${targetMember.displayName} was ${action === "kick" ? "kicked" : "permanently banned"} from the room by the owner`,
         io,
         mutation: async () => {
-          return roomMemberRepo.removeMember(room.id, targetMember.id, opId);
+          return roomMutationBarrier.withAdmission(room.id, async () => {
+            const removed = await roomMemberRepo.removeMember(
+              room.id,
+              targetMember.id,
+              opId
+            );
+            if (
+              removed &&
+              room.type === "interview" &&
+              targetMember.role === "candidate"
+            ) {
+              resetRemoveState.room = await roomRepo.resetCandidateReadyIfOpen(room.id);
+            }
+            return removed;
+          });
         },
       });
+
+      if (resetRemoveState.room) {
+        const now = new Date();
+        emitRoomEvent(room.id, INTERVIEW_EVENT_NAMES.STATE, {
+          roomId: room.id,
+          serverNow: now.toISOString(),
+          interview: toInterviewStateDto(resetRemoveState.room, now),
+        });
+      }
 
       // Disconnect member Socket.IO sockets after broadcast has gone out (< 1s revocation)
       presenceTracker.disconnectMemberSockets(room.id, targetMember.id);
@@ -798,60 +949,19 @@ roomsRouter.post(
   requirePrincipal,
   idempotencyMiddleware,
   requireMember,
-  requireRole(["owner"]),
+  requireRole(["owner", "interviewer"]),
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const room = req.room!;
-
-      // Ending an archived room returns 409 ROOM_CLOSED (Item 12)
-      if (room.status === "archived") {
-        throw new AppError(
-          "This room is archived and cannot be modified",
-          409,
-          "ROOM_CLOSED"
-        );
-      }
-
-      // Idempotent: if already ended, return current ended room DTO
-      if (room.status === "ended") {
-        res.json({ room: toRoomDto(room) });
-        return;
-      }
-
-      const io = getSocketServer();
-      const opId = outboxService.generateOpId(
-        "room_ended",
-        room.id,
-        "all",
-        String(Date.now())
-      );
-
-      const { result: endedRoom } =
-        await outboxService.executeDurableOperation<IRoom | null>({
-          opId,
-          type: "room_ended",
-          roomId: room.id,
-          payload: { status: "ended" },
-          messageText: "The room session was ended by the owner",
-          io,
-          mutation: async () => {
-            const updated = await roomRepo.updateStatus(room.slug, "ended", opId);
-            if (!updated) {
-              throw new AppError("Room not found", 404, "ROOM_NOT_FOUND");
-            }
-            return updated;
-          },
-        });
-
-      // Immediately enforce read-only across all active sync connections in the room
-      syncRegistry.updateRoomLifecycle(room.id, "ended");
-
-      // Prune retention on ended room if message count exceeds 1,000 (Item 12)
-      if (endedRoom?.messageSeq && endedRoom.messageSeq > 1000) {
-        await messageRepo.deleteMessagesBeforeSeq(room.id, endedRoom.messageSeq - 1000);
-      }
-
-      res.json({ room: toRoomDto(endedRoom || room) });
+      const { room: endedRoom } = await endRoomAtomically(room.id, "manual");
+      const now = new Date();
+      const serverNow = now.toISOString();
+      res.json({
+        room: toRoomDto(endedRoom),
+        ...(endedRoom.type === "interview"
+          ? { interview: toInterviewStateDto(endedRoom, now), serverNow }
+          : {}),
+      });
     } catch (err) {
       handleRouteError(err, req, res, next);
     }
@@ -859,17 +969,24 @@ roomsRouter.post(
 );
 
 /**
- * PRD 13.1 / ROOM-6: Delete room (owner only, cascade children first)
+ * PRD 13.1 / ROOM-6: Delete room (owner / interview creator only, cascade children first)
  */
 roomsRouter.delete(
   "/:slug",
   requireUser,
   idempotencyMiddleware,
   requireMember,
-  requireRole(["owner"]),
+  requireRole(["owner", "interviewer"]),
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const room = req.room!;
+      if (room.ownerId !== req.principal!.id) {
+        throw new AppError(
+          "Only the room creator can delete this room",
+          403,
+          "FORBIDDEN"
+        );
+      }
 
       // Durable room deletion (H-1, H-2, M-1)
       const io = getSocketServer();

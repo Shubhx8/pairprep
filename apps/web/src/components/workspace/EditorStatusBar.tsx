@@ -2,7 +2,17 @@ import type { FC } from "react";
 import type { TabSize, UserEditorSettings } from "@pairprep/shared";
 import type { SupportedEditorLanguage } from "../CodeEditor.js";
 import type { RoomSyncStatus } from "../../hooks/useRoomSync.js";
-import { Users, Wifi, WifiOff, WrapText, Map, Hash, Palette } from "lucide-react";
+import {
+  Users,
+  Wifi,
+  WifiOff,
+  WrapText,
+  Map,
+  Hash,
+  Palette,
+  Sparkles,
+  Slash,
+} from "lucide-react";
 import { useUserSettingsContext } from "../../lib/UserSettingsContext.js";
 import { getThemeDisplayLabel, getThemeMeta } from "../../lib/themes.js";
 
@@ -15,6 +25,7 @@ export interface EditorStatusBarProps {
   presentCount: number;
   editorSettings: UserEditorSettings;
   onUpdateEditorSettings?: (patch: Partial<UserEditorSettings>) => void;
+  interviewAutocompleteEnabled?: boolean;
   vimStatusBarRef?: (node: HTMLDivElement | null) => void;
   className?: string;
 }
@@ -36,6 +47,7 @@ export const EditorStatusBar: FC<EditorStatusBarProps> = ({
   presentCount,
   editorSettings,
   onUpdateEditorSettings,
+  interviewAutocompleteEnabled,
   vimStatusBarRef,
   className = "",
 }) => {
@@ -114,6 +126,30 @@ export const EditorStatusBar: FC<EditorStatusBarProps> = ({
             {presentCount} {presentCount === 1 ? "person" : "people"} present
           </span>
         </span>
+
+        {typeof interviewAutocompleteEnabled === "boolean" && (
+          <>
+            <span className="text-border-subtle" aria-hidden="true">
+              |
+            </span>
+            <span
+              data-testid="status-bar-autocomplete"
+              title="Interview autocomplete and parameter hints setting (UIX-9)"
+              className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-medium border transition-colors duration-150 ${
+                interviewAutocompleteEnabled
+                  ? "border-success/35 bg-success/10 text-success"
+                  : "border-warning/45 bg-warning/10 text-warning"
+              }`}
+            >
+              {interviewAutocompleteEnabled ? (
+                <Sparkles className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+              ) : (
+                <Slash className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+              )}
+              <span>Autocomplete: {interviewAutocompleteEnabled ? "On" : "Off"}</span>
+            </span>
+          </>
+        )}
 
         {editorSettings.keymap === "vim" && (
           <>

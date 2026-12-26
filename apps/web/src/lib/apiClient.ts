@@ -206,8 +206,15 @@ export const roomApi = {
     );
   },
 
-  endRoom: (slug: string, options?: ApiRequestOptions): Promise<{ room: unknown }> => {
-    return apiClient.post<{ room: unknown }>(`/rooms/${slug}/end`, undefined, options);
+  endRoom: (
+    slug: string,
+    options?: ApiRequestOptions
+  ): Promise<{ room: unknown; interview?: unknown; serverNow?: string }> => {
+    return apiClient.post<{ room: unknown; interview?: unknown; serverNow?: string }>(
+      `/rooms/${slug}/end`,
+      undefined,
+      options
+    );
   },
 
   deleteRoom: (slug: string, options?: ApiRequestOptions): Promise<void> => {

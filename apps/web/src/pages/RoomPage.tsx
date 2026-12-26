@@ -28,6 +28,14 @@ import type {
   RunRecordDto,
   UserLayoutSettings,
 } from "@pairprep/shared";
+import type {
+  InterviewStateDto,
+  TimerSyncPayload,
+  InterviewSettingsChangedPayload,
+  InterviewStateEventPayload,
+  SessionStartEventPayload,
+  SessionEndEventPayload,
+} from "@pairprep/shared/interview";
 import { getParticipantColor } from "@pairprep/shared";
 import { useUserSettingsContext } from "../lib/UserSettingsContext.js";
 import { useCommandPalette } from "../lib/CommandPaletteContext.js";
@@ -63,6 +71,10 @@ import { isValidRoomId } from "../lib/roomId.js";
 
 // PRD Performance & Section 14: Dynamic lazy-loading boundary for Monaco collaborative editor
 const CollaborativeEditor = lazy(() => import("../components/CollaborativeEditor.js"));
+const InterviewLobby = lazy(() => import("../components/workspace/InterviewLobby.js"));
+const InterviewTimerPill = lazy(
+  () => import("../components/workspace/InterviewTimerPill.js")
+);
 import {
   Code2,
   Users,
@@ -84,6 +96,9 @@ import {
   PanelRightClose,
   Settings,
   Command,
+  Pencil,
+  Slash,
+  X,
 } from "lucide-react";
 
 function toConsoleStateFromRecord(record: RunRecordDto): ConsoleRunState {
@@ -189,11 +204,36 @@ export default function RoomPage() {
   const [isEnding, setIsEnding] = useState(false);
   const [endError, setEndError] = useState<string | null>(null);
 
-  // Delete Room state (Owner only)
+  // Delete Room state (Owner / Interviewer creator only)
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deleteConfirmationInput, setDeleteConfirmationInput] = useState("");
+
+  // Interview mode state (INT-1..3, INT-7, INT-8, UIX-9)
+  const [interviewState, setInterviewState] = useState<InterviewStateDto | null>(null);
+  const [interviewServerOffsetMs, setInterviewServerOffsetMs] = useState(0);
+  const [isInterviewBusy, setIsInterviewBusy] = useState(false);
+  const [interviewError, setInterviewError] = useState<string | null>(null);
+  const lastServerNowMsRef = useRef<number>(0);
+
+  const applyMonotonicServerNow = useCallback((serverNowIso?: string) => {
+    if (!serverNowIso) return false;
+    const ms = Date.parse(serverNowIso);
+    if (!Number.isFinite(ms)) return false;
+    if (ms < lastServerNowMsRef.current) return false;
+    lastServerNowMsRef.current = ms;
+    setInterviewServerOffsetMs(ms - Date.now());
+    return true;
+  }, []);
+
+  // Reset per-room interview state whenever navigating between room slugs
+  useEffect(() => {
+    setInterviewState(null);
+    setInterviewError(null);
+    setInterviewServerOffsetMs(0);
+    lastServerNowMsRef.current = 0;
+  }, [slug]);
 
   // Resizable & responsive workspace layout state (persisted via useUserSettings)
   const [isDesktop, setIsDesktop] = useState(() =>
@@ -1002,13 +1042,25 @@ export default function RoomPage() {
         members?: RoomMemberDetailDto[];
         onlineMemberCount?: number;
         serverTime?: string;
+        serverNow?: string;
+        interview?: InterviewStateDto;
       }>(`/rooms/${slug}`);
       const reqEnd = performance.now();
 
-      if (res.serverTime) {
+      const authoritativeNow = res.serverNow ?? res.serverTime;
+      if (authoritativeNow) {
         const roundTripMs = reqEnd - reqStart;
-        const serverMs = new Date(res.serverTime).getTime();
+        const serverMs = new Date(authoritativeNow).getTime();
         serverOffsetRef.current = serverMs - (Date.now() - roundTripMs / 2);
+      }
+      if (res.room.type !== "interview") {
+        setInterviewState(null);
+      } else if (authoritativeNow) {
+        if (applyMonotonicServerNow(authoritativeNow) && res.interview) {
+          setInterviewState(res.interview);
+        }
+      } else if (res.interview) {
+        setInterviewState(res.interview);
       }
 
       setRoom(res.room);
@@ -1076,13 +1128,25 @@ export default function RoomPage() {
         members?: RoomMemberDetailDto[];
         onlineMemberCount?: number;
         serverTime?: string;
+        serverNow?: string;
+        interview?: InterviewStateDto;
       }>(`/rooms/${slug}`);
       const reqEnd = performance.now();
 
-      if (res.serverTime) {
+      const authoritativeNow = res.serverNow ?? res.serverTime;
+      if (authoritativeNow) {
         const roundTripMs = reqEnd - reqStart;
-        const serverMs = new Date(res.serverTime).getTime();
+        const serverMs = new Date(authoritativeNow).getTime();
         serverOffsetRef.current = serverMs - (Date.now() - roundTripMs / 2);
+      }
+      if (res.room.type !== "interview") {
+        setInterviewState(null);
+      } else if (authoritativeNow) {
+        if (applyMonotonicServerNow(authoritativeNow) && res.interview) {
+          setInterviewState(res.interview);
+        }
+      } else if (res.interview) {
+        setInterviewState(res.interview);
       }
 
       setRoom(res.room);
@@ -1174,11 +1238,20 @@ export default function RoomPage() {
           });
           return;
         }
-        if (err.code === "ROOM_FULL" || err.status === 409) {
-          setRoom((prev) => (prev ? { ...prev, memberCount: 6 } : prev));
+        if (
+          err.code === "ROOM_FULL" ||
+          err.code === "INTERVIEW_ROOM_FULL" ||
+          err.status === 409
+        ) {
+          const isInterviewFull = err.code === "INTERVIEW_ROOM_FULL";
+          setRoom((prev) =>
+            prev ? { ...prev, memberCount: isInterviewFull ? 2 : 6 } : prev
+          );
           setError({
-            code: "ROOM_FULL",
-            message: "This room has reached its maximum capacity of 6 participants.",
+            code: isInterviewFull ? "INTERVIEW_ROOM_FULL" : "ROOM_FULL",
+            message: isInterviewFull
+              ? "This interview room is full (maximum 1 interviewer and 1 candidate)."
+              : "This room has reached its maximum capacity of 6 participants.",
           });
         } else if (err.status === 429 && err.retryAfterSec) {
           setCountdown(err.retryAfterSec);
@@ -1215,8 +1288,15 @@ export default function RoomPage() {
     try {
       setIsEnding(true);
       setEndError(null);
-      await roomApi.endRoom(slug);
+      const res = await roomApi.endRoom(slug);
       setRoom((prev) => (prev ? { ...prev, status: "ended" } : prev));
+      if (res.serverNow) {
+        applyMonotonicServerNow(res.serverNow);
+      }
+      if (res.interview) {
+        setInterviewState(res.interview as InterviewStateDto);
+      }
+      setInterviewError(null);
       setLifecycleNotice({
         type: "ended",
         message: "This room has ended and is now in read-only mode.",
@@ -1229,6 +1309,214 @@ export default function RoomPage() {
       setIsEnding(false);
     }
   };
+
+  const handleToggleCandidateReady = useCallback(
+    async (ready: boolean) => {
+      if (!slug || isInterviewBusy) return;
+      setIsInterviewBusy(true);
+      setInterviewError(null);
+      try {
+        const res = await apiClient.post<{
+          room: RoomDto;
+          interview: InterviewStateDto;
+          serverNow: string;
+        }>(
+          `/rooms/${slug}/interview/ready`,
+          { ready },
+          { idempotencyKey: crypto.randomUUID() }
+        );
+        if (applyMonotonicServerNow(res.serverNow)) {
+          setInterviewState(res.interview);
+          setRoom(res.room);
+        }
+      } catch (err) {
+        setInterviewError(
+          err instanceof Error ? err.message : "Failed to update ready state"
+        );
+      } finally {
+        setIsInterviewBusy(false);
+      }
+    },
+    [slug, isInterviewBusy, applyMonotonicServerNow]
+  );
+
+  const handleStartInterview = useCallback(async () => {
+    if (!slug || isInterviewBusy) return;
+    setIsInterviewBusy(true);
+    setInterviewError(null);
+    try {
+      const res = await apiClient.post<{
+        room: RoomDto;
+        interview: InterviewStateDto;
+        serverNow: string;
+      }>(`/rooms/${slug}/interview/start`, {}, { idempotencyKey: crypto.randomUUID() });
+      if (applyMonotonicServerNow(res.serverNow)) {
+        setInterviewState(res.interview);
+        setRoom(res.room);
+      }
+    } catch (err) {
+      setInterviewError(err instanceof Error ? err.message : "Failed to start interview");
+    } finally {
+      setIsInterviewBusy(false);
+    }
+  }, [slug, isInterviewBusy, applyMonotonicServerNow]);
+
+  const handleInterviewTimerAction = useCallback(
+    async (action: "pause" | "resume" | "extend", extendSec?: number) => {
+      if (!slug || isInterviewBusy) return;
+      setIsInterviewBusy(true);
+      setInterviewError(null);
+      try {
+        const body = action === "extend" ? { action, extendSec } : { action };
+        const res = await apiClient.post<{
+          room: RoomDto;
+          interview: InterviewStateDto;
+          serverNow: string;
+        }>(`/rooms/${slug}/interview/timer`, body, {
+          idempotencyKey: crypto.randomUUID(),
+        });
+        if (applyMonotonicServerNow(res.serverNow)) {
+          setInterviewState(res.interview);
+          setRoom(res.room);
+        }
+      } catch (err) {
+        setInterviewError(
+          err instanceof Error ? err.message : "Failed to update interview timer"
+        );
+      } finally {
+        setIsInterviewBusy(false);
+      }
+    },
+    [slug, isInterviewBusy, applyMonotonicServerNow]
+  );
+
+  const handleInterviewSettingsPatch = useCallback(
+    async (patch: { candidateCanEdit?: boolean; autocompleteEnabled?: boolean }) => {
+      if (!slug || isInterviewBusy) return;
+      setIsInterviewBusy(true);
+      setInterviewError(null);
+      try {
+        const res = await apiClient.patch<{
+          room: RoomDto;
+          interview: InterviewStateDto;
+          serverNow: string;
+        }>(`/rooms/${slug}/interview/settings`, patch, {
+          idempotencyKey: crypto.randomUUID(),
+        });
+        if (applyMonotonicServerNow(res.serverNow)) {
+          setInterviewState(res.interview);
+          setRoom(res.room);
+        }
+      } catch (err) {
+        setInterviewError(
+          err instanceof Error ? err.message : "Failed to update interview settings"
+        );
+      } finally {
+        setIsInterviewBusy(false);
+      }
+    },
+    [slug, isInterviewBusy, applyMonotonicServerNow]
+  );
+
+  // Subscribe to real-time interview & timer Socket.IO events (server-authoritative)
+  useEffect(() => {
+    const socket = roomSocket.socketRef.current;
+    if (!socket || roomSocket.connectionStatus !== "connected") return;
+    if (room?.type !== "interview") return;
+
+    const onInterviewState = (payload: InterviewStateEventPayload) => {
+      if (payload.roomId !== roomId) return;
+      if (applyMonotonicServerNow(payload.serverNow)) {
+        setInterviewState(payload.interview);
+      }
+    };
+
+    const onSettingsChanged = (payload: InterviewSettingsChangedPayload) => {
+      if (payload.roomId !== roomId) return;
+      setInterviewState((prev) =>
+        prev
+          ? {
+              ...prev,
+              candidateCanEdit: payload.candidateCanEdit,
+              autocompleteEnabled: payload.autocompleteEnabled,
+            }
+          : prev
+      );
+    };
+
+    const onSessionStart = (payload: SessionStartEventPayload) => {
+      if (payload.roomId !== roomId) return;
+      setInterviewError(null);
+      if (applyMonotonicServerNow(payload.serverNow)) {
+        setInterviewState(payload.interview);
+      }
+      setRoom((prev) =>
+        prev ? { ...prev, status: "live", startedAt: payload.startedAt } : prev
+      );
+    };
+
+    const onSessionEnd = (payload: SessionEndEventPayload) => {
+      if (payload.roomId !== roomId) return;
+      setInterviewError(null);
+      applyMonotonicServerNow(payload.serverNow);
+      setRoom((prev) =>
+        prev ? { ...prev, status: "ended", endedAt: payload.endedAt } : prev
+      );
+      setInterviewState((prev) =>
+        prev
+          ? {
+              ...prev,
+              timerState: payload.reason === "timer_expired" ? "expired" : "stopped",
+              timerEndsAt: null,
+              timerRemainingMs: 0,
+            }
+          : prev
+      );
+      setLifecycleNotice({
+        type: "ended",
+        message:
+          payload.reason === "timer_expired"
+            ? "The interview timer expired and this session is now read-only."
+            : "This interview session has ended and is now in read-only mode.",
+      });
+    };
+
+    const onTimerSync = (payload: TimerSyncPayload) => {
+      if (payload.roomId !== roomId) return;
+      if (!applyMonotonicServerNow(payload.serverNow)) return;
+      setInterviewState((prev) =>
+        prev
+          ? {
+              ...prev,
+              timerState: payload.timerState,
+              timeLimitSec: payload.timeLimitSec,
+              timerEndsAt: payload.timerEndsAt,
+              timerRemainingMs: payload.timerRemainingMs,
+            }
+          : prev
+      );
+    };
+
+    socket.on("interview:state", onInterviewState);
+    socket.on("interview:settings_changed", onSettingsChanged);
+    socket.on("session:start", onSessionStart);
+    socket.on("session:end", onSessionEnd);
+    socket.on("timer:sync", onTimerSync);
+
+    return () => {
+      socket.off("interview:state", onInterviewState);
+      socket.off("interview:settings_changed", onSettingsChanged);
+      socket.off("session:start", onSessionStart);
+      socket.off("session:end", onSessionEnd);
+      socket.off("timer:sync", onTimerSync);
+    };
+  }, [
+    roomSocket.socketRef,
+    roomSocket.connectionStatus,
+    room?.type,
+    roomId,
+    applyMonotonicServerNow,
+  ]);
 
   const isDeleteConfirmed = Boolean(
     deleteConfirmationInput &&
@@ -1705,10 +1993,19 @@ export default function RoomPage() {
         <div
           role="note"
           data-testid="room-ended-banner"
-          className="bg-surface-subtle text-text-secondary border-b border-border-subtle px-4 py-2 text-center text-xs font-medium flex items-center justify-center gap-2 shrink-0"
+          className="border-b border-border-subtle bg-surface px-4 py-2 text-xs font-medium text-text-primary flex flex-wrap items-center justify-center gap-2 shrink-0"
         >
-          <Lock className="h-3.5 w-3.5" />
-          This room has ended and is in read-only mode.
+          <span className="inline-flex items-center gap-1.5 rounded-md border border-border-subtle bg-surface-subtle px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-text-secondary">
+            <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />
+            Read-only
+          </span>
+          <span className="text-text-secondary">
+            {fullRoom.type === "interview"
+              ? interviewState?.timerState === "expired"
+                ? "The interview timer expired — this session has ended and is now read-only."
+                : "This interview session has ended and is now in read-only mode."
+              : "This room has ended and is in read-only mode."}
+          </span>
         </div>
       )}
 
@@ -1752,14 +2049,29 @@ export default function RoomPage() {
               </span>
             </span>
 
-            {/* Live Session Timer */}
-            <span
-              className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono border border-primary/20 bg-primary/5 text-primary shrink-0"
-              title="Session Duration (from room creation)"
-            >
-              <Clock className="h-3 w-3" />
-              <span>LIVE {formatTimer(sessionSeconds)}</span>
-            </span>
+            {/* Live Session Timer (Practice) OR Server-Authoritative Interview Timer */}
+            {fullRoom.type === "interview" && interviewState ? (
+              <Suspense fallback={null}>
+                <InterviewTimerPill
+                  interview={interviewState}
+                  serverOffsetMs={interviewServerOffsetMs}
+                  isInterviewer={currentMember?.role === "interviewer"}
+                  isLive={fullRoom.status === "live" && !isEnded}
+                  isBusy={isInterviewBusy}
+                  onTimerAction={(action, extendSec) =>
+                    void handleInterviewTimerAction(action, extendSec)
+                  }
+                />
+              </Suspense>
+            ) : (
+              <span
+                className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono border border-primary/20 bg-primary/5 text-primary shrink-0"
+                title="Session Duration (from room creation)"
+              >
+                <Clock className="h-3 w-3" />
+                <span>LIVE {formatTimer(sessionSeconds)}</span>
+              </span>
+            )}
           </div>
         </div>
 
@@ -1934,26 +2246,99 @@ export default function RoomPage() {
             )}
           </Button>
 
-          {/* Voluntary Leave Room (Non-owner member) */}
-          {currentMember && currentMember.role !== "owner" && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setLeaveError(null);
-                setIsLeaveModalOpen(true);
-              }}
-              className="gap-1.5 text-xs h-7 px-1.5 sm:h-8 sm:px-2.5 text-destructive-text border-destructive/30 hover:bg-destructive/10"
-              title="Leave Room"
-              data-testid="leave-room-button"
-            >
-              <LogOut className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Leave</span>
-            </Button>
-          )}
+          {/* Voluntary Leave Room (Non-owner / non-creator member) */}
+          {currentMember &&
+            currentMember.role !== "owner" &&
+            currentMember.role !== "interviewer" && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setLeaveError(null);
+                  setIsLeaveModalOpen(true);
+                }}
+                className="gap-1.5 text-xs h-7 px-1.5 sm:h-8 sm:px-2.5 text-destructive-text border-destructive/30 hover:bg-destructive/10"
+                title="Leave Room"
+                data-testid="leave-room-button"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Leave</span>
+              </Button>
+            )}
 
-          {/* Dedicated Room Controls Section (Owner only) */}
-          {currentMember?.role === "owner" && (
+          {/* Interviewer Live Settings Toggles (INT-7 & UIX-9) */}
+          {fullRoom.type === "interview" &&
+            currentMember?.role === "interviewer" &&
+            interviewState &&
+            !isEnded && (
+              <div
+                role="group"
+                aria-label="Interview controls"
+                className="hidden md:flex items-center gap-0.5 rounded-xl border border-border-subtle bg-surface-subtle p-0.5 shrink-0"
+              >
+                <Button
+                  variant={interviewState.candidateCanEdit ? "ghost" : "destructive"}
+                  size="sm"
+                  disabled={isInterviewBusy}
+                  data-testid="toggle-candidate-edit"
+                  aria-pressed={interviewState.candidateCanEdit}
+                  onClick={() =>
+                    void handleInterviewSettingsPatch({
+                      candidateCanEdit: !interviewState.candidateCanEdit,
+                    })
+                  }
+                  className={cn(
+                    "gap-1.5 text-[11px] h-7 px-2 rounded-lg enabled:active:scale-[0.96] motion-reduce:active:scale-100",
+                    interviewState.candidateCanEdit
+                      ? "text-text-primary hover:bg-surface"
+                      : ""
+                  )}
+                  title={
+                    interviewState.candidateCanEdit
+                      ? "Candidate can edit (click to lock)"
+                      : "Candidate editor locked (click to unlock)"
+                  }
+                >
+                  {interviewState.candidateCanEdit ? (
+                    <Pencil className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  )}
+                  <span>{interviewState.candidateCanEdit ? "Can Edit" : "Locked"}</span>
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={isInterviewBusy}
+                  data-testid="toggle-autocomplete"
+                  aria-pressed={interviewState.autocompleteEnabled}
+                  onClick={() =>
+                    void handleInterviewSettingsPatch({
+                      autocompleteEnabled: !interviewState.autocompleteEnabled,
+                    })
+                  }
+                  className={cn(
+                    "gap-1.5 text-[11px] h-7 px-2 rounded-lg enabled:active:scale-[0.96] motion-reduce:active:scale-100",
+                    interviewState.autocompleteEnabled
+                      ? "text-text-secondary hover:bg-surface hover:text-text-primary"
+                      : "border border-warning/45 bg-warning/12 text-warning hover:bg-warning/18"
+                  )}
+                  title="Toggle candidate autocomplete and parameter hints (UIX-9)"
+                >
+                  {interviewState.autocompleteEnabled ? (
+                    <Sparkles className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <Slash className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  )}
+                  <span>
+                    {interviewState.autocompleteEnabled ? "Auto: On" : "Auto: Off"}
+                  </span>
+                </Button>
+              </div>
+            )}
+
+          {/* Dedicated Room Controls Section (Owner / Interviewer creator only) */}
+          {(currentMember?.role === "owner" || currentMember?.role === "interviewer") && (
             <div
               role="group"
               aria-label="Room controls"
@@ -2013,6 +2398,102 @@ export default function RoomPage() {
 
       {/* Main Collaborative Workspace (Desktop >=1024px resizable panes, <1024px tabbed) */}
       <main className="flex-1 flex flex-col overflow-hidden relative min-h-0">
+        {/* Pre-Start Interview Lobby (INT-2, lazy-loaded) */}
+        {fullRoom.type === "interview" &&
+          fullRoom.status === "open" &&
+          !isEnded &&
+          interviewState &&
+          currentMember && (
+            <Suspense fallback={null}>
+              <InterviewLobby
+                role={currentMember.role}
+                interview={interviewState}
+                hasCandidate={members.some((m) => m.role === "candidate")}
+                isBusy={isInterviewBusy}
+                error={interviewError}
+                onToggleReady={(ready) => void handleToggleCandidateReady(ready)}
+                onStartInterview={() => void handleStartInterview()}
+              />
+            </Suspense>
+          )}
+        {/* Compact <md Interviewer Controls Strip (INT-7 & UIX-9, avoids 360px header overflow) */}
+        {fullRoom.type === "interview" &&
+          currentMember?.role === "interviewer" &&
+          interviewState &&
+          !isEnded && (
+            <div
+              role="group"
+              aria-label="Interview controls"
+              className="md:hidden flex items-center justify-center gap-1.5 border-b border-border-subtle bg-surface px-3 py-1.5 shrink-0"
+            >
+              <Button
+                variant={interviewState.candidateCanEdit ? "outline" : "destructive"}
+                size="sm"
+                disabled={isInterviewBusy}
+                data-testid="toggle-candidate-edit-mobile"
+                aria-pressed={interviewState.candidateCanEdit}
+                onClick={() =>
+                  void handleInterviewSettingsPatch({
+                    candidateCanEdit: !interviewState.candidateCanEdit,
+                  })
+                }
+                className="flex-1 gap-1.5 text-[11px] h-7 px-2 rounded-lg enabled:active:scale-[0.96] motion-reduce:active:scale-100"
+              >
+                {interviewState.candidateCanEdit ? (
+                  <Pencil className="h-3 w-3 shrink-0" aria-hidden="true" />
+                ) : (
+                  <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />
+                )}
+                <span>{interviewState.candidateCanEdit ? "Can Edit" : "Locked"}</span>
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={isInterviewBusy}
+                data-testid="toggle-autocomplete-mobile"
+                aria-pressed={interviewState.autocompleteEnabled}
+                onClick={() =>
+                  void handleInterviewSettingsPatch({
+                    autocompleteEnabled: !interviewState.autocompleteEnabled,
+                  })
+                }
+                className={cn(
+                  "flex-1 gap-1.5 text-[11px] h-7 px-2 rounded-lg enabled:active:scale-[0.96] motion-reduce:active:scale-100",
+                  !interviewState.autocompleteEnabled &&
+                    "border-warning/45 bg-warning/12 text-warning hover:bg-warning/18"
+                )}
+              >
+                {interviewState.autocompleteEnabled ? (
+                  <Sparkles className="h-3 w-3 shrink-0" aria-hidden="true" />
+                ) : (
+                  <Slash className="h-3 w-3 shrink-0" aria-hidden="true" />
+                )}
+                <span>
+                  {interviewState.autocompleteEnabled ? "Auto: On" : "Auto: Off"}
+                </span>
+              </Button>
+            </div>
+          )}
+        {/* Dismissible Interview Error Banner when not in open lobby */}
+        {fullRoom.type === "interview" &&
+          fullRoom.status !== "open" &&
+          interviewError && (
+            <div
+              role="alert"
+              data-testid="interview-error-banner"
+              className="flex items-center justify-between gap-2 border-b border-destructive/30 bg-destructive/10 px-4 py-1.5 text-xs text-destructive-text shrink-0"
+            >
+              <span>{interviewError}</span>
+              <button
+                type="button"
+                onClick={() => setInterviewError(null)}
+                aria-label="Dismiss interview error"
+                className="rounded p-0.5 hover:bg-destructive/15 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
+          )}
         {isDesktop ? (
           <Group
             orientation="horizontal"
@@ -2071,7 +2552,25 @@ export default function RoomPage() {
                       onLanguageChange={setSelectedLanguage}
                       onRun={() => void handleRunCode()}
                       onTypingUsersChange={setTypingUsers}
-                      readOnly={isEnded || currentMember?.role === "viewer"}
+                      readOnly={
+                        isEnded ||
+                        currentMember?.role === "viewer" ||
+                        (fullRoom.type === "interview" &&
+                          currentMember?.role === "candidate" &&
+                          (fullRoom.status !== "live" ||
+                            interviewState?.candidateCanEdit === false))
+                      }
+                      autocompleteEnabled={
+                        fullRoom.type === "interview" &&
+                        currentMember?.role === "candidate"
+                          ? (interviewState?.autocompleteEnabled ?? true)
+                          : true
+                      }
+                      interviewAutocompleteEnabled={
+                        fullRoom.type === "interview" && interviewState
+                          ? interviewState.autocompleteEnabled
+                          : undefined
+                      }
                       roomTitle={fullRoom.title}
                       presentCount={onlineCount}
                       editorSettings={settings.editor}
@@ -2119,7 +2618,13 @@ export default function RoomPage() {
                   {!settings.layout.consoleCollapsed && (
                     <TerminalConsole
                       language={selectedLanguage ?? fullRoom.language}
-                      readOnly={isEnded || currentMember?.role === "viewer"}
+                      readOnly={
+                        isEnded ||
+                        currentMember?.role === "viewer" ||
+                        (fullRoom.type === "interview" &&
+                          currentMember?.role === "candidate" &&
+                          fullRoom.status !== "live")
+                      }
                       isViewer={currentMember?.role === "viewer"}
                       isRoomEnded={isEnded}
                       isPendingForUser={
@@ -2377,7 +2882,24 @@ export default function RoomPage() {
                     onLanguageChange={setSelectedLanguage}
                     onRun={() => void handleRunCode()}
                     onTypingUsersChange={setTypingUsers}
-                    readOnly={isEnded || currentMember?.role === "viewer"}
+                    readOnly={
+                      isEnded ||
+                      currentMember?.role === "viewer" ||
+                      (fullRoom.type === "interview" &&
+                        currentMember?.role === "candidate" &&
+                        (fullRoom.status !== "live" ||
+                          interviewState?.candidateCanEdit === false))
+                    }
+                    autocompleteEnabled={
+                      fullRoom.type === "interview" && currentMember?.role === "candidate"
+                        ? (interviewState?.autocompleteEnabled ?? true)
+                        : true
+                    }
+                    interviewAutocompleteEnabled={
+                      fullRoom.type === "interview" && interviewState
+                        ? interviewState.autocompleteEnabled
+                        : undefined
+                    }
                     roomTitle={fullRoom.title}
                     presentCount={onlineCount}
                     editorSettings={settings.editor}
@@ -2406,7 +2928,13 @@ export default function RoomPage() {
                 <div className="flex-1 min-h-0 flex flex-col">
                   <TerminalConsole
                     language={selectedLanguage ?? fullRoom.language}
-                    readOnly={isEnded || currentMember?.role === "viewer"}
+                    readOnly={
+                      isEnded ||
+                      currentMember?.role === "viewer" ||
+                      (fullRoom.type === "interview" &&
+                        currentMember?.role === "candidate" &&
+                        fullRoom.status !== "live")
+                    }
                     isViewer={currentMember?.role === "viewer"}
                     isRoomEnded={isEnded}
                     isPendingForUser={

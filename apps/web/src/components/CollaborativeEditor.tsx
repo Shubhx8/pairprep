@@ -43,6 +43,8 @@ export interface CollaborativeEditorProps {
   onRun?: () => void;
   onTypingUsersChange?: (users: TypingUserInfo[]) => void;
   readOnly?: boolean;
+  autocompleteEnabled?: boolean;
+  interviewAutocompleteEnabled?: boolean;
   user?: AwarenessUser | null;
   roomTitle?: string;
   presentCount?: number;
@@ -80,6 +82,8 @@ export const CollaborativeEditor: FC<CollaborativeEditorProps> = ({
   onRun,
   onTypingUsersChange,
   readOnly = false,
+  autocompleteEnabled = true,
+  interviewAutocompleteEnabled,
   user,
   roomTitle = "pairprep-code",
   presentCount = 1,
@@ -545,6 +549,7 @@ export const CollaborativeEditor: FC<CollaborativeEditorProps> = ({
         <CodeEditor
           language={language}
           readOnly={readOnly}
+          autocompleteEnabled={autocompleteEnabled}
           editorOptions={effectiveEditorSettings}
           appearanceSettings={effectiveAppearanceSettings}
           resolvedTheme={effectiveResolvedTheme}
@@ -574,6 +579,7 @@ export const CollaborativeEditor: FC<CollaborativeEditorProps> = ({
         presentCount={presentCount}
         editorSettings={effectiveEditorSettings}
         onUpdateEditorSettings={onUpdateEditorSettings}
+        interviewAutocompleteEnabled={interviewAutocompleteEnabled}
         vimStatusBarRef={setVimStatusNode}
       />
     </div>

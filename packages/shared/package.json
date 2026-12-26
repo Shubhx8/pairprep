@@ -18,6 +18,10 @@
     "./submissions": {
       "types": "./dist/submissions/index.d.ts",
       "import": "./dist/submissions/index.js"
+    },
+    "./interview": {
+      "types": "./dist/interview/index.d.ts",
+      "import": "./dist/interview/index.js"
     }
   },
   "scripts": {

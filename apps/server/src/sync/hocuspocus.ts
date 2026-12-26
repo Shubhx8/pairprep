@@ -330,7 +330,8 @@ export function createSyncServer(
             roomId,
             room.status,
             room.type,
-            room.startedAt
+            room.startedAt,
+            room.settings?.candidateCanEdit
           );
 
           // Verify principal is not permanently banned from the room (P0-D / AC-10)
@@ -404,11 +405,13 @@ export function createSyncServer(
             room.status === "archived" ||
             member.role === "viewer";
 
-          // In interview room, candidate is read-only before the interview starts (PRD 13.2)
+          // In interview room, candidate is read-only before Start, when candidateCanEdit is false, or after End (PRD INT-7 / INT-8)
           if (
             room.type === "interview" &&
             member.role === "candidate" &&
-            (!room.startedAt || room.status !== "live")
+            (!room.startedAt ||
+              room.status !== "live" ||
+              room.settings?.candidateCanEdit === false)
           ) {
             isPermanentlyReadOnly = true;
           }

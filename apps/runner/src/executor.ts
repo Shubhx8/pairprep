@@ -786,6 +786,11 @@ export class RunnerExecutor {
 
       const elapsedMs = Date.now() - startedAt;
 
+      if (watchdog) {
+        clearTimeout(watchdog);
+        watchdog = null;
+      }
+
       if (params.signal?.aborted) {
         throw new Error("Execution aborted");
       }
@@ -803,11 +808,6 @@ export class RunnerExecutor {
       ]);
       if (attachDrainTimer) {
         clearTimeout(attachDrainTimer);
-      }
-
-      if (watchdog) {
-        clearTimeout(watchdog);
-        watchdog = null;
       }
       const inspectState = await this.docker.inspectContainer(containerId);
       const exitCode = Number.isInteger(inspectState.ExitCode)

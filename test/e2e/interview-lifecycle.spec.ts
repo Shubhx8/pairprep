@@ -190,6 +190,10 @@ test.describe("T20 Interview Mode Lifecycle, Timer Skew, UIX-9 & Mobile", () => 
       await expect(candidatePage.locator(".suggest-widget.visible")).toHaveCount(0);
 
       // 7. Accessibility check (WCAG 2.1 AA, 0 violations)
+      // Wait for transient T13 remote-edit highlight fade (HIGHLIGHT_DURATION_MS = 2000ms) to clear before Axe
+      await expect(interviewerPage.locator(".pairprep-remote-edit")).toHaveCount(0, {
+        timeout: 6_000,
+      });
       const axeResults = await new AxeBuilder({ page: interviewerPage })
         .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
         .analyze();

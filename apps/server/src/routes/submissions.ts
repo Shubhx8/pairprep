@@ -409,11 +409,22 @@ export function createSubmissionsRouter(deps: CreateSubmissionsRouterDeps = {}):
                         passedTests: judgeResult.passedTests,
                         totalTests: judgeResult.totalTests,
                       });
-                      await emitSubmissionResultPerSocket(
-                        freshRoom.id,
-                        finishedDoc,
-                        deps.socketServer
-                      );
+                      try {
+                        await emitSubmissionResultPerSocket(
+                          freshRoom.id,
+                          finishedDoc,
+                          deps.socketServer
+                        );
+                      } catch (emitErr) {
+                        rootLogger.warn(
+                          {
+                            roomId: freshRoom.id,
+                            submissionId,
+                            errorName: emitErr instanceof Error ? emitErr.name : "Error",
+                          },
+                          "submissions.socket_emit_failed"
+                        );
+                      }
                     }
                   },
                   onInternalError: async (safeMessage, finishedAt) => {
@@ -438,11 +449,22 @@ export function createSubmissionsRouter(deps: CreateSubmissionsRouterDeps = {}):
                         passedTests: 0,
                         totalTests: runnerTests.length,
                       });
-                      await emitSubmissionResultPerSocket(
-                        freshRoom.id,
-                        finishedDoc,
-                        deps.socketServer
-                      );
+                      try {
+                        await emitSubmissionResultPerSocket(
+                          freshRoom.id,
+                          finishedDoc,
+                          deps.socketServer
+                        );
+                      } catch (emitErr) {
+                        rootLogger.warn(
+                          {
+                            roomId: freshRoom.id,
+                            submissionId,
+                            errorName: emitErr instanceof Error ? emitErr.name : "Error",
+                          },
+                          "submissions.socket_emit_failed"
+                        );
+                      }
                     }
                   },
                 },

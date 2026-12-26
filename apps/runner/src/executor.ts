@@ -94,16 +94,16 @@ export function resolveStepVerdict(input: VerdictInput): RunVerdict {
     return "Memory Limit";
   }
 
+  if (input.outputCapExceeded) {
+    return "Output Limit";
+  }
+
   if (
     input.watchdogFired ||
     input.exitCode === 124 ||
     (input.exitCode === 137 && input.deadlineReached)
   ) {
     return "Time Limit";
-  }
-
-  if (input.outputCapExceeded) {
-    return "Output Limit";
   }
 
   if (isStepOomKilled(input)) {
@@ -456,20 +456,38 @@ export class RunnerExecutor {
           };
         }
 
-        const compileStep = await this.runContainerStep({
-          profile: "cpp_compile",
-          image: PINNED_SANDBOX_IMAGES.cppCompile,
-          cmd: [
-            "sh",
-            "-c",
-            "g++ -pipe -std=c++20 -O2 -static-libstdc++ -static-libgcc -o /tmp/a.out /work/main.cpp 1>&2 && exec cat /tmp/a.out",
-          ],
-          entries: [this.textEntry("main.cpp", request.source, 0o444)],
-          timeLimitMs: Math.min(this.cppCompileTimeMs, remainingForCompile),
-          collectBinaryStdout: true,
-          isCompileStep: true,
-          signal,
-        });
+        let compileStep: Awaited<ReturnType<RunnerExecutor["runContainerStep"]>>;
+        try {
+          compileStep = await this.runContainerStep({
+            profile: "cpp_compile",
+            image: PINNED_SANDBOX_IMAGES.cppCompile,
+            cmd: [
+              "sh",
+              "-c",
+              "g++ -pipe -std=c++20 -O2 -static-libstdc++ -static-libgcc -o /tmp/a.out /work/main.cpp 1>&2 && exec cat /tmp/a.out",
+            ],
+            entries: [this.textEntry("main.cpp", request.source, 0o444)],
+            timeLimitMs: Math.min(this.cppCompileTimeMs, remainingForCompile),
+            collectBinaryStdout: true,
+            isCompileStep: true,
+            signal,
+          });
+        } catch (err) {
+          console.warn(
+            JSON.stringify({
+              level: "warn",
+              event: "judge.cpp_compile_error",
+              runId: request.runId,
+              errorName: err instanceof Error ? err.name : "Error",
+            })
+          );
+          return this.judgeInternalErrorResponse(
+            request.runId,
+            request.tests.length,
+            Date.now() - batchStart,
+            "Sandbox execution failed; please retry."
+          );
+        }
         compileDurationMs = compileStep.durationMs;
 
         if (signal?.aborted) {
@@ -605,17 +623,21 @@ export class RunnerExecutor {
             aborted = true;
             break;
           }
+          console.warn(
+            JSON.stringify({
+              level: "warn",
+              event: "judge.test_step_error",
+              runId: request.runId,
+              testIndex: test.index,
+              errorName: err instanceof Error ? err.name : "Error",
+            })
+          );
           results.push({
             index: test.index,
             verdict: "Internal Error",
             timeMs: 0,
             actual: "",
-            stderr: truncateUtf8ToBytes(
-              stripAnsiAndControl(
-                err instanceof Error ? err.message : "Sandbox execution failed"
-              ),
-              JUDGE_DETAIL_FIELD_MAX_BYTES
-            ).text,
+            stderr: "Sandbox execution failed; please retry.",
           });
           break;
         }
@@ -664,7 +686,10 @@ export class RunnerExecutor {
       const verdicts = results.map((r) => r.verdict);
       const verdictSummary = aborted
         ? "Internal Error"
-        : resolveSubmissionSummaryVerdict(verdicts, { hitBatchCeiling });
+        : resolveSubmissionSummaryVerdict(verdicts, {
+            hitBatchCeiling,
+            expectedTotalTests: request.tests.length,
+          });
 
       return {
         runId: request.runId,
@@ -740,6 +765,10 @@ export class RunnerExecutor {
         params.signal.addEventListener("abort", onAbort, { once: true });
       }
 
+      if (params.signal?.aborted) {
+        throw new Error("Execution aborted");
+      }
+
       await this.docker.startContainer(containerId);
 
       // Start elapsedMs and watchdog strictly AFTER attach + startContainer() finish.
@@ -754,6 +783,8 @@ export class RunnerExecutor {
         containerId,
         params.timeLimitMs + 5_000
       );
+
+      const elapsedMs = Date.now() - startedAt;
 
       if (params.signal?.aborted) {
         throw new Error("Execution aborted");
@@ -778,8 +809,6 @@ export class RunnerExecutor {
         clearTimeout(watchdog);
         watchdog = null;
       }
-
-      const elapsedMs = Date.now() - startedAt;
       const inspectState = await this.docker.inspectContainer(containerId);
       const exitCode = Number.isInteger(inspectState.ExitCode)
         ? inspectState.ExitCode

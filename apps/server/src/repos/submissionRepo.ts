@@ -157,7 +157,7 @@ export class SubmissionRepo {
     }
 
     const query = SubmissionModel.findOneAndUpdate(
-      { _id: submissionId },
+      { _id: submissionId, status: { $ne: "finished" } },
       { $set: setFields },
       { returnDocument: "after" }
     );

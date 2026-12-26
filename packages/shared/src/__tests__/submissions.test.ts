@@ -86,6 +86,20 @@ describe("@pairprep/shared/submissions", () => {
     expect(
       resolveSubmissionSummaryVerdict(["Accepted", "Accepted"], { hitBatchCeiling: true })
     ).toBe("Time Limit");
+    // Fail-closed on empty or incomplete verdicts
+    expect(resolveSubmissionSummaryVerdict([])).toBe("Internal Error");
+    expect(resolveSubmissionSummaryVerdict([], { hitBatchCeiling: true })).toBe(
+      "Time Limit"
+    );
+    expect(resolveSubmissionSummaryVerdict(["Accepted"], { expectedTotalTests: 3 })).toBe(
+      "Internal Error"
+    );
+    expect(
+      resolveSubmissionSummaryVerdict(["Accepted"], {
+        expectedTotalTests: 3,
+        hitBatchCeiling: true,
+      })
+    ).toBe("Time Limit");
   });
 
   it("strictly rejects client-supplied tests, problemId, and isHidden on SubmitRequestBodySchema", () => {

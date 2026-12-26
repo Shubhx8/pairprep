@@ -84,7 +84,7 @@ export const JUDGE_VERDICT_EXPLANATIONS: Readonly<Record<JudgeTestVerdict, strin
  */
 export function resolveSubmissionSummaryVerdict(
   verdicts: readonly JudgeTestVerdict[],
-  options: { hitBatchCeiling?: boolean } = {}
+  options: { hitBatchCeiling?: boolean; expectedTotalTests?: number } = {}
 ): JudgeTestVerdict {
   if (verdicts.includes("Compile Error")) {
     return "Compile Error";
@@ -96,6 +96,13 @@ export function resolveSubmissionSummaryVerdict(
     if (v !== "Accepted") {
       return v;
     }
+  }
+  if (
+    verdicts.length === 0 ||
+    (options.expectedTotalTests !== undefined &&
+      verdicts.length < options.expectedTotalTests)
+  ) {
+    return options.hitBatchCeiling === true ? "Time Limit" : "Internal Error";
   }
   if (options.hitBatchCeiling === true) {
     return "Time Limit";

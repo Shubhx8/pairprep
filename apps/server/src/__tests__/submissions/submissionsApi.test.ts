@@ -452,4 +452,34 @@ describe("T19 Submissions API, INT-5 Isolation & Unified RunQueue", () => {
     expect(await SubmissionModel.countDocuments({ roomId: room.id })).toBe(0);
     expect(emittedToSockets).toHaveLength(0);
   });
+
+  it("does not overwrite Accepted with Internal Error if socket fanout throws after markFinished", async () => {
+    const room = await seedInterviewRoom("live");
+    fakeSockets.push({
+      data: {
+        principal: {
+          type: "user",
+          id: "candidate-1",
+          displayName: "User candidate-1",
+          role: "user",
+          user: {} as never,
+        },
+      },
+      emit: () => {
+        throw new Error("socket emit failure");
+      },
+    });
+
+    const res = await request(app)
+      .post(`/api/v1/rooms/${room.slug}/submit`)
+      .set("x-test-user", "candidate-1")
+      .send({ language: "python", source: "print(1)" });
+
+    expect(res.status).toBe(202);
+    await waitForQueueIdle(queue);
+
+    const saved = await SubmissionModel.findById(res.body.submissionId).lean();
+    expect(saved?.status).toBe("finished");
+    expect(saved?.verdictSummary).toBe("Accepted");
+  });
 });

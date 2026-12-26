@@ -264,7 +264,7 @@ describe("apps/runner unit suite", () => {
         watchdogFired: true,
         exitCode: 137,
         deadlineReached: false,
-        outputCapExceeded: true,
+        outputCapExceeded: false,
         isCompileStep: false,
       })
     ).toBe("Time Limit");
@@ -275,7 +275,18 @@ describe("apps/runner unit suite", () => {
         watchdogFired: false,
         exitCode: 124,
         deadlineReached: false,
-        outputCapExceeded: true,
+        outputCapExceeded: false,
+        isCompileStep: false,
+      })
+    ).toBe("Time Limit");
+
+    expect(
+      resolveStepVerdict({
+        oomKilled: false,
+        watchdogFired: false,
+        exitCode: 137,
+        deadlineReached: true,
+        outputCapExceeded: false,
         isCompileStep: false,
       })
     ).toBe("Time Limit");
@@ -289,7 +300,7 @@ describe("apps/runner unit suite", () => {
         outputCapExceeded: true,
         isCompileStep: false,
       })
-    ).toBe("Time Limit");
+    ).toBe("Output Limit");
 
     // PID-1 SIGKILL (137) without watchdog/deadline/output-cap -> Memory Limit (T19 cgroup v2 race fix)
     expect(
@@ -827,6 +838,55 @@ describe("apps/runner unit suite", () => {
 
     expect(docker.killedContainers).toHaveLength(1);
     expect(docker.removedContainers).toHaveLength(1);
+    expect(executor.activeContainerIds.size).toBe(0);
+  });
+
+  it("returns sanitized static stderr when a per-test container fails (never raw Docker error)", async () => {
+    const docker = new FakeDockerClient();
+    docker.onWait = async () => {
+      throw new Error("docker socket internal detail: /var/run/docker.sock failed");
+    };
+
+    const executor = new RunnerExecutor(docker, { meminfoPath: meminfoFile });
+    const res = await executor.judgeBatch({
+      runId: "judge-docker-err",
+      language: "python",
+      source: "print(1)",
+      timeLimitMs: 1000,
+      tests: [{ index: 0, input: "", expected: "1" }],
+    });
+
+    expect(res.verdictSummary).toBe("Internal Error");
+    expect(res.results).toHaveLength(1);
+    expect(res.results[0]?.verdict).toBe("Internal Error");
+    expect(res.results[0]?.stderr).toBe("Sandbox execution failed; please retry.");
+    expect(res.results[0]?.stderr).not.toContain("docker.sock");
+  });
+
+  it("returns Internal Error cleanly when C++ compile step aborts", async () => {
+    const docker = new FakeDockerClient();
+    const controller = new AbortController();
+    docker.onWait = async () => {
+      controller.abort();
+      return { exitCode: 137, oomKilled: false, frames: [] };
+    };
+
+    const executor = new RunnerExecutor(docker, { meminfoPath: meminfoFile });
+    const res = await executor.judgeBatch(
+      {
+        runId: "judge-cpp-abort",
+        language: "cpp",
+        source: "int main() { return 0; }",
+        timeLimitMs: 1000,
+        tests: [{ index: 0, input: "", expected: "" }],
+      },
+      { signal: controller.signal }
+    );
+
+    expect(res.verdictSummary).toBe("Internal Error");
+    expect(res.passedTests).toBe(0);
+    expect(res.totalTests).toBe(1);
+    expect(res.results).toEqual([]);
     expect(executor.activeContainerIds.size).toBe(0);
   });
 });

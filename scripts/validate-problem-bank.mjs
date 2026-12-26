@@ -139,7 +139,8 @@ async function main() {
 
       if (
         batch.verdictSummary === "Accepted" &&
-        batch.passedTests === sortedTests.length
+        batch.passedTests === sortedTests.length &&
+        batch.results.length === sortedTests.length
       ) {
         passedSolutions++;
         const compileNote =

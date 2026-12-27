@@ -107,4 +107,42 @@ describe("EditorStatusBar", () => {
     expect(screen.getByTestId("status-bar-vim-mode")).toBeInTheDocument();
     expect(screen.queryByRole("status")).toBeNull();
   });
+
+  it("renders Follow pills and polite follow notice without role='status'", () => {
+    const onStop = vi.fn();
+    const onDismiss = vi.fn();
+    render(
+      <EditorStatusBar
+        line={1}
+        column={1}
+        language="python"
+        syncStatus="connected"
+        isSynced={true}
+        presentCount={2}
+        editorSettings={DEFAULT_EDITOR_SETTINGS}
+        followingTargetName="Alice"
+        followerNames={["Sam"]}
+        followNotice="Stopped following Bob"
+        onStopFollowing={onStop}
+        onDismissFollowNotice={onDismiss}
+      />
+    );
+
+    expect(screen.getByTestId("status-bar-following")).toHaveTextContent(
+      "Following Alice"
+    );
+    expect(screen.getByTestId("status-bar-followers")).toHaveTextContent(
+      "Sam is following you"
+    );
+    const notice = screen.getByTestId("follow-notice");
+    expect(notice).toHaveTextContent("Stopped following Bob");
+    expect(notice).toHaveAttribute("aria-live", "polite");
+    expect(screen.queryByRole("status")).toBeNull();
+
+    fireEvent.click(screen.getByTestId("stop-following-button"));
+    expect(onStop).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss follow notice" }));
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
 });

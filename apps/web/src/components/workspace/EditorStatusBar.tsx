@@ -12,6 +12,8 @@ import {
   Palette,
   Sparkles,
   Slash,
+  Eye,
+  X,
 } from "lucide-react";
 import { useUserSettingsContext } from "../../lib/UserSettingsContext.js";
 import { getThemeDisplayLabel, getThemeMeta } from "../../lib/themes.js";
@@ -26,6 +28,11 @@ export interface EditorStatusBarProps {
   editorSettings: UserEditorSettings;
   onUpdateEditorSettings?: (patch: Partial<UserEditorSettings>) => void;
   interviewAutocompleteEnabled?: boolean;
+  followingTargetName?: string | null;
+  followerNames?: readonly string[];
+  followNotice?: string | null;
+  onStopFollowing?: () => void;
+  onDismissFollowNotice?: () => void;
   vimStatusBarRef?: (node: HTMLDivElement | null) => void;
   className?: string;
 }
@@ -48,6 +55,11 @@ export const EditorStatusBar: FC<EditorStatusBarProps> = ({
   editorSettings,
   onUpdateEditorSettings,
   interviewAutocompleteEnabled,
+  followingTargetName,
+  followerNames = [],
+  followNotice,
+  onStopFollowing,
+  onDismissFollowNotice,
   vimStatusBarRef,
   className = "",
 }) => {
@@ -149,6 +161,77 @@ export const EditorStatusBar: FC<EditorStatusBarProps> = ({
               <span>Autocomplete: {interviewAutocompleteEnabled ? "On" : "Off"}</span>
             </span>
           </>
+        )}
+
+        {followingTargetName && (
+          <>
+            <span className="text-border-subtle" aria-hidden="true">
+              |
+            </span>
+            <span
+              data-testid="status-bar-following"
+              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-medium border border-primary/35 bg-primary/10 text-primary transition-colors duration-150 motion-reduce:transition-none"
+            >
+              <Eye className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+              <span>Following {followingTargetName}</span>
+              {onStopFollowing && (
+                <button
+                  type="button"
+                  onClick={onStopFollowing}
+                  data-testid="stop-following-button"
+                  aria-label={`Stop following ${followingTargetName}`}
+                  className="ml-0.5 rounded px-1 py-0 text-[10px] font-semibold hover:bg-primary/20 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  Stop
+                </button>
+              )}
+            </span>
+          </>
+        )}
+
+        {followerNames.length > 0 && (
+          <>
+            <span className="text-border-subtle" aria-hidden="true">
+              |
+            </span>
+            <span
+              data-testid="status-bar-followers"
+              aria-label={
+                followerNames.length === 1
+                  ? `${followerNames[0]} is following you`
+                  : `${followerNames.length} participants are following you`
+              }
+              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-medium border border-primary/25 bg-surface-subtle text-primary transition-colors duration-150 motion-reduce:transition-none"
+            >
+              <Eye className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+              <span>
+                {followerNames.length === 1
+                  ? `${followerNames[0]} is following you`
+                  : `${followerNames.length} following you`}
+              </span>
+            </span>
+          </>
+        )}
+
+        {/* Polite announcement without role="status" so SyncStatusIndicator owns role="status" */}
+        {followNotice && (
+          <span
+            aria-live="polite"
+            data-testid="follow-notice"
+            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-medium border border-border-subtle bg-surface-subtle text-text-secondary transition-colors duration-150 motion-reduce:transition-none"
+          >
+            <span>{followNotice}</span>
+            {onDismissFollowNotice && (
+              <button
+                type="button"
+                onClick={onDismissFollowNotice}
+                aria-label="Dismiss follow notice"
+                className="hover:text-text-primary cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+              >
+                <X className="h-2.5 w-2.5" aria-hidden="true" />
+              </button>
+            )}
+          </span>
         )}
 
         {editorSettings.keymap === "vim" && (

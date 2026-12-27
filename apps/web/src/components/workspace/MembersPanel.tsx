@@ -52,6 +52,9 @@ export interface MembersPanelProps {
   socketStatus?: string;
   typingMemberIds?: ReadonlySet<string>;
   typingMemberNames?: readonly string[];
+  followingMemberId?: string | null;
+  followerMemberIds?: ReadonlySet<string>;
+  onToggleFollow?: (memberId: string, displayName: string) => void;
 }
 
 /**
@@ -80,6 +83,9 @@ export function MembersPanel({
   socketStatus = "connected",
   typingMemberIds,
   typingMemberNames = [],
+  followingMemberId = null,
+  followerMemberIds,
+  onToggleFollow,
 }: MembersPanelProps) {
   const panelRef = useRef<HTMLElement | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
@@ -321,6 +327,91 @@ export function MembersPanel({
 
             const isOwnerViewer = currentMember?.role === "owner";
             const canManage = isOwnerViewer && !isCurrent && m.role !== "owner";
+            const canonicalMemberId = m.memberId;
+            const canFollow =
+              !isCurrent &&
+              memberOnline &&
+              Boolean(canonicalMemberId) &&
+              Boolean(onToggleFollow);
+            const isFollowingThis = Boolean(
+              canonicalMemberId && followingMemberId === canonicalMemberId
+            );
+            const isFollowingMe = Boolean(
+              canonicalMemberId && followerMemberIds?.has(canonicalMemberId)
+            );
+
+            const avatarAndNameInner = (
+              <>
+                <div className="relative shrink-0 flex items-center justify-center">
+                  <div
+                    className="h-8 w-8 rounded-full flex items-center justify-center font-semibold text-xs border border-border-subtle bg-surface-subtle text-text-primary shadow-xs"
+                    style={{
+                      borderColor: `${participantColor}40`,
+                    }}
+                  >
+                    {m.displayName.charAt(0).toUpperCase()}
+                  </div>
+                  <span
+                    role="img"
+                    aria-label={statusLabel}
+                    title={statusLabel}
+                    className={cn(
+                      "absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-surface",
+                      memberOnline ? "bg-success" : "bg-text-subtle/40"
+                    )}
+                  />
+                </div>
+                <div className="flex flex-col min-w-0 justify-center">
+                  <div className="flex items-center gap-1.5 leading-tight">
+                    <span className="truncate font-semibold text-text-primary text-xs">
+                      {m.displayName}
+                    </span>
+                    {isCurrent && (
+                      <span className="text-[10px] text-primary font-mono font-semibold shrink-0">
+                        (You)
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
+                    <span
+                      data-testid={`participant-status-${m.id}`}
+                      className={cn(
+                        "text-[11px] font-medium leading-tight",
+                        memberOnline ? "text-success" : "text-text-subtle"
+                      )}
+                    >
+                      {statusLabel}
+                    </span>
+                    {isFollowingThis && (
+                      <span
+                        data-testid={`participant-following-badge-${m.id}`}
+                        className="inline-flex items-center gap-0.5 rounded px-1 py-0.5 text-[10px] font-medium bg-primary/15 text-primary border border-primary/30 leading-none"
+                      >
+                        <Eye className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                        <span>Following</span>
+                      </span>
+                    )}
+                    {isFollowingMe && (
+                      <span
+                        data-testid={`participant-follower-badge-${m.id}`}
+                        className="inline-flex items-center gap-0.5 rounded px-1 py-0.5 text-[10px] font-medium bg-surface-subtle text-primary border border-primary/25 leading-none"
+                      >
+                        <Eye className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                        <span>Following you</span>
+                      </span>
+                    )}
+                  </div>
+                  {isTypingRow && (
+                    <span
+                      data-testid={`participant-typing-${m.id}`}
+                      className="text-[10px] font-medium text-primary leading-tight mt-0.5"
+                    >
+                      Typing…
+                    </span>
+                  )}
+                </div>
+              </>
+            );
 
             return (
               <div
@@ -328,57 +419,32 @@ export function MembersPanel({
                 data-testid={`participant-${m.id}`}
                 className="flex items-center justify-between p-2.5 rounded-xl bg-surface-hover/20 hover:bg-surface-hover/40 border border-border-subtle/40 hover:border-border-subtle transition-colors duration-150 group"
               >
-                {/* Left: Avatar & Info Stack (Name + Online status beneath) */}
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="relative shrink-0 flex items-center justify-center">
-                    <div
-                      className="h-8 w-8 rounded-full flex items-center justify-center font-semibold text-xs border border-border-subtle bg-surface-subtle text-text-primary shadow-xs"
-                      style={{
-                        borderColor: `${participantColor}40`,
-                      }}
-                    >
-                      {m.displayName.charAt(0).toUpperCase()}
-                    </div>
-                    <span
-                      role="img"
-                      aria-label={statusLabel}
-                      title={statusLabel}
-                      className={cn(
-                        "absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-surface",
-                        memberOnline ? "bg-success" : "bg-text-subtle/40"
-                      )}
-                    />
-                  </div>
-                  <div className="flex flex-col min-w-0 justify-center">
-                    <div className="flex items-center gap-1.5 leading-tight">
-                      <span className="truncate font-semibold text-text-primary text-xs">
-                        {m.displayName}
-                      </span>
-                      {isCurrent && (
-                        <span className="text-[10px] text-primary font-mono font-semibold shrink-0">
-                          (You)
-                        </span>
-                      )}
-                    </div>
-                    <span
-                      data-testid={`participant-status-${m.id}`}
-                      className={cn(
-                        "text-[11px] font-medium leading-tight mt-0.5",
-                        memberOnline ? "text-success" : "text-text-subtle"
-                      )}
-                    >
-                      {statusLabel}
-                    </span>
-                    {isTypingRow && (
-                      <span
-                        data-testid={`participant-typing-${m.id}`}
-                        className="text-[10px] font-medium text-primary leading-tight mt-0.5"
-                      >
-                        Typing…
-                      </span>
+                {/* Left: Semantic Follow button on avatar+name block (FM-1) when peer is online */}
+                {canFollow ? (
+                  <button
+                    type="button"
+                    aria-pressed={isFollowingThis}
+                    title={
+                      isFollowingThis
+                        ? `Following ${m.displayName} (click to stop)`
+                        : `Click to follow ${m.displayName}`
+                    }
+                    data-testid={`follow-member-${m.id}`}
+                    onClick={() => onToggleFollow?.(canonicalMemberId!, m.displayName)}
+                    className={cn(
+                      "flex items-center gap-3 min-w-0 flex-1 text-left rounded-lg -m-1 p-1 transition-colors duration-150 motion-reduce:transition-none cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      isFollowingThis
+                        ? "bg-primary/10 hover:bg-primary/15"
+                        : "hover:bg-surface-hover/60"
                     )}
+                  >
+                    {avatarAndNameInner}
+                  </button>
+                ) : (
+                  <div className="flex items-center gap-3 min-w-0">
+                    {avatarAndNameInner}
                   </div>
-                </div>
+                )}
 
                 {/* Right: Role Dropdown + Three-dot Menu */}
                 <div className="flex items-center gap-1.5 shrink-0 ml-2">

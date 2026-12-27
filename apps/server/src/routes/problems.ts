@@ -1,5 +1,6 @@
 import { Router, Request, Response, NextFunction } from "express";
 import { rateLimit, ipKeyGenerator } from "express-rate-limit";
+import { z } from "zod";
 import {
   CreateCustomProblemRequestSchema,
   PROBLEM_CONSTRAINTS_MAX_BYTES,
@@ -10,14 +11,42 @@ import {
   PROBLEM_STARTER_CODE_MAX_BYTES,
   PROBLEM_STATEMENT_MAX_BYTES,
   PROBLEM_TEST_FIELD_MAX_BYTES,
+  ProblemCatalogResponseSchema,
+  ProblemDifficultySchema,
+  ProblemFacetsResponseSchema,
   ProblemListQuerySchema,
   ProblemListResponseSchema,
+  ProblemTopicSchema,
+  ProblemTrackSchema,
+  ProblemVisibilityFilterSchema,
   toProblemDetailDto,
   toProblemSummaryDto,
 } from "@pairprep/shared/problems";
 import { requireUser } from "../middleware/identity.js";
+import { SubmissionModel } from "../models/submissions.js";
 import { problemRepo } from "../repos/problemRepo.js";
 import { problemTestRepo } from "../repos/problemTestRepo.js";
+import { userRepo } from "../repos/userRepo.js";
+
+const CatalogFacetsQuerySchema = z
+  .object({
+    visibility: ProblemVisibilityFilterSchema.default("all"),
+    track: ProblemTrackSchema.optional(),
+  })
+  .strict();
+
+const RandomProblemQuerySchema = z
+  .object({
+    visibility: ProblemVisibilityFilterSchema.default("all"),
+    track: ProblemTrackSchema.optional(),
+    difficulty: ProblemDifficultySchema.optional(),
+    topic: ProblemTopicSchema.optional(),
+    excludeSolved: z
+      .enum(["true", "false"])
+      .default("true")
+      .transform((v) => v === "true"),
+  })
+  .strict();
 
 /**
  * PRD §7.2 (PB-1, PB-2, PB-4), §13.1, T18 & T21: Problem bank & custom problem API.
@@ -131,6 +160,148 @@ problemsRouter.get("/", async (req: Request, res: Response, next: NextFunction) 
       setNoStore(res);
     }
     res.json(payload);
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * GET /api/v1/problems/catalog
+ * Lightweight summary catalog (<= 250 readable rows, zero heavy fields, no-store).
+ * Registered BEFORE /:idOrSlug so "catalog" is never parsed as a slug.
+ */
+problemsRouter.get(
+  "/catalog",
+  async (req: Request, res: Response, next: NextFunction) => {
+    setNoStore(res);
+    const parseResult = CatalogFacetsQuerySchema.safeParse(req.query);
+    if (!parseResult.success) {
+      res.status(400).json({
+        error: {
+          code: "VALIDATION_ERROR",
+          message: parseResult.error.issues.map((i) => i.message).join("; "),
+          requestId: getRequestId(req, res),
+        },
+      });
+      return;
+    }
+
+    try {
+      const items = await problemRepo.getCatalog(parseResult.data, req.principal!.id);
+      res.json(ProblemCatalogResponseSchema.parse({ items }));
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+/**
+ * GET /api/v1/problems/facets
+ * Scope-intersected solved/saved/difficulty/category/topic counts (no-store).
+ * Registered BEFORE /:idOrSlug so "facets" is never parsed as a slug.
+ */
+problemsRouter.get("/facets", async (req: Request, res: Response, next: NextFunction) => {
+  setNoStore(res);
+  const parseResult = CatalogFacetsQuerySchema.safeParse(req.query);
+  if (!parseResult.success) {
+    res.status(400).json({
+      error: {
+        code: "VALIDATION_ERROR",
+        message: parseResult.error.issues.map((i) => i.message).join("; "),
+        requestId: getRequestId(req, res),
+      },
+    });
+    return;
+  }
+
+  const userId = req.principal!.id;
+  try {
+    const [solvedRaw, savedIds] = await Promise.all([
+      SubmissionModel.distinct("problemId", {
+        userId,
+        verdictSummary: "Accepted",
+      }).exec(),
+      userRepo.getSavedProblemIds(userId),
+    ]);
+    const facets = await problemRepo.getProblemFacets(
+      parseResult.data,
+      userId,
+      solvedRaw.map((id) => String(id)),
+      savedIds
+    );
+    res.json(ProblemFacetsResponseSchema.parse(facets));
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * GET /api/v1/problems/random
+ * Returns a single random readable problem matching optional filters ($sample, no-store).
+ * Registered BEFORE /:idOrSlug so "random" is never parsed as a slug.
+ */
+problemsRouter.get("/random", async (req: Request, res: Response, next: NextFunction) => {
+  setNoStore(res);
+  const parseResult = RandomProblemQuerySchema.safeParse(req.query);
+  if (!parseResult.success) {
+    res.status(400).json({
+      error: {
+        code: "VALIDATION_ERROR",
+        message: parseResult.error.issues.map((i) => i.message).join("; "),
+        requestId: getRequestId(req, res),
+      },
+    });
+    return;
+  }
+
+  const userId = req.principal!.id;
+  const q = parseResult.data;
+  try {
+    const excludeIds = q.excludeSolved
+      ? (
+          await SubmissionModel.distinct("problemId", {
+            userId,
+            verdictSummary: "Accepted",
+          }).exec()
+        ).map((id) => String(id))
+      : undefined;
+
+    let pick = await problemRepo.findRandomReadable(
+      {
+        visibility: q.visibility,
+        track: q.track,
+        difficulty: q.difficulty,
+        topic: q.topic,
+        excludeIds,
+      },
+      userId
+    );
+
+    // Fallback to including solved problems if user solved the entire filtered pool
+    if (!pick && q.excludeSolved) {
+      pick = await problemRepo.findRandomReadable(
+        {
+          visibility: q.visibility,
+          track: q.track,
+          difficulty: q.difficulty,
+          topic: q.topic,
+        },
+        userId
+      );
+    }
+
+    if (!pick) {
+      res.status(404).json({
+        error: {
+          code: "PROBLEM_NOT_FOUND",
+          message: "No matching problem found",
+          requestId: getRequestId(req, res),
+        },
+      });
+      return;
+    }
+
+    res.json(toProblemSummaryDto(pick));
   } catch (err) {
     next(err);
   }

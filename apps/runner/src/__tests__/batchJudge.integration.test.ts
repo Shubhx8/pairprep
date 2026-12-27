@@ -177,4 +177,86 @@ public:
     expect(res.results[1]!.stderr).toMatch(/cycle/i);
     expect(res.results[2]!.verdict).toBe("Runtime Error");
   }, 30_000);
+
+  it("supports string[][] return with unordered_nested_array across Python, C++20 -O1, and JS", async () => {
+    if (!dockerAvailable) return;
+    const inputJson = '[["eat","tea","tan","ate","nat","bat"]]';
+    const expectedJson = '[["bat"],["nat","tan"],["ate","eat","tea"]]';
+
+    const cases = [
+      {
+        language: "python" as const,
+        source: `class Solution:
+    def groupAnagrams(self, strs: List[str]) -> List[List[str]]:
+        groups = {}
+        for s in strs:
+            k = "".join(sorted(s))
+            groups.setdefault(k, []).append(s)
+        return list(groups.values())
+`,
+      },
+      {
+        language: "cpp" as const,
+        source: `class Solution {
+public:
+    vector<vector<string>> groupAnagrams(vector<string>& strs) {
+        unordered_map<string, vector<string>> m;
+        for (const auto& s : strs) {
+            string k = s;
+            sort(k.begin(), k.end());
+            m[k].push_back(s);
+        }
+        vector<vector<string>> out;
+        for (auto& kv : m) out.push_back(move(kv.second));
+        return out;
+    }
+};`,
+      },
+      {
+        language: "javascript" as const,
+        source: `var groupAnagrams = function(strs) {
+  const m = new Map();
+  for (const s of strs) {
+    const k = s.split("").sort().join("");
+    if (!m.has(k)) m.set(k, []);
+    m.get(k).push(s);
+  }
+  return Array.from(m.values());
+};`,
+      },
+    ];
+
+    for (const c of cases) {
+      const nonce = crypto.randomBytes(16).toString("hex");
+      const driver = buildFunctionDriver({
+        language: c.language,
+        source: c.source,
+        entrypoint: "groupAnagrams",
+        paramMeta: [{ name: "strs", type: "string[]" }],
+        returnType: "string[][]",
+        nonce,
+      });
+
+      const res = await executor.judgeBatch({
+        runId: `t22b1_strmat_${c.language}`,
+        language: c.language,
+        source: "placeholder",
+        batchMode: "single_container",
+        wrappedSource: driver.wrappedSource,
+        driverNonce: nonce,
+        compareMode: "unordered_nested_array",
+        userLineOffset: driver.userLineOffset,
+        userEndLine: driver.userEndLine,
+        stopOnFirstFatal: true,
+        batchWallTimeMs: 20_000,
+        tests: [
+          { index: 0, timeLimitMs: 2000, input: inputJson, expected: expectedJson },
+          { index: 1, timeLimitMs: 2000, input: '[[""]]', expected: '[[""]]' },
+        ],
+      });
+
+      expect(res.verdictSummary, `failed for ${c.language}`).toBe("Accepted");
+      expect(res.passedTests).toBe(2);
+    }
+  }, 60_000);
 });

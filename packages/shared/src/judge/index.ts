@@ -16,6 +16,7 @@ export type JudgeParamValueType =
   | "string"
   | "int[]"
   | "string[]"
+  | "string[][]"
   | "int[][]"
   | "char[][]"
   | "ListNode"
@@ -174,6 +175,10 @@ export function isValidJudgeValue(value: unknown, type: JudgeValueType): boolean
       return Array.isArray(value) && value.every((v) => isValidJudgeValue(v, "int"));
     case "string[]":
       return Array.isArray(value) && value.every((v) => typeof v === "string");
+    case "string[][]":
+      return (
+        Array.isArray(value) && value.every((row) => isValidJudgeValue(row, "string[]"))
+      );
     case "int[][]":
       return (
         Array.isArray(value) && value.every((row) => isValidJudgeValue(row, "int[]"))

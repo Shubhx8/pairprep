@@ -24,6 +24,9 @@ export interface IProblem extends Document {
   constraintsMd: string;
   difficulty: ProblemDifficulty;
   topics: string[];
+  category?: string;
+  tracks?: string[];
+  roadmapOrder?: number;
   samples: ProblemSample[];
   starterCode: ProblemStarterCode;
   executionMode: ExecutionMode;
@@ -73,6 +76,7 @@ const ParamMetaSubSchema = new Schema<ProblemParamMeta>(
         "string",
         "int[]",
         "string[]",
+        "string[][]",
         "int[][]",
         "char[][]",
         "ListNode",
@@ -96,6 +100,9 @@ const ProblemSchema = new Schema<IProblem>(
       required: true,
     },
     topics: { type: [String], required: true, default: [] },
+    category: { type: String, trim: true, maxlength: 48 },
+    tracks: { type: [String], default: undefined },
+    roadmapOrder: { type: Number, min: 1, max: 10_000 },
     samples: { type: [SampleSubSchema], required: true, default: [] },
     starterCode: { type: StarterCodeSubSchema, required: true },
     executionMode: {
@@ -116,6 +123,7 @@ const ProblemSchema = new Schema<IProblem>(
         "string",
         "int[]",
         "string[]",
+        "string[][]",
         "int[][]",
         "char[][]",
         "ListNode",
@@ -148,6 +156,7 @@ const ProblemSchema = new Schema<IProblem>(
 ProblemSchema.index({ slug: 1 }, { unique: true });
 ProblemSchema.index({ visibility: 1, difficulty: 1, _id: 1 });
 ProblemSchema.index({ topics: 1 });
+ProblemSchema.index({ tracks: 1, category: 1, roadmapOrder: 1 });
 ProblemSchema.index({ ownerId: 1, createdAt: -1 });
 
 export const ProblemModel: Model<IProblem> =

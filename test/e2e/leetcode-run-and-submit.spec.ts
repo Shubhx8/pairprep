@@ -120,6 +120,9 @@ test.describe("T22a LeetCode Function-Mode Run Samples & Batch Submit", () => {
       title: string;
       difficulty: string;
       topics: string[];
+      category?: string;
+      tracks?: string[];
+      roadmapOrder?: number;
       source: string;
       license: string;
       statementMd: string;
@@ -154,6 +157,11 @@ test.describe("T22a LeetCode Function-Mode Run Samples & Batch Submit", () => {
           title: problemJson.title,
           difficulty: problemJson.difficulty,
           topics: problemJson.topics,
+          ...(problemJson.category ? { category: problemJson.category } : {}),
+          ...(problemJson.tracks ? { tracks: problemJson.tracks } : {}),
+          ...(problemJson.roadmapOrder !== undefined
+            ? { roadmapOrder: problemJson.roadmapOrder }
+            : {}),
           source: problemJson.source,
           license: problemJson.license,
           statementMd: problemJson.statementMd,

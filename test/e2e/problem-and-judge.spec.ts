@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import mongoose from "mongoose";
 import {
   checkE2EDatabaseAvailable,
   seedE2EUserAndSession,
@@ -116,6 +117,75 @@ test.describe("T21 3-Column Problem Hub, Streak Calendar, PB-4, INT-5 UI & Mobil
     const urlObj = new URL(appBase);
     const stubRunner = await startStubJudgeServer();
 
+    // Ensure pilot-two-sum exists with category/tracks/roadmapOrder regardless of spec order
+    const mongoUri =
+      process.env["MONGODB_URI"] || "mongodb://127.0.0.1:27017/pairprep_e2e";
+    await mongoose.connect(mongoUri);
+    try {
+      const pilotJson = JSON.parse(
+        fs.readFileSync(path.resolve("content/problems/bank/pilot-two-sum.json"), "utf8")
+      ) as {
+        slug: string;
+        title: string;
+        difficulty: string;
+        topics: string[];
+        category?: string;
+        tracks?: string[];
+        roadmapOrder?: number;
+        source: string;
+        license: string;
+        statementMd: string;
+        constraintsMd: string;
+        executionMode: string;
+        entrypoint: string;
+        paramMeta: Array<{ name: string; type: string }>;
+        returnType: string;
+        compareMode: string;
+        samples: Array<{ input: string; expected: string; explanation?: string }>;
+        starterCode: { python: string; cpp: string; javascript: string };
+        tests: Array<{
+          order: number;
+          input: string;
+          expected: string;
+          isHidden: boolean;
+          timeLimitMs: number;
+        }>;
+      };
+      await mongoose.connection.db!.collection("problems").updateOne(
+        { slug: pilotJson.slug },
+        {
+          $set: {
+            title: pilotJson.title,
+            difficulty: pilotJson.difficulty,
+            topics: pilotJson.topics,
+            ...(pilotJson.category ? { category: pilotJson.category } : {}),
+            ...(pilotJson.tracks ? { tracks: pilotJson.tracks } : {}),
+            ...(pilotJson.roadmapOrder !== undefined
+              ? { roadmapOrder: pilotJson.roadmapOrder }
+              : {}),
+            source: pilotJson.source,
+            license: pilotJson.license,
+            statementMd: pilotJson.statementMd,
+            constraintsMd: pilotJson.constraintsMd,
+            executionMode: pilotJson.executionMode,
+            entrypoint: pilotJson.entrypoint,
+            paramMeta: pilotJson.paramMeta,
+            returnType: pilotJson.returnType,
+            compareMode: pilotJson.compareMode,
+            samples: pilotJson.samples,
+            starterCode: pilotJson.starterCode,
+            ownerId: null,
+            visibility: "bank",
+            testCount: pilotJson.tests.length,
+            hiddenTestCount: pilotJson.tests.filter((t) => t.isHidden).length,
+          },
+        },
+        { upsert: true }
+      );
+    } finally {
+      await mongoose.disconnect();
+    }
+
     const seed = await seedE2EUserAndSession({
       displayName: "Interviewer T21",
       email: `int.t21.${Date.now()}.${Math.floor(Math.random() * 10000)}@pairprep.com`,
@@ -186,9 +256,42 @@ test.describe("T21 3-Column Problem Hub, Streak Calendar, PB-4, INT-5 UI & Mobil
       // 1. Authenticated / redirects to /problems with zero Monaco chunks
       await hostPage.goto(`${appBase}/`);
       await hostPage.waitForURL(/\/problems/, { timeout: 15_000 });
-      await expect(hostPage.getByRole("heading", { name: "Problems" })).toBeVisible();
+      await expect(
+        hostPage.getByRole("heading", { name: /Problems|PairPrep 150|Blind 75/ })
+      ).toBeVisible();
+      await expect(hostPage.getByTestId("track-progress-card")).toBeVisible();
+      await expect(hostPage.getByTestId("progress-donut-solved")).toBeVisible();
       await expect(hostPage.getByTestId("streak-calendar-card")).toBeVisible();
       expect(monacoChunksOnProblems).toEqual([]);
+
+      // Toggle a category accordion collapse/expand cleanly
+      const arraysToggle = hostPage.getByTestId("category-toggle-arrays-hashing");
+      await expect(arraysToggle).toBeVisible();
+      await expect(arraysToggle).toHaveAttribute("aria-expanded", "true");
+      await arraysToggle.click();
+      await expect(arraysToggle).toHaveAttribute("aria-expanded", "false");
+      await arraysToggle.click();
+      await expect(arraysToggle).toHaveAttribute("aria-expanded", "true");
+
+      // Bookmark persistence across reload
+      const saveBtn = hostPage.getByTestId("save-problem-pilot-two-sum");
+      await expect(saveBtn).toBeVisible();
+      await saveBtn.click();
+      await expect(saveBtn).toHaveAttribute("aria-pressed", "true");
+      await expect(hostPage.getByTestId("problems-saved-counter")).toHaveText("1");
+      await hostPage.reload();
+      await expect(hostPage.getByTestId("save-problem-pilot-two-sum")).toHaveAttribute(
+        "aria-pressed",
+        "true"
+      );
+      await hostPage.getByTestId("track-pill-saved").click();
+      await expect(hostPage.getByTestId("problem-row-pilot-two-sum")).toBeVisible();
+      await hostPage.getByTestId("track-pill-all").click();
+      await hostPage.getByTestId("save-problem-pilot-two-sum").click();
+      await expect(hostPage.getByTestId("save-problem-pilot-two-sum")).toHaveAttribute(
+        "aria-pressed",
+        "false"
+      );
 
       // Capture /problems desktop screenshot + axe check
       await saveShot(hostPage, "t21-problems-1440.png");
@@ -253,6 +356,17 @@ test.describe("T21 3-Column Problem Hub, Streak Calendar, PB-4, INT-5 UI & Mobil
       );
       await expect(hostPage.getByTestId("problem-hidden-note")).toContainText(
         "1 hidden test case"
+      );
+
+      // Verify /dashboard hydrates attached problem title via GET /rooms problemMeta
+      await hostPage.goto(`${appBase}/dashboard`);
+      await expect(hostPage.getByText("T21 Canary Secret Check")).toBeVisible({
+        timeout: 10_000,
+      });
+      await hostPage.goto(`${appBase}/r/${createdRoomSlug}`);
+      await expect(hostPage.getByTestId("problem-panel-title")).toHaveText(
+        "T21 Canary Secret Check",
+        { timeout: 10_000 }
       );
 
       // 4. Guest candidate joins, views private PB-4 problem via GET /rooms/:slug/problem

@@ -2,12 +2,14 @@ import { useState, useEffect, useCallback, useMemo, type ReactNode } from "react
 import { Link, useLocation } from "react-router-dom";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import {
+  Bookmark,
   BookOpen,
   ChevronsLeft,
   ChevronsRight,
   Command,
   Flame,
   FolderKanban,
+  Layers,
   LogOut,
   Menu,
   Plus,
@@ -18,6 +20,7 @@ import {
   FilePlus2,
   Library,
   Sparkles,
+  Target,
 } from "lucide-react";
 import { useAuth } from "../../lib/authContext.js";
 import { useUserSettingsContext } from "../../lib/UserSettingsContext.js";
@@ -29,6 +32,8 @@ import { cn } from "../../lib/utils.js";
 
 const SIDEBAR_STORAGE_KEY = "pairprep:sidebar-collapsed";
 
+export type SidebarTrackView = "pairprep-150" | "blind-75" | "all" | "custom" | "saved";
+
 export interface AuthenticatedShellProps {
   children: ReactNode;
   rightRail?: ReactNode;
@@ -37,8 +42,8 @@ export interface AuthenticatedShellProps {
   onStreakClick?: () => void;
   onNewRoom: () => void;
   onOpenCustomProblem?: () => void;
-  activeQuickView?: "all" | "bank" | "mine";
-  onQuickViewChange?: (view: "all" | "bank" | "mine") => void;
+  activeTrackView?: SidebarTrackView;
+  onTrackViewChange?: (view: SidebarTrackView) => void;
 }
 
 /**
@@ -53,8 +58,8 @@ export function AuthenticatedShell({
   onStreakClick,
   onNewRoom,
   onOpenCustomProblem,
-  activeQuickView,
-  onQuickViewChange,
+  activeTrackView,
+  onTrackViewChange,
 }: AuthenticatedShellProps) {
   const { user, logout } = useAuth();
   const { openSettings } = useUserSettingsContext();
@@ -91,13 +96,21 @@ export function AuthenticatedShell({
   const isProblemsRoute = location.pathname.startsWith("/problems");
   const isSessionsRoute = location.pathname.startsWith("/dashboard");
 
-  const resolvedQuickView = useMemo(() => {
-    if (activeQuickView) return activeQuickView;
+  const resolvedTrackView = useMemo<SidebarTrackView>(() => {
+    if (activeTrackView) return activeTrackView;
     const params = new URLSearchParams(location.search);
-    const v = params.get("visibility");
-    if (v === "bank" || v === "mine") return v;
+    const t = params.get("track");
+    if (
+      t === "pairprep-150" ||
+      t === "blind-75" ||
+      t === "all" ||
+      t === "custom" ||
+      t === "saved"
+    ) {
+      return t;
+    }
     return "all";
-  }, [activeQuickView, location.search]);
+  }, [activeTrackView, location.search]);
 
   const navItemClass = (active: boolean, compact: boolean) =>
     cn(
@@ -172,7 +185,7 @@ export function AuthenticatedShell({
         </div>
       )}
 
-      {/* Primary Nav */}
+      {/* Primary Nav ("Menu") */}
       <nav
         aria-label="Workspace navigation"
         className="flex-1 overflow-y-auto overscroll-contain px-2.5 py-3 space-y-5"
@@ -180,98 +193,91 @@ export function AuthenticatedShell({
         <div className="space-y-1">
           {!compact && (
             <p className="px-2.5 pb-1 text-[11px] font-medium uppercase tracking-[0.08em] text-text-subtle">
-              Workspace
+              Tracks
             </p>
           )}
-          <Link
-            to="/problems"
-            aria-current={isProblemsRoute ? "page" : undefined}
-            title="Problems"
-            data-testid="nav-problems"
-            onClick={() => {
-              onQuickViewChange?.("all");
-              onCloseMobile?.();
-            }}
-            className={navItemClass(isProblemsRoute, compact)}
-          >
-            <BookOpen className="h-4 w-4 shrink-0" aria-hidden="true" />
-            {!compact && <span>Problems</span>}
-          </Link>
-          <Link
-            to="/dashboard"
-            aria-current={isSessionsRoute ? "page" : undefined}
-            title="Sessions"
-            data-testid="nav-sessions"
-            onClick={onCloseMobile}
-            className={navItemClass(isSessionsRoute, compact)}
-          >
-            <FolderKanban className="h-4 w-4 shrink-0" aria-hidden="true" />
-            {!compact && <span>Sessions</span>}
-          </Link>
+          {(
+            [
+              { id: "pairprep-150", label: "PairPrep 150", Icon: Layers },
+              { id: "blind-75", label: "Blind 75", Icon: Target },
+              { id: "all", label: "All Problems", Icon: Library },
+            ] as const
+          ).map(({ id, label, Icon }) => {
+            const active = isProblemsRoute && resolvedTrackView === id;
+            return onTrackViewChange && isProblemsRoute ? (
+              <button
+                key={id}
+                type="button"
+                title={label}
+                data-testid={`nav-track-${id}`}
+                onClick={() => {
+                  onTrackViewChange(id);
+                  onCloseMobile?.();
+                }}
+                className={navItemClass(active, compact)}
+              >
+                <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                {!compact && <span className="truncate">{label}</span>}
+              </button>
+            ) : (
+              <Link
+                key={id}
+                to={`/problems?track=${id}`}
+                title={label}
+                data-testid={`nav-track-${id}`}
+                onClick={onCloseMobile}
+                className={navItemClass(active, compact)}
+              >
+                <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                {!compact && <span className="truncate">{label}</span>}
+              </Link>
+            );
+          })}
         </div>
 
-        {/* Quick Views */}
+        {/* Personal Library */}
         <div className="pt-3 border-t border-border-subtle space-y-1">
           {!compact && (
             <p className="px-2.5 pb-1 text-[11px] font-medium uppercase tracking-[0.08em] text-text-subtle">
               Library
             </p>
           )}
-          {onQuickViewChange && isProblemsRoute ? (
-            <>
+          {(
+            [
+              { id: "custom", label: "Custom Problems", Icon: Sparkles },
+              { id: "saved", label: "Saved", Icon: Bookmark },
+            ] as const
+          ).map(({ id, label, Icon }) => {
+            const active = isProblemsRoute && resolvedTrackView === id;
+            return onTrackViewChange && isProblemsRoute ? (
               <button
+                key={id}
                 type="button"
-                title="Curated Bank"
+                title={label}
+                data-testid={`nav-track-${id}`}
                 onClick={() => {
-                  onQuickViewChange("bank");
+                  onTrackViewChange(id);
                   onCloseMobile?.();
                 }}
-                className={navItemClass(
-                  isProblemsRoute && resolvedQuickView === "bank",
-                  compact
-                )}
+                className={navItemClass(active, compact)}
               >
-                <Library className="h-4 w-4 shrink-0" aria-hidden="true" />
-                {!compact && <span>Curated Bank</span>}
+                <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                {!compact && <span className="truncate">{label}</span>}
               </button>
-              <button
-                type="button"
-                title="My Problems"
-                onClick={() => {
-                  onQuickViewChange("mine");
-                  onCloseMobile?.();
-                }}
-                className={navItemClass(
-                  isProblemsRoute && resolvedQuickView === "mine",
-                  compact
-                )}
-              >
-                <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
-                {!compact && <span>My Problems</span>}
-              </button>
-            </>
-          ) : (
-            <>
+            ) : (
               <Link
-                to="/problems?visibility=bank"
-                title="Curated Bank"
+                key={id}
+                to={`/problems?track=${id}`}
+                title={label}
+                data-testid={`nav-track-${id}`}
                 onClick={onCloseMobile}
-                className={navItemClass(false, compact)}
+                className={navItemClass(active, compact)}
               >
-                <Library className="h-4 w-4 shrink-0" aria-hidden="true" />
-                {!compact && <span>Curated Bank</span>}
+                <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                {!compact && <span className="truncate">{label}</span>}
               </Link>
-              <Link
-                to="/problems?visibility=mine"
-                title="My Problems"
-                onClick={onCloseMobile}
-                className={navItemClass(false, compact)}
-              >
-                <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
-                {!compact && <span>My Problems</span>}
-              </Link>
-            </>
-          )}
+            );
+          })}
 
           {onOpenCustomProblem && (
             <button
@@ -285,9 +291,40 @@ export function AuthenticatedShell({
               className={navItemClass(false, compact)}
             >
               <FilePlus2 className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-              {!compact && <span className="truncate">Custom Problem</span>}
+              {!compact && <span className="truncate">New Custom</span>}
             </button>
           )}
+        </div>
+
+        {/* Workspace */}
+        <div className="pt-3 border-t border-border-subtle space-y-1">
+          {!compact && (
+            <p className="px-2.5 pb-1 text-[11px] font-medium uppercase tracking-[0.08em] text-text-subtle">
+              Workspace
+            </p>
+          )}
+          <Link
+            to="/problems"
+            aria-current={isProblemsRoute ? "page" : undefined}
+            title="Problems"
+            data-testid="nav-problems"
+            onClick={onCloseMobile}
+            className={navItemClass(isProblemsRoute, compact)}
+          >
+            <BookOpen className="h-4 w-4 shrink-0" aria-hidden="true" />
+            {!compact && <span>Problems</span>}
+          </Link>
+          <Link
+            to="/dashboard"
+            aria-current={isSessionsRoute ? "page" : undefined}
+            title="My Rooms"
+            data-testid="nav-sessions"
+            onClick={onCloseMobile}
+            className={navItemClass(isSessionsRoute, compact)}
+          >
+            <FolderKanban className="h-4 w-4 shrink-0" aria-hidden="true" />
+            {!compact && <span>My Rooms</span>}
+          </Link>
         </div>
       </nav>
 

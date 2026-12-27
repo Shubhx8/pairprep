@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { Lock, Search, Plus } from "lucide-react";
 import type { ProblemSummaryDto } from "@pairprep/shared/problems";
 import { problemApi, ApiClientError } from "../../lib/apiClient.js";
@@ -18,6 +18,8 @@ const DIFFICULTY_CLASS: Record<ProblemSummaryDto["difficulty"], string> = {
   hard: "border-destructive/35 bg-destructive/12 text-destructive-text",
 };
 
+const PAGE_LIMIT = 20;
+
 export interface ProblemPickerModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -27,8 +29,8 @@ export interface ProblemPickerModalProps {
 }
 
 /**
- * Lazy-loaded in-room problem picker modal allowing room owners/interviewers
- * to attach, swap, or detach a bank or private custom problem while room is open.
+ * Lazy-loaded in-room problem picker modal with debounced server search,
+ * difficulty filtering, and cursor pagination ("Load more") for 150+ problems.
  */
 export function ProblemPickerModal({
   open,
@@ -38,50 +40,56 @@ export function ProblemPickerModal({
   onCreateCustom,
 }: ProblemPickerModalProps) {
   const [items, setItems] = useState<ProblemSummaryDto[]>([]);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [difficulty, setDifficulty] = useState<"" | "easy" | "medium" | "hard">("");
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const reqIdRef = useRef(0);
 
   useEffect(() => {
-    if (!open) return;
-    let cancelled = false;
-    setIsLoading(true);
-    setError(null);
-    problemApi
-      .list({ visibility: "all", limit: 50 })
-      .then((res) => {
-        if (!cancelled) setItems(res.items);
-      })
-      .catch((err) => {
-        if (cancelled) return;
+    const timer = setTimeout(() => setDebouncedSearch(search.trim()), 200);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  const fetchPage = useCallback(
+    async (cursor?: string) => {
+      const reqId = ++reqIdRef.current;
+      if (cursor) setIsLoadingMore(true);
+      else setIsLoading(true);
+      setError(null);
+      try {
+        const res = await problemApi.list({
+          visibility: "all",
+          limit: PAGE_LIMIT,
+          ...(difficulty ? { difficulty } : {}),
+          ...(debouncedSearch ? { q: debouncedSearch } : {}),
+          ...(cursor ? { cursor } : {}),
+        });
+        if (reqId !== reqIdRef.current) return;
+        setItems((prev) => (cursor ? [...prev, ...res.items] : res.items));
+        setNextCursor(res.nextCursor);
+      } catch (err) {
+        if (reqId !== reqIdRef.current) return;
         setError(
           err instanceof ApiClientError ? err.message : "Failed to load problems."
         );
-      })
-      .finally(() => {
-        if (!cancelled) setIsLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [open]);
-
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return items.filter((p) => {
-      if (difficulty && p.difficulty !== difficulty) return false;
-      if (
-        q &&
-        !p.title.toLowerCase().includes(q) &&
-        !p.slug.toLowerCase().includes(q) &&
-        !p.topics.some((t) => t.toLowerCase().includes(q))
-      ) {
-        return false;
+      } finally {
+        if (reqId === reqIdRef.current) {
+          setIsLoading(false);
+          setIsLoadingMore(false);
+        }
       }
-      return true;
-    });
-  }, [items, difficulty, search]);
+    },
+    [difficulty, debouncedSearch]
+  );
+
+  useEffect(() => {
+    if (!open) return;
+    void fetchPage();
+  }, [open, fetchPage]);
 
   return (
     <Modal open={open} onOpenChange={onOpenChange}>
@@ -110,6 +118,7 @@ export function ProblemPickerModal({
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search title or topic..."
                 aria-label="Search problems"
+                data-testid="picker-search-input"
                 className="h-9 w-full rounded-lg border border-border-input bg-canvas pl-8 pr-3 text-xs text-text-primary placeholder:text-text-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               />
             </div>
@@ -144,51 +153,68 @@ export function ProblemPickerModal({
                 <Skeleton className="h-10 w-full rounded" />
                 <Skeleton className="h-10 w-full rounded" />
               </div>
-            ) : filtered.length === 0 ? (
+            ) : items.length === 0 ? (
               <p className="p-6 text-center text-xs text-text-subtle">
                 No problems match your filter.
               </p>
             ) : (
-              filtered.map((p) => {
-                const isSelected = currentProblemId === p.id;
-                return (
-                  <button
-                    key={p.id}
-                    type="button"
-                    data-testid={`picker-select-${p.slug}`}
-                    onClick={() => {
-                      onSelect(p.id);
-                      onOpenChange(false);
-                    }}
-                    className={`w-full px-3 py-2.5 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${
-                      isSelected ? "bg-primary/8" : ""
-                    }`}
-                  >
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        {p.visibility === "private" && (
-                          <Lock
-                            className="h-3 w-3 text-text-subtle shrink-0"
-                            aria-hidden="true"
-                          />
-                        )}
-                        <span className="text-xs font-medium text-text-primary truncate">
-                          {p.title}
-                        </span>
-                      </div>
-                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10px] text-text-subtle">
-                        <span>{p.topics.slice(0, 3).join(" · ")}</span>
-                        <span className="tabular-nums">· {p.testCount} tests</span>
-                      </div>
-                    </div>
-                    <span
-                      className={`shrink-0 rounded-md border px-1.5 py-0.5 text-[10px] font-semibold uppercase ${DIFFICULTY_CLASS[p.difficulty]}`}
+              <>
+                {items.map((p) => {
+                  const isSelected = currentProblemId === p.id;
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      data-testid={`picker-select-${p.slug}`}
+                      onClick={() => {
+                        onSelect(p.id);
+                        onOpenChange(false);
+                      }}
+                      className={`w-full px-3 py-2.5 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${
+                        isSelected ? "bg-primary/8" : ""
+                      }`}
                     >
-                      {p.difficulty}
-                    </span>
-                  </button>
-                );
-              })
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          {p.visibility === "private" && (
+                            <Lock
+                              className="h-3 w-3 text-text-subtle shrink-0"
+                              aria-hidden="true"
+                            />
+                          )}
+                          <span className="text-xs font-medium text-text-primary truncate">
+                            {p.title}
+                          </span>
+                        </div>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10px] text-text-subtle">
+                          <span>{p.topics.slice(0, 3).join(" · ")}</span>
+                          <span className="tabular-nums">· {p.testCount} tests</span>
+                        </div>
+                      </div>
+                      <span
+                        className={`shrink-0 rounded-md border px-1.5 py-0.5 text-[10px] font-semibold uppercase ${DIFFICULTY_CLASS[p.difficulty]}`}
+                      >
+                        {p.difficulty}
+                      </span>
+                    </button>
+                  );
+                })}
+                {nextCursor && (
+                  <div className="p-2 flex justify-center bg-surface">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      isLoading={isLoadingMore}
+                      data-testid="picker-load-more"
+                      onClick={() => void fetchPage(nextCursor)}
+                      className="text-xs"
+                    >
+                      Load more
+                    </Button>
+                  </div>
+                )}
+              </>
             )}
           </div>
 

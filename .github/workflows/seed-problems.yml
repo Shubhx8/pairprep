@@ -1,0 +1,57 @@
+name: Seed Problem Bank (Atlas)
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Validate and print counts without writing to MongoDB"
+        type: boolean
+        required: true
+        default: true
+      only:
+        description: "Optional comma-separated problem slugs to seed"
+        type: string
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  seed:
+    name: Idempotent Problem Bank Seed
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build shared and server workspaces
+        run: |
+          npm run build:shared
+          npm run --workspace=apps/server build
+
+      - name: Run seed-problems.mjs
+        env:
+          MONGODB_URI: ${{ secrets.MONGODB_URI }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+          INPUT_ONLY: ${{ inputs.only }}
+        run: |
+          ARGS=("--concurrency=4")
+          if [ "$INPUT_DRY_RUN" = "true" ]; then
+            ARGS+=("--dry-run")
+          fi
+          if [ -n "$INPUT_ONLY" ]; then
+            ARGS+=("--only=$INPUT_ONLY")
+          fi
+          node scripts/seed-problems.mjs "${ARGS[@]}"

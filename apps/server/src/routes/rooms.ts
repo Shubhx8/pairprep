@@ -261,9 +261,22 @@ roomsRouter.get(
         parseQuery.data.cursor
       );
 
+      const attachedProblemIds = Array.from(
+        new Set(
+          rooms
+            .map((r) => (r.problemId != null ? String(r.problemId) : null))
+            .filter((id): id is string => Boolean(id))
+        )
+      );
+      const problemMeta =
+        attachedProblemIds.length > 0
+          ? await problemRepo.findSummariesByIds(attachedProblemIds)
+          : undefined;
+
       res.json({
         rooms: rooms.map(toRoomDto),
         nextCursor,
+        ...(problemMeta && Object.keys(problemMeta).length > 0 ? { problemMeta } : {}),
       });
     } catch (err) {
       handleRouteError(err, req, res, next);

@@ -1,4 +1,4 @@
-import { useState, useMemo, type RefObject } from "react";
+import { useState, useMemo, useEffect, type RefObject } from "react";
 import { ChevronLeft, ChevronRight, Flame, Check, ArrowRight } from "lucide-react";
 import type { MeActivityDay, MeActivityResponse } from "../../lib/apiClient.js";
 import { Skeleton } from "../ui/Skeleton.js";
@@ -44,6 +44,24 @@ function getLeadingEmptySlots(monthKey: string): number {
   return new Date(Date.UTC(y!, m! - 1, 1)).getUTCDay();
 }
 
+function formatUtcCountdown(): string {
+  const now = new Date();
+  const nextUtcMidnight = Date.UTC(
+    now.getUTCFullYear(),
+    now.getUTCMonth(),
+    now.getUTCDate() + 1,
+    0,
+    0,
+    0
+  );
+  const diffSec = Math.max(0, Math.floor((nextUtcMidnight - now.getTime()) / 1000));
+  const h = Math.floor(diffSec / 3600);
+  const m = Math.floor((diffSec % 3600) / 60);
+  const s = diffSec % 60;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${pad(h)}:${pad(m)}:${pad(s)} left`;
+}
+
 export interface StreakCalendarCardProps {
   cardRef?: RefObject<HTMLElement>;
   activity: MeActivityResponse | null;
@@ -68,6 +86,14 @@ export function StreakCalendarCard({
   onExtendStreak,
 }: StreakCalendarCardProps) {
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const [countdown, setCountdown] = useState<string>(() => formatUtcCountdown());
+
+  useEffect(() => {
+    const id = setInterval(() => {
+      setCountdown(formatUtcCountdown());
+    }, 1000);
+    return () => clearInterval(id);
+  }, []);
 
   const currentMonthKey = activity?.today.slice(0, 7) ?? selectedMonth;
   const isAtCurrentMonth = selectedMonth >= currentMonthKey;
@@ -172,6 +198,22 @@ export function StreakCalendarCard({
         <p role="alert" className="text-xs text-destructive-text">
           {error}
         </p>
+      )}
+
+      {/* Day N + UTC daily countdown (aria-live="off" so screen readers never spam ticks) */}
+      {activity?.today && (
+        <div className="flex items-center justify-between text-[11px] text-text-secondary tabular-nums px-0.5">
+          <span className="font-semibold text-text-primary">
+            Day {Number(activity.today.slice(8, 10))}
+          </span>
+          <span
+            aria-live="off"
+            title="Time remaining until UTC day reset"
+            className="font-mono text-[10px] text-text-subtle"
+          >
+            {countdown}
+          </span>
+        </div>
       )}
 
       {/* 7-column calendar grid */}

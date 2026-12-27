@@ -54,6 +54,43 @@ export function utf8ByteLength(value: string): number {
 const utf8BytesWithin = (maxBytes: number) => (value: string) =>
   utf8ByteLength(value) <= maxBytes;
 
+export const PROBLEM_CATEGORY_MAX_CHARS = 48;
+export const PROBLEM_MAX_TRACKS = 10;
+export const PROBLEM_CATALOG_MAX_ITEMS = 250;
+export const PROBLEM_SAVED_MAX_ITEMS = 250;
+export const PROBLEM_DEFAULT_CATEGORY = "Core Practice";
+
+export const PROBLEM_ALLOWED_TRACKS = ["pairprep-150", "blind-75"] as const;
+export type ProblemTrack = (typeof PROBLEM_ALLOWED_TRACKS)[number];
+
+export const PROBLEM_CANONICAL_CATEGORIES = [
+  "Arrays & Hashing",
+  "Two Pointers",
+  "Sliding Window",
+  "Stack",
+  "Binary Search",
+  "Linked List",
+  "Trees",
+  "Heap / Priority Queue",
+  "Backtracking",
+  "Graphs",
+  "1-D DP",
+  "2-D DP",
+  "Greedy",
+  "Intervals",
+  "Math & Geometry",
+  "Bit Manipulation",
+  "Core Practice",
+] as const;
+
+export const ProblemTrackSchema = z.enum(["pairprep-150", "blind-75"]);
+
+export const ProblemCategorySchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(PROBLEM_CATEGORY_MAX_CHARS);
+
 export const ProblemDifficultySchema = z.enum(["easy", "medium", "hard"]);
 export type ProblemDifficulty = z.infer<typeof ProblemDifficultySchema>;
 
@@ -172,6 +209,9 @@ export const ProblemBankFileSchema = z
     title: z.string().trim().min(2).max(PROBLEM_TITLE_MAX_CHARS),
     difficulty: ProblemDifficultySchema,
     topics: z.array(ProblemTopicSchema).min(1).max(PROBLEM_MAX_TOPICS),
+    category: ProblemCategorySchema.optional(),
+    tracks: z.array(ProblemTrackSchema).max(PROBLEM_MAX_TRACKS).optional(),
+    roadmapOrder: z.number().int().min(1).max(10_000).optional(),
     source: z.string().trim().min(1).max(64),
     license: z.string().trim().min(1).max(64),
     statementMd: z
@@ -362,6 +402,9 @@ export const ProblemSummaryDtoSchema = z
     title: z.string(),
     difficulty: ProblemDifficultySchema,
     topics: z.array(ProblemTopicSchema),
+    category: ProblemCategorySchema.optional(),
+    tracks: z.array(ProblemTrackSchema).optional(),
+    roadmapOrder: z.number().int().min(1).max(10_000).optional(),
     testCount: z.number().int().nonnegative(),
     hiddenTestCount: z.number().int().nonnegative(),
     visibility: ProblemVisibilitySchema,
@@ -372,6 +415,73 @@ export const ProblemSummaryDtoSchema = z
 
 export type ProblemSummaryDto = z.infer<typeof ProblemSummaryDtoSchema>;
 
+export const ProblemCatalogItemSchema = z
+  .object({
+    id: z.string(),
+    slug: ProblemSlugSchema,
+    title: z.string(),
+    difficulty: ProblemDifficultySchema,
+    category: z.string(),
+    tracks: z.array(ProblemTrackSchema),
+    roadmapOrder: z.number().int().min(1).max(10_000).optional(),
+    topics: z.array(ProblemTopicSchema),
+    executionMode: ExecutionModeSchema,
+    visibility: ProblemVisibilitySchema,
+    testCount: z.number().int().nonnegative(),
+  })
+  .strict();
+
+export type ProblemCatalogItem = z.infer<typeof ProblemCatalogItemSchema>;
+
+export const ProblemCatalogResponseSchema = z
+  .object({
+    items: z.array(ProblemCatalogItemSchema),
+  })
+  .strict();
+
+export type ProblemCatalogResponse = z.infer<typeof ProblemCatalogResponseSchema>;
+
+export const ProblemDifficultyFacetBucketSchema = z
+  .object({
+    total: z.number().int().nonnegative(),
+    solved: z.number().int().nonnegative(),
+  })
+  .strict();
+
+export const ProblemFacetsResponseSchema = z
+  .object({
+    total: z.number().int().nonnegative(),
+    solvedTotal: z.number().int().nonnegative(),
+    savedTotal: z.number().int().nonnegative(),
+    byDifficulty: z
+      .object({
+        easy: ProblemDifficultyFacetBucketSchema,
+        medium: ProblemDifficultyFacetBucketSchema,
+        hard: ProblemDifficultyFacetBucketSchema,
+      })
+      .strict(),
+    byCategory: z.array(
+      z
+        .object({
+          category: z.string(),
+          total: z.number().int().nonnegative(),
+          solved: z.number().int().nonnegative(),
+        })
+        .strict()
+    ),
+    byTopic: z.array(
+      z
+        .object({
+          topic: z.string(),
+          count: z.number().int().nonnegative(),
+        })
+        .strict()
+    ),
+  })
+  .strict();
+
+export type ProblemFacetsResponse = z.infer<typeof ProblemFacetsResponseSchema>;
+
 export const ProblemDetailDtoSchema = z
   .object({
     id: z.string(),
@@ -381,6 +491,9 @@ export const ProblemDetailDtoSchema = z
     constraintsMd: z.string(),
     difficulty: ProblemDifficultySchema,
     topics: z.array(ProblemTopicSchema),
+    category: ProblemCategorySchema.optional(),
+    tracks: z.array(ProblemTrackSchema).optional(),
+    roadmapOrder: z.number().int().min(1).max(10_000).optional(),
     samples: z.array(ProblemSampleSchema),
     starterCode: ProblemStarterCodeSchema,
     executionMode: ExecutionModeSchema.default("stdio"),
@@ -599,6 +712,9 @@ interface ProblemDocLike {
   constraintsMd?: string;
   difficulty: ProblemDifficulty;
   topics: string[];
+  category?: string;
+  tracks?: string[];
+  roadmapOrder?: number;
   samples?: ProblemSample[];
   starterCode?: ProblemStarterCode;
   executionMode?: ExecutionMode;
@@ -626,6 +742,9 @@ export function toProblemSummaryDto(doc: ProblemDocLike): ProblemSummaryDto {
     title: doc.title,
     difficulty: doc.difficulty,
     topics: [...doc.topics],
+    ...(doc.category !== undefined ? { category: doc.category } : {}),
+    ...(doc.tracks !== undefined ? { tracks: [...doc.tracks] } : {}),
+    ...(doc.roadmapOrder !== undefined ? { roadmapOrder: doc.roadmapOrder } : {}),
     testCount: doc.testCount,
     hiddenTestCount: doc.hiddenTestCount,
     visibility: doc.visibility,
@@ -648,6 +767,9 @@ export function toProblemDetailDto(doc: ProblemDocLike): ProblemDetailDto {
     constraintsMd: doc.constraintsMd ?? "",
     difficulty: doc.difficulty,
     topics: [...doc.topics],
+    ...(doc.category !== undefined ? { category: doc.category } : {}),
+    ...(doc.tracks !== undefined ? { tracks: [...doc.tracks] } : {}),
+    ...(doc.roadmapOrder !== undefined ? { roadmapOrder: doc.roadmapOrder } : {}),
     samples: (doc.samples ?? []).map((s) => ({
       input: s.input,
       expected: s.expected,

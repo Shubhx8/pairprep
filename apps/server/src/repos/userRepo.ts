@@ -106,6 +106,75 @@ export class UserRepo {
 
     return mergeUserSettings(doc.settings);
   }
+
+  public async getSavedProblemIds(id: string): Promise<string[]> {
+    const doc = await UserModel.findById(id)
+      .select("savedProblemIds")
+      .lean<{ savedProblemIds?: string[] }>()
+      .exec();
+    return Array.isArray(doc?.savedProblemIds) ? doc.savedProblemIds.map(String) : [];
+  }
+
+  /**
+   * Atomically bookmarks a problem ID up to maxSaved (default 250).
+   * Idempotent if the ID is already present (even at cap).
+   */
+  public async addSavedProblemId(
+    id: string,
+    problemId: string,
+    maxSaved = 250
+  ): Promise<
+    { ok: true; problemIds: string[] } | { ok: false; reason: "not_found" | "limit" }
+  > {
+    const updated = await UserModel.findOneAndUpdate(
+      {
+        _id: id,
+        $or: [
+          { savedProblemIds: problemId },
+          {
+            $expr: {
+              $lt: [{ $size: { $ifNull: ["$savedProblemIds", []] } }, maxSaved],
+            },
+          },
+        ],
+      },
+      { $addToSet: { savedProblemIds: problemId } },
+      { returnDocument: "after" }
+    )
+      .select("savedProblemIds")
+      .lean<{ savedProblemIds?: string[] }>()
+      .exec();
+
+    if (updated) {
+      return {
+        ok: true,
+        problemIds: Array.isArray(updated.savedProblemIds)
+          ? updated.savedProblemIds.map(String)
+          : [],
+      };
+    }
+
+    const exists = await UserModel.exists({ _id: id }).exec();
+    return { ok: false, reason: exists ? "limit" : "not_found" };
+  }
+
+  public async removeSavedProblemId(
+    id: string,
+    problemId: string
+  ): Promise<string[] | null> {
+    const updated = await UserModel.findByIdAndUpdate(
+      id,
+      { $pull: { savedProblemIds: problemId } },
+      { returnDocument: "after" }
+    )
+      .select("savedProblemIds")
+      .lean<{ savedProblemIds?: string[] }>()
+      .exec();
+    if (!updated) return null;
+    return Array.isArray(updated.savedProblemIds)
+      ? updated.savedProblemIds.map(String)
+      : [];
+  }
 }
 
 export const userRepo = new UserRepo();

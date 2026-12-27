@@ -80,8 +80,8 @@ function emitToRoomIncludeSender(
       }
     ).server) as unknown as
     | {
-      to: (ch: string) => { emit: (ev: string, payload: unknown) => boolean };
-    }
+        to: (ch: string) => { emit: (ev: string, payload: unknown) => boolean };
+      }
     | undefined;
   if (io) {
     io.to(roomChannel).emit(event, data);

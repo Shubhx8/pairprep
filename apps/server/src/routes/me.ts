@@ -2,6 +2,7 @@ import { Router, Request, Response, NextFunction } from "express";
 import { z } from "zod";
 import { requireAuth } from "../middleware/requireAuth.js";
 import { userRepo } from "../repos/userRepo.js";
+import { problemRepo } from "../repos/problemRepo.js";
 import { SubmissionModel } from "../models/submissions.js";
 import { RoomMemberModel } from "../models/room_members.js";
 import {
@@ -423,3 +424,139 @@ meRouter.get("/activity", async (req: Request, res: Response, next: NextFunction
     next(err);
   }
 });
+
+const OBJECT_ID_RE = /^[a-fA-F0-9]{24}$/;
+const MAX_SAVED_PROBLEMS = 250;
+
+/**
+ * GET /api/v1/me/saved-problems
+ * Returns caller's bookmarked problem IDs (no-store).
+ */
+meRouter.get(
+  "/saved-problems",
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const problemIds = await userRepo.getSavedProblemIds(req.user!.id);
+      res.json({ problemIds });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+/**
+ * POST /api/v1/me/saved-problems/:problemId
+ * Verifies readability (404 on missing/foreign private PB-4) and atomically bookmarks up to 250.
+ */
+meRouter.post(
+  "/saved-problems/:problemId",
+  async (req: Request, res: Response, next: NextFunction) => {
+    const requestId =
+      (res.getHeader("X-Request-Id") as string) ||
+      (req.headers["x-request-id"] as string) ||
+      "";
+    const problemId = Array.isArray(req.params["problemId"])
+      ? req.params["problemId"][0] || ""
+      : req.params["problemId"] || "";
+
+    if (!OBJECT_ID_RE.test(problemId)) {
+      res.status(400).json({
+        error: {
+          code: "VALIDATION_ERROR",
+          message: "problemId must be a valid 24-hex ObjectId",
+          requestId,
+        },
+      });
+      return;
+    }
+
+    try {
+      const readable = await problemRepo.findReadableByIdOrSlug(problemId, req.user!.id);
+      if (!readable) {
+        res.status(404).json({
+          error: {
+            code: "PROBLEM_NOT_FOUND",
+            message: "Problem not found",
+            requestId,
+          },
+        });
+        return;
+      }
+
+      const result = await userRepo.addSavedProblemId(
+        req.user!.id,
+        String(readable._id),
+        MAX_SAVED_PROBLEMS
+      );
+      if (!result.ok) {
+        if (result.reason === "limit") {
+          res.status(409).json({
+            error: {
+              code: "SAVED_LIMIT_EXCEEDED",
+              message: `You can bookmark up to ${MAX_SAVED_PROBLEMS} problems`,
+              requestId,
+            },
+          });
+          return;
+        }
+        res.status(404).json({
+          error: {
+            code: "USER_NOT_FOUND",
+            message: "User account could not be found",
+            requestId,
+          },
+        });
+        return;
+      }
+
+      res.json({ problemIds: result.problemIds });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+/**
+ * DELETE /api/v1/me/saved-problems/:problemId
+ * Atomically removes a bookmarked problem ID.
+ */
+meRouter.delete(
+  "/saved-problems/:problemId",
+  async (req: Request, res: Response, next: NextFunction) => {
+    const requestId =
+      (res.getHeader("X-Request-Id") as string) ||
+      (req.headers["x-request-id"] as string) ||
+      "";
+    const problemId = Array.isArray(req.params["problemId"])
+      ? req.params["problemId"][0] || ""
+      : req.params["problemId"] || "";
+
+    if (!OBJECT_ID_RE.test(problemId)) {
+      res.status(400).json({
+        error: {
+          code: "VALIDATION_ERROR",
+          message: "problemId must be a valid 24-hex ObjectId",
+          requestId,
+        },
+      });
+      return;
+    }
+
+    try {
+      const problemIds = await userRepo.removeSavedProblemId(req.user!.id, problemId);
+      if (problemIds === null) {
+        res.status(404).json({
+          error: {
+            code: "USER_NOT_FOUND",
+            message: "User account could not be found",
+            requestId,
+          },
+        });
+        return;
+      }
+      res.json({ problemIds });
+    } catch (err) {
+      next(err);
+    }
+  }
+);

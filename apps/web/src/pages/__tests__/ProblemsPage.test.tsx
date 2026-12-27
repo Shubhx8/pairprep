@@ -4,36 +4,38 @@ import { MemoryRouter } from "react-router-dom";
 import ProblemsPage from "../ProblemsPage.js";
 import { apiClient } from "../../lib/apiClient.js";
 import * as authContextModule from "../../lib/authContext.js";
-import type { ProblemSummaryDto } from "@pairprep/shared/problems";
+import type { ProblemCatalogItem } from "@pairprep/shared/problems";
 
-const mockProblems: ProblemSummaryDto[] = [
+const mockCatalog: ProblemCatalogItem[] = [
   {
     id: "p1",
     slug: "two-target-sum",
     title: "Two Target Sum",
     difficulty: "easy",
+    category: "Arrays & Hashing",
+    tracks: ["pairprep-150", "blind-75"],
+    roadmapOrder: 1,
     topics: ["arrays", "hash-map"],
-    testCount: 7,
-    hiddenTestCount: 5,
+    executionMode: "function",
     visibility: "bank",
-    source: "pairprep-original-mit",
-    license: "MIT",
+    testCount: 7,
   },
   {
     id: "p2",
     slug: "min-covering-segment",
     title: "Required Signal Window",
     difficulty: "hard",
+    category: "Sliding Window",
+    tracks: ["pairprep-150"],
+    roadmapOrder: 2,
     topics: ["strings", "sliding-window"],
-    testCount: 7,
-    hiddenTestCount: 5,
+    executionMode: "function",
     visibility: "bank",
-    source: "pairprep-original-mit",
-    license: "MIT",
+    testCount: 7,
   },
 ];
 
-describe("ProblemsPage", () => {
+describe("ProblemsPage (T22b-1 NeetCode-style Hub)", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     vi.spyOn(authContextModule, "useAuth").mockReturnValue({
@@ -53,8 +55,11 @@ describe("ProblemsPage", () => {
       refreshMe: vi.fn(),
     });
     vi.spyOn(apiClient, "get").mockImplementation(async (url: string) => {
-      if (url.startsWith("/problems")) {
-        return { items: mockProblems, nextCursor: null };
+      if (url.startsWith("/problems/catalog")) {
+        return { items: mockCatalog };
+      }
+      if (url.startsWith("/me/saved-problems")) {
+        return { problemIds: ["p2"] };
       }
       if (url.startsWith("/rooms")) {
         return { rooms: [], nextCursor: undefined };
@@ -77,7 +82,7 @@ describe("ProblemsPage", () => {
     });
   });
 
-  it("renders problems, solved count, streak pill, and filters by difficulty and search", async () => {
+  it("renders category accordions, progress donut, solved/saved stats, streak pill, and filters by difficulty and search", async () => {
     render(
       <MemoryRouter initialEntries={["/problems"]}>
         <ProblemsPage />
@@ -89,11 +94,12 @@ describe("ProblemsPage", () => {
       expect(screen.getByText("Required Signal Window")).toBeInTheDocument();
     });
 
-    expect(screen.getByTestId("problems-solved-counter")).toHaveTextContent(
-      "1 / 2 Solved"
-    );
+    expect(screen.getByTestId("problems-solved-counter")).toHaveTextContent("1/2");
+    expect(screen.getByTestId("problems-saved-counter")).toHaveTextContent("1");
+    expect(screen.getByTestId("progress-donut-solved")).toHaveTextContent("1");
     expect(screen.getByTestId("header-streak-pill")).toHaveTextContent("3");
 
+    fireEvent.click(screen.getByTestId("toggle-filters-button"));
     fireEvent.click(screen.getByTestId("difficulty-filter-hard"));
     expect(screen.queryByText("Two Target Sum")).toBeNull();
     expect(screen.getByText("Required Signal Window")).toBeInTheDocument();

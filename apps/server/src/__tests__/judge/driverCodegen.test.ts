@@ -133,4 +133,31 @@ describe("T22a driverCodegen", () => {
       })
     ).toThrow(/mutateParamIndex/);
   });
+
+  it("emits vector<vector<string>> / to_string_mat / dump_string_mat for string[][] in C++20", () => {
+    const cpp = buildFunctionDriver({
+      language: "cpp",
+      source:
+        "class Solution {\npublic:\n  vector<vector<string>> group(vector<string>& strs) { return {}; }\n};\n",
+      entrypoint: "group",
+      paramMeta: [{ name: "strs", type: "string[]" }],
+      returnType: "string[][]",
+      nonce,
+    });
+    expect(cpp.wrappedSource).toContain("to_string_mat");
+    expect(cpp.wrappedSource).toContain("dump_string_mat(__pp_ret)");
+
+    const cppIn = buildFunctionDriver({
+      language: "cpp",
+      source:
+        "class Solution {\npublic:\n  int count(vector<vector<string>>& groups) { return groups.size(); }\n};\n",
+      entrypoint: "count",
+      paramMeta: [{ name: "groups", type: "string[][]" }],
+      returnType: "int",
+      nonce,
+    });
+    expect(cppIn.wrappedSource).toContain(
+      "vector<vector<string>> __pp_a0 = __pp_driver::to_string_mat("
+    );
+  });
 });

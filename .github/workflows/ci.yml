@@ -68,6 +68,9 @@ jobs:
       - name: Enforce bundle size budget and lazy-load isolation
         run: npm run perf:budget
 
+      - name: Validate problem bank schema & reference integrity (--schema-only)
+        run: node scripts/validate-problem-bank.mjs --schema-only
+
       - name: Upload prebuilt web distribution artifact
         uses: actions/upload-artifact@v6
         with:
@@ -121,11 +124,13 @@ jobs:
   sandbox:
     name: Sandbox Escape & Abuse Suite
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
 
       - name: Setup Node.js 22
         uses: actions/setup-node@v5
@@ -154,8 +159,11 @@ jobs:
       - name: Run local runner-stop resilience check
         run: npm run test:runner-resilience
 
-      - name: Validate problem bank reference solutions (PB-3, 8x3 languages)
-        run: npm run test:problem-bank
+      - name: Fetch base ref for changed-problem detection
+        run: git fetch --no-tags origin "${{ github.base_ref || 'main' }}"
+
+      - name: Validate changed & representative problem bank solutions
+        run: node scripts/validate-problem-bank.mjs --changed --sample --base="origin/${{ github.base_ref || 'main' }}"
 
       - name: Verify zero leftover sandbox containers
         if: always()

@@ -43,6 +43,9 @@ async function seedBankProblems(problems: ReturnType<typeof loadBankProblemFiles
       constraintsMd: p.constraintsMd,
       difficulty: p.difficulty,
       topics: p.topics,
+      ...(p.category !== undefined ? { category: p.category } : {}),
+      ...(p.tracks !== undefined ? { tracks: p.tracks } : {}),
+      ...(p.roadmapOrder !== undefined ? { roadmapOrder: p.roadmapOrder } : {}),
       samples: p.samples,
       starterCode: p.starterCode,
       source: p.source,
@@ -197,13 +200,19 @@ describe("Problem Bank API & Hidden-Test Isolation (/api/v1/problems)", () => {
     const bank = loadBankProblemFiles();
     await seedBankProblems(bank);
 
+    const expectedTotal = bank.length;
+    const expectedEasy = bank.filter((p) => p.difficulty === "easy").length;
+    const expectedSliding = bank.filter((p) =>
+      p.topics.includes("sliding-window")
+    ).length;
+
     const resBank = await agent.get("/api/v1/problems").expect(200);
     expect(resBank.headers["cache-control"]).toBe("private, max-age=30");
-    expect(resBank.body.items).toHaveLength(11);
+    expect(resBank.body.items).toHaveLength(expectedTotal);
     expect(resBank.body.nextCursor).toBeNull();
 
     const easyRes = await agent.get("/api/v1/problems?difficulty=easy").expect(200);
-    expect(easyRes.body.items).toHaveLength(6);
+    expect(easyRes.body.items).toHaveLength(expectedEasy);
     for (const item of easyRes.body.items) {
       expect(item.difficulty).toBe("easy");
       expect(item.ownerId).toBeUndefined();
@@ -211,7 +220,7 @@ describe("Problem Bank API & Hidden-Test Isolation (/api/v1/problems)", () => {
     }
 
     const topicRes = await agent.get("/api/v1/problems?topic=sliding-window").expect(200);
-    expect(topicRes.body.items).toHaveLength(2);
+    expect(topicRes.body.items).toHaveLength(expectedSliding);
 
     // Hostile ReDoS / regex metacharacter query must not throw or match wildly
     const hostileRes = await agent
@@ -219,38 +228,23 @@ describe("Problem Bank API & Hidden-Test Isolation (/api/v1/problems)", () => {
       .expect(200);
     expect(hostileRes.body.items).toEqual([]);
 
-    // Cursor pagination over 11 problems with limit=3 -> 3 + 3 + 3 + 2, zero overlap
-    const page1 = await agent.get("/api/v1/problems?limit=3").expect(200);
-    expect(page1.body.items).toHaveLength(3);
-    expect(page1.body.nextCursor).toBeTruthy();
-
-    const page2 = await agent
-      .get(`/api/v1/problems?limit=3&cursor=${page1.body.nextCursor}`)
-      .expect(200);
-    expect(page2.body.items).toHaveLength(3);
-    expect(page2.body.nextCursor).toBeTruthy();
-
-    const page3 = await agent
-      .get(`/api/v1/problems?limit=3&cursor=${page2.body.nextCursor}`)
-      .expect(200);
-    expect(page3.body.items).toHaveLength(3);
-    expect(page3.body.nextCursor).toBeTruthy();
-
-    const page4 = await agent
-      .get(`/api/v1/problems?limit=3&cursor=${page3.body.nextCursor}`)
-      .expect(200);
-    expect(page4.body.items).toHaveLength(2);
-    expect(page4.body.nextCursor).toBeNull();
-
-    const seenIds = new Set(
-      [
-        ...page1.body.items,
-        ...page2.body.items,
-        ...page3.body.items,
-        ...page4.body.items,
-      ].map((i: { id: string }) => i.id)
-    );
-    expect(seenIds.size).toBe(11);
+    // Cursor pagination over all bank problems with limit=3 -> zero overlap
+    const seenIds = new Set<string>();
+    let cursor: string | null = null;
+    do {
+      const url: string = cursor
+        ? `/api/v1/problems?limit=3&cursor=${cursor}`
+        : "/api/v1/problems?limit=3";
+      const page = await agent.get(url).expect(200);
+      expect(page.body.items.length).toBeGreaterThan(0);
+      expect(page.body.items.length).toBeLessThanOrEqual(3);
+      for (const item of page.body.items as Array<{ id: string }>) {
+        expect(seenIds.has(item.id)).toBe(false);
+        seenIds.add(item.id);
+      }
+      cursor = page.body.nextCursor;
+    } while (cursor);
+    expect(seenIds.size).toBe(expectedTotal);
 
     // Unknown query key rejected by strict Zod schema
     const badQuery = await agent.get("/api/v1/problems?includeHidden=true").expect(400);
@@ -344,15 +338,16 @@ describe("Problem Bank API & Hidden-Test Isolation (/api/v1/problems)", () => {
     expect(JSON.stringify(all)).toContain(HIDDEN_CANARY);
   });
 
-  it("seeds all 11 bank problems (8 stdio + 3 function pilots) idempotently without duplicates", async () => {
+  it("seeds all bank problems idempotently without duplicates", async () => {
     const bank = loadBankProblemFiles();
+    const expectedTests = bank.reduce((acc, p) => acc + p.tests.length, 0);
     const first = await seedBankProblems(bank);
     const second = await seedBankProblems(bank);
 
-    expect(first).toEqual({ seededProblems: 11, seededTests: 216 });
-    expect(second).toEqual({ seededProblems: 11, seededTests: 216 });
-    expect(await ProblemModel.countDocuments({})).toBe(11);
-    expect(await ProblemTestModel.countDocuments({})).toBe(216);
+    expect(first).toEqual({ seededProblems: bank.length, seededTests: expectedTests });
+    expect(second).toEqual({ seededProblems: bank.length, seededTests: expectedTests });
+    expect(await ProblemModel.countDocuments({})).toBe(bank.length);
+    expect(await ProblemTestModel.countDocuments({})).toBe(expectedTests);
   });
 
   it("normalizeJudgeOutput detects mismatched output while accepting CRLF/trailing whitespace", () => {
@@ -585,5 +580,187 @@ describe("Problem Bank API & Hidden-Test Isolation (/api/v1/problems)", () => {
       unregisterLoadedDocument(roomId);
       liveDoc.destroy();
     }
+  });
+
+  it("T22b-1: serves /catalog, scope-intersected /facets, /random, /saved-problems, and GET /rooms problemMeta (incl. collaborator private title)", async () => {
+    const { SubmissionModel } = await import("../../models/submissions.js");
+    const { UserModel } = await import("../../models/users.js");
+    const { agent: aliceAgent, user: alice } = await createAuthenticatedAgent("AliceHub");
+    const { agent: bobAgent, user: bob } = await createAuthenticatedAgent("BobHub");
+
+    const p1 = await problemRepo.upsertBankProblem({
+      slug: "hub-p1",
+      title: "Hub Two Sum",
+      statementMd: "HEAVY_BODY_NEVER_IN_CATALOG",
+      constraintsMd: "HEAVY_CONSTRAINTS",
+      difficulty: "easy",
+      category: "Arrays & Hashing",
+      tracks: ["pairprep-150", "blind-75"],
+      roadmapOrder: 3,
+      topics: ["arrays", "hash-map"],
+      samples: [{ input: "[[1],1]", expected: "[0]" }],
+      starterCode: { python: "pass", cpp: "int main(){}", javascript: "0;" },
+      executionMode: "function",
+      source: "pairprep-curated",
+      license: "MIT",
+      testCount: 10,
+      hiddenTestCount: 8,
+    });
+    const p2 = await problemRepo.upsertBankProblem({
+      slug: "hub-p2",
+      title: "Hub Valid Stack",
+      statementMd: "Stack body",
+      constraintsMd: "",
+      difficulty: "medium",
+      category: "Stack",
+      tracks: ["pairprep-150"],
+      roadmapOrder: 21,
+      topics: ["stack"],
+      samples: [{ input: '["()"]', expected: "true" }],
+      starterCode: { python: "pass", cpp: "int main(){}", javascript: "0;" },
+      executionMode: "function",
+      source: "pairprep-curated",
+      license: "MIT",
+      testCount: 10,
+      hiddenTestCount: 8,
+    });
+    const alicePriv = await ProblemModel.create({
+      slug: "alice-hub-private",
+      title: "Alice Shared Secret Title",
+      statementMd: "Secret statement",
+      constraintsMd: "",
+      difficulty: "hard",
+      topics: ["graphs"],
+      samples: [{ input: "1", expected: "1" }],
+      starterCode: { python: "pass", cpp: "int main(){}", javascript: "0;" },
+      source: "custom",
+      license: "user-provided",
+      ownerId: String(alice.id),
+      visibility: "private",
+      testCount: 2,
+      hiddenTestCount: 1,
+    });
+
+    // Mark p1 solved by Alice + add a stale deleted ID in savedProblemIds
+    await SubmissionModel.create({
+      roomId: "507f1f77bcf86cd799439011",
+      problemId: String(p1._id),
+      userId: String(alice.id),
+      language: "python",
+      codeHash: "sha256_hub_test_1",
+      snapshotRef: { snapshotId: "snap_hub_1", docSeq: 0 },
+      status: "finished",
+      verdictSummary: "Accepted",
+      passedTests: 10,
+      totalTests: 10,
+      sampleDetails: [],
+      submittedBy: { id: String(alice.id), displayName: "AliceHub", type: "user" },
+      ts: new Date(),
+    });
+    await UserModel.findByIdAndUpdate(alice.id, {
+      $set: { savedProblemIds: ["507f1f77bcf86cd799439099"] },
+    });
+
+    // /catalog: deterministic roadmapOrder, zero heavy fields, no-store
+    const catRes = await aliceAgent
+      .get("/api/v1/problems/catalog?track=pairprep-150")
+      .expect(200);
+    expect(catRes.headers["cache-control"]).toContain("no-store");
+    expect(catRes.body.items.map((i: { slug: string }) => i.slug)).toEqual([
+      "hub-p1",
+      "hub-p2",
+    ]);
+    expect(catRes.body.items[0].statementMd).toBeUndefined();
+    expect(catRes.body.items[0].starterCode).toBeUndefined();
+    expect(JSON.stringify(catRes.body)).not.toContain("HEAVY_BODY_NEVER_IN_CATALOG");
+
+    // Bookmark p1 (valid), reject invalid ObjectId (400), reject foreign private problem (404)
+    await aliceAgent
+      .post("/api/v1/me/saved-problems/not-an-oid")
+      .set("X-Requested-With", "pairprep")
+      .expect(400);
+    await bobAgent
+      .post(`/api/v1/me/saved-problems/${alicePriv._id}`)
+      .set("X-Requested-With", "pairprep")
+      .expect(404);
+    const saveRes = await aliceAgent
+      .post(`/api/v1/me/saved-problems/${p1._id}`)
+      .set("X-Requested-With", "pairprep")
+      .expect(200);
+    expect(saveRes.body.problemIds).toContain(String(p1._id));
+
+    // /facets strictly intersects savedTotal & solvedTotal with active track scope (ignores stale ID)
+    const facetsRes = await aliceAgent
+      .get("/api/v1/problems/facets?track=pairprep-150")
+      .expect(200);
+    expect(facetsRes.headers["cache-control"]).toContain("no-store");
+    expect(facetsRes.body.total).toBe(2);
+    expect(facetsRes.body.solvedTotal).toBe(1);
+    expect(facetsRes.body.savedTotal).toBe(1); // ignores stale 507f...9099!
+    expect(facetsRes.body.byDifficulty.easy).toEqual({ total: 1, solved: 1 });
+    expect(facetsRes.body.byDifficulty.medium).toEqual({ total: 1, solved: 0 });
+    expect(facetsRes.body.byDifficulty.hard).toEqual({ total: 0, solved: 0 });
+
+    // /facets blind-75 excludes p2
+    const b75Facets = await aliceAgent
+      .get("/api/v1/problems/facets?track=blind-75")
+      .expect(200);
+    expect(b75Facets.body.total).toBe(1);
+    expect(b75Facets.body.solvedTotal).toBe(1);
+
+    // /random excludes solved p1 and returns p2
+    const randRes = await aliceAgent
+      .get("/api/v1/problems/random?track=pairprep-150&excludeSolved=true")
+      .expect(200);
+    expect(randRes.headers["cache-control"]).toContain("no-store");
+    expect(randRes.body.slug).toBe("hub-p2");
+
+    // DELETE bookmark
+    const delRes = await aliceAgent
+      .delete(`/api/v1/me/saved-problems/${p1._id}`)
+      .set("X-Requested-With", "pairprep")
+      .expect(200);
+    expect(delRes.body.problemIds).not.toContain(String(p1._id));
+
+    // Saved cap 250 returns 409 SAVED_LIMIT_EXCEEDED
+    await UserModel.findByIdAndUpdate(bob.id, {
+      $set: {
+        savedProblemIds: Array.from({ length: 250 }, (_, i) =>
+          String(i).padStart(24, "a")
+        ),
+      },
+    });
+    const capRes = await bobAgent
+      .post(`/api/v1/me/saved-problems/${p2._id}`)
+      .set("X-Requested-With", "pairprep")
+      .expect(409);
+    expect(capRes.body.error.code).toBe("SAVED_LIMIT_EXCEEDED");
+
+    // GET /api/v1/rooms hydrates problemMeta including collaborator access to Alice's private room problem title
+    const createRoom = await aliceAgent
+      .post("/api/v1/rooms")
+      .set("X-Requested-With", "pairprep")
+      .send({
+        title: "Shared Private Room",
+        type: "practice",
+        language: "python",
+        problemId: String(alicePriv._id),
+      })
+      .expect(201);
+    const roomSlug = createRoom.body.room.slug as string;
+
+    await bobAgent
+      .post(`/api/v1/rooms/${roomSlug}/join`)
+      .set("X-Requested-With", "pairprep")
+      .expect(200);
+
+    const bobRooms = await bobAgent.get("/api/v1/rooms?limit=12").expect(200);
+    const meta = bobRooms.body.problemMeta?.[String(alicePriv._id)];
+    expect(meta).toEqual({
+      title: "Alice Shared Secret Title",
+      difficulty: "hard",
+      slug: "alice-hub-private",
+    });
+    expect(JSON.stringify(bobRooms.body)).not.toContain("Secret statement");
   });
 });

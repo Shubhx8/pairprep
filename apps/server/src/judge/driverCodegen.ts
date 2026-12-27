@@ -628,6 +628,8 @@ function cppTypeFor(type: JudgeValueType): string {
       return "vector<int>";
     case "string[]":
       return "vector<string>";
+    case "string[][]":
+      return "vector<vector<string>>";
     case "int[][]":
       return "vector<vector<int>>";
     case "char[][]":
@@ -655,6 +657,8 @@ function cppParseExpr(type: JudgeValueType, jExpr: string): string {
       return `__pp_driver::to_int_vec(${jExpr})`;
     case "string[]":
       return `__pp_driver::to_string_vec(${jExpr})`;
+    case "string[][]":
+      return `__pp_driver::to_string_mat(${jExpr})`;
     case "int[][]":
       return `__pp_driver::to_int_mat(${jExpr})`;
     case "char[][]":
@@ -684,6 +688,8 @@ function cppDumpExpr(type: JudgeValueType, vExpr: string): string {
       return `__pp_driver::dump_int_vec(${vExpr})`;
     case "string[]":
       return `__pp_driver::dump_string_vec(${vExpr})`;
+    case "string[][]":
+      return `__pp_driver::dump_string_mat(${vExpr})`;
     case "int[][]":
       return `__pp_driver::dump_int_mat(${vExpr})`;
     case "char[][]":
@@ -1011,6 +1017,11 @@ static vector<string> to_string_vec(const Json& j) {
     for (const auto& el : j.arr) out.push_back(el.str);
     return out;
 }
+static vector<vector<string>> to_string_mat(const Json& j) {
+    vector<vector<string>> out; out.reserve(j.arr.size());
+    for (const auto& row : j.arr) out.push_back(to_string_vec(row));
+    return out;
+}
 static vector<vector<int>> to_int_mat(const Json& j) {
     vector<vector<int>> out; out.reserve(j.arr.size());
     for (const auto& row : j.arr) out.push_back(to_int_vec(row));
@@ -1075,6 +1086,11 @@ static string dump_int_vec(const vector<int>& v) {
 static string dump_string_vec(const vector<string>& v) {
     string s = "[";
     for (size_t i = 0; i < v.size(); i++) { if (i > 0) s.push_back(','); s += escape_str(v[i]); }
+    s.push_back(']'); return s;
+}
+static string dump_string_mat(const vector<vector<string>>& m) {
+    string s = "[";
+    for (size_t i = 0; i < m.size(); i++) { if (i > 0) s.push_back(','); s += dump_string_vec(m[i]); }
     s.push_back(']'); return s;
 }
 static string dump_int_mat(const vector<vector<int>>& m) {

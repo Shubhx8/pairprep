@@ -1,14 +1,19 @@
 #!/usr/bin/env node
+import { execFileSync } from "node:child_process";
 import console from "node:console";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { BATCH_WALL_TIME_MS } from "../packages/shared/dist/judge/index.js";
+import {
+  BATCH_WALL_TIME_MS,
+  PROBLEM_MAX_BANK_COMBINED_TEST_BYTES,
+} from "../packages/shared/dist/judge/index.js";
 import {
   ProblemBankFileSchema,
   normalizeJudgeOutput,
+  utf8ByteLength,
 } from "../packages/shared/dist/problems/index.js";
 import {
   JUDGE_BATCH_WALL_TIME_MS,
@@ -24,10 +29,21 @@ const rootDir = path.resolve(__dirname, "..");
 const bankDir = path.join(rootDir, "content", "problems", "bank");
 const refDir = path.join(rootDir, "content", "problems", "reference");
 
+const WARN_COMBINED_TEST_BYTES = 600 * 1024; // 600 KiB soft ceiling (keeps JSON-escaped /judge < 1.5 MiB)
+
 const LANGUAGES = [
   { key: "python", ext: ".py" },
   { key: "cpp", ext: ".cpp" },
   { key: "javascript", ext: ".js" },
+];
+
+// Representative smoke set covering stdio + function modes (int[], bool/stack, TreeNode)
+const DEFAULT_SAMPLE_SLUGS = [
+  "two-target-sum",
+  "longest-unique-window",
+  "pilot-two-sum",
+  "pilot-valid-parentheses",
+  "pilot-invert-binary-tree",
 ];
 
 /**
@@ -52,18 +68,164 @@ export function verifyReferenceOutput(verdict, actualStdout, expectedStdout) {
 function parseArgs(argv) {
   let problemFilter = null;
   let langFilter = null;
+  let schemaOnly = false;
+  let changed = false;
+  let sample = false;
+  let baseRef = "origin/main";
+  let shard = null;
+
   for (const arg of argv) {
-    if (arg.startsWith("--problem=")) {
+    if (arg === "--schema-only") {
+      schemaOnly = true;
+    } else if (arg === "--changed") {
+      changed = true;
+    } else if (arg === "--sample") {
+      sample = true;
+    } else if (arg.startsWith("--problem=")) {
       problemFilter = arg.slice("--problem=".length).trim();
     } else if (arg.startsWith("--lang=")) {
       langFilter = arg.slice("--lang=".length).trim();
+    } else if (arg.startsWith("--base=")) {
+      baseRef = arg.slice("--base=".length).trim() || "origin/main";
+    } else if (arg.startsWith("--shard=")) {
+      const m = /^(\d+)\/(\d+)$/.exec(arg.slice("--shard=".length).trim());
+      if (!m) throw new Error(`Invalid --shard format: ${arg} (expected i/n)`);
+      const index = Number.parseInt(m[1], 10);
+      const total = Number.parseInt(m[2], 10);
+      if (index < 1 || total < 1 || index > total) {
+        throw new Error(`Invalid --shard bounds: ${index}/${total}`);
+      }
+      shard = { index, total };
     }
   }
-  return { problemFilter, langFilter };
+  return { problemFilter, langFilter, schemaOnly, changed, sample, baseRef, shard };
+}
+
+function getChangedProblemSlugs(baseRef) {
+  let output = "";
+  try {
+    output = execFileSync(
+      "git",
+      [
+        "diff",
+        "--name-only",
+        "--diff-filter=ACMR",
+        `${baseRef}...HEAD`,
+        "--",
+        "content/problems",
+      ],
+      { cwd: rootDir, encoding: "utf8" }
+    );
+  } catch (threeDotErr) {
+    try {
+      output = execFileSync(
+        "git",
+        [
+          "diff",
+          "--name-only",
+          "--diff-filter=ACMR",
+          baseRef,
+          "HEAD",
+          "--",
+          "content/problems",
+        ],
+        { cwd: rootDir, encoding: "utf8" }
+      );
+    } catch (twoDotErr) {
+      if (process.env.CI === "true") {
+        throw new Error(
+          `Failed to determine changed problem slugs against ${baseRef} (3-dot: ${threeDotErr?.message}; 2-dot: ${twoDotErr?.message})`
+        );
+      }
+      console.warn(
+        `[validate-problem-bank] Warning: could not diff against ${baseRef}; skipping --changed set.`
+      );
+      return new Set();
+    }
+  }
+  const slugs = new Set();
+  for (const rawLine of output.split(/\r?\n/)) {
+    const line = rawLine.trim().replace(/\\/g, "/");
+    if (!line) continue;
+    const bankMatch = /^content\/problems\/bank\/([^/]+)\.json$/.exec(line);
+    if (bankMatch) {
+      slugs.add(bankMatch[1]);
+      continue;
+    }
+    const refMatch = /^content\/problems\/reference\/[^/]+\/([^/]+)\.(py|cpp|js)$/.exec(
+      line
+    );
+    if (refMatch) {
+      slugs.add(refMatch[1]);
+    }
+  }
+  return slugs;
+}
+
+function validateBankIntegrity(problems) {
+  const seenSlugs = new Set();
+  const seenTitles = new Set();
+  const warnings = [];
+  const errors = [];
+  let totalTests = 0;
+
+  for (const p of problems) {
+    if (seenSlugs.has(p.slug)) {
+      errors.push(`Duplicate slug: ${p.slug}`);
+    }
+    seenSlugs.add(p.slug);
+
+    const normTitle = p.title.trim().toLowerCase().replace(/\s+/g, " ");
+    if (seenTitles.has(normTitle)) {
+      errors.push(`Duplicate normalized title "${p.title}" (${p.slug})`);
+    }
+    seenTitles.add(normTitle);
+
+    const sortedTests = [...p.tests].sort((a, b) => a.order - b.order);
+    let combinedBytes = 0;
+    for (const t of sortedTests) {
+      combinedBytes += utf8ByteLength(t.input) + utf8ByteLength(t.expected);
+    }
+    totalTests += sortedTests.length;
+
+    if (combinedBytes > PROBLEM_MAX_BANK_COMBINED_TEST_BYTES) {
+      errors.push(
+        `${p.slug}: combined test bytes ${combinedBytes} > hard cap ${PROBLEM_MAX_BANK_COMBINED_TEST_BYTES}`
+      );
+    } else if (combinedBytes > WARN_COMBINED_TEST_BYTES) {
+      warnings.push(
+        `${p.slug}: combined test bytes ${combinedBytes} exceeds soft target ${WARN_COMBINED_TEST_BYTES}`
+      );
+    }
+
+    for (let i = 0; i < p.samples.length; i++) {
+      const s = p.samples[i];
+      const t = sortedTests[i];
+      if (!t || t.isHidden || t.input !== s.input || t.expected !== s.expected) {
+        errors.push(`${p.slug}: sample[${i}] does not match leading visible test[${i}]`);
+      }
+    }
+
+    const visibleCount = sortedTests.filter((t) => !t.isHidden).length;
+    if (visibleCount !== p.samples.length) {
+      errors.push(
+        `${p.slug}: visible test count ${visibleCount} !== samples.length ${p.samples.length}`
+      );
+    }
+
+    for (const lang of LANGUAGES) {
+      const refPath = path.join(refDir, lang.key, `${p.slug}${lang.ext}`);
+      if (!fs.existsSync(refPath)) {
+        errors.push(`${p.slug}: missing ${lang.key} reference file ${refPath}`);
+      }
+    }
+  }
+
+  return { errors, warnings, totalTests };
 }
 
 async function main() {
-  const { problemFilter, langFilter } = parseArgs(process.argv.slice(2));
+  const opts = parseArgs(process.argv.slice(2));
 
   const files = fs
     .readdirSync(bankDir)
@@ -74,24 +236,67 @@ async function main() {
     throw new Error(`No problem bank JSON files found in ${bankDir}`);
   }
 
-  const problems = [];
-  for (const file of files) {
+  const allProblems = files.map((file) => {
     const raw = JSON.parse(fs.readFileSync(path.join(bankDir, file), "utf8"));
-    const parsed = ProblemBankFileSchema.parse(raw);
-    if (!problemFilter || parsed.slug === problemFilter) {
-      problems.push(parsed);
+    return ProblemBankFileSchema.parse(raw);
+  });
+
+  if (opts.schemaOnly) {
+    const { errors, warnings, totalTests } = validateBankIntegrity(allProblems);
+    for (const w of warnings) console.warn(`WARN ${w}`);
+    if (errors.length > 0) {
+      for (const e of errors) console.error(`ERROR ${e}`);
+      process.exit(1);
     }
+    const pairprep150 = allProblems.filter((p) =>
+      p.tracks?.includes("pairprep-150")
+    ).length;
+    const blind75 = allProblems.filter((p) => p.tracks?.includes("blind-75")).length;
+    console.log(
+      `[validate-problem-bank] --schema-only OK: ${allProblems.length} problems, ${totalTests} tests (pairprep-150=${pairprep150}, blind-75=${blind75}).`
+    );
+    return;
   }
 
-  if (problems.length === 0) {
-    throw new Error(`No problem matched --problem=${problemFilter}`);
+  let selected = allProblems;
+  if (opts.problemFilter) {
+    selected = allProblems.filter((p) => p.slug === opts.problemFilter);
+    if (selected.length === 0) {
+      throw new Error(`No problem matched --problem=${opts.problemFilter}`);
+    }
+  } else if (opts.changed || opts.sample) {
+    const slugSet = new Set();
+    if (opts.changed) {
+      for (const s of getChangedProblemSlugs(opts.baseRef)) slugSet.add(s);
+    }
+    if (opts.sample) {
+      // Deduplicated automatically via Set when combined with --changed
+      for (const s of DEFAULT_SAMPLE_SLUGS) slugSet.add(s);
+    }
+    selected = allProblems.filter((p) => slugSet.has(p.slug));
+    if (selected.length === 0) {
+      console.log("[validate-problem-bank] No changed or sampled problems to validate.");
+      return;
+    }
+    console.log(
+      `[validate-problem-bank] Selected ${selected.length} unique problem(s) (changed=${opts.changed}, sample=${opts.sample}).`
+    );
   }
 
-  const selectedLangs = langFilter
-    ? LANGUAGES.filter((l) => l.key === langFilter)
+  if (opts.shard) {
+    selected = selected.filter(
+      (_, idx) => idx % opts.shard.total === opts.shard.index - 1
+    );
+    console.log(
+      `[validate-problem-bank] Shard ${opts.shard.index}/${opts.shard.total}: ${selected.length} problem(s).`
+    );
+  }
+
+  const selectedLangs = opts.langFilter
+    ? LANGUAGES.filter((l) => l.key === opts.langFilter)
     : LANGUAGES;
   if (selectedLangs.length === 0) {
-    throw new Error(`Unsupported --lang=${langFilter}`);
+    throw new Error(`Unsupported --lang=${opts.langFilter}`);
   }
 
   const socketPath = process.env.DOCKER_SOCKET_PATH || DEFAULT_DOCKER_SOCKET_PATH;
@@ -104,7 +309,7 @@ async function main() {
   let totalTestRuns = 0;
   const failures = [];
 
-  for (const problem of problems) {
+  for (const problem of selected) {
     const sortedTests = [...problem.tests].sort((a, b) => a.order - b.order);
 
     for (const lang of selectedLangs) {
@@ -137,7 +342,6 @@ async function main() {
           })
         : null;
 
-      // Function mode: single-container batch with server driver; stdio: per-test AD-7.
       const batch = await executor.judgeBatch(
         {
           runId,

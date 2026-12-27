@@ -13,6 +13,7 @@ export interface IUser extends Document {
   lastLoginAt?: Date;
   disabled: boolean;
   settings?: UserSettings;
+  savedProblemIds?: string[];
 }
 
 const UserSchema = new Schema<IUser>(
@@ -35,6 +36,7 @@ const UserSchema = new Schema<IUser>(
     lastLoginAt: { type: Date },
     disabled: { type: Boolean, default: false },
     settings: { type: Schema.Types.Mixed, required: false },
+    savedProblemIds: { type: [String], default: [] },
   },
   { collection: "users" }
 );

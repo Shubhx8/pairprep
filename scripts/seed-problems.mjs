@@ -40,55 +40,102 @@ export function loadBankProblemFiles(bankDir = defaultBankDir) {
 
 /**
  * Idempotently seeds validated bank problems and their ordered tests into the active
- * Mongoose connection. Derives testCount and hiddenTestCount deterministically from `tests`.
- * Never modifies rooms, custom problems, or unrelated collections.
+ * Mongoose connection with bounded concurrency. Never modifies rooms, custom problems,
+ * or unrelated collections.
  */
-export async function seedBankProblems(problems, repos) {
+export async function seedBankProblems(problems, repos, options = {}) {
   const { problemRepo, problemTestRepo } = repos;
+  const concurrency = Math.max(1, Math.min(16, Number(options.concurrency) || 1));
   let seededProblems = 0;
   let seededTests = 0;
+  let cursor = 0;
 
-  for (const problem of problems) {
-    const testCount = problem.tests.length;
-    const hiddenTestCount = problem.tests.filter((t) => t.isHidden).length;
+  async function worker() {
+    while (cursor < problems.length) {
+      const idx = cursor++;
+      const problem = problems[idx];
+      const testCount = problem.tests.length;
+      const hiddenTestCount = problem.tests.filter((t) => t.isHidden).length;
 
-    const savedProblem = await problemRepo.upsertBankProblem({
-      slug: problem.slug,
-      title: problem.title,
-      statementMd: problem.statementMd,
-      constraintsMd: problem.constraintsMd,
-      difficulty: problem.difficulty,
-      topics: problem.topics,
-      samples: problem.samples,
-      starterCode: problem.starterCode,
-      executionMode: problem.executionMode ?? "stdio",
-      ...(problem.entrypoint !== undefined ? { entrypoint: problem.entrypoint } : {}),
-      ...(problem.paramMeta !== undefined ? { paramMeta: problem.paramMeta } : {}),
-      ...(problem.returnType !== undefined ? { returnType: problem.returnType } : {}),
-      ...(problem.mutateParamIndex !== undefined
-        ? { mutateParamIndex: problem.mutateParamIndex }
-        : {}),
-      compareMode: problem.compareMode ?? "exact",
-      source: problem.source,
-      license: problem.license,
-      testCount,
-      hiddenTestCount,
-    });
+      const savedProblem = await problemRepo.upsertBankProblem({
+        slug: problem.slug,
+        title: problem.title,
+        statementMd: problem.statementMd,
+        constraintsMd: problem.constraintsMd,
+        difficulty: problem.difficulty,
+        topics: problem.topics,
+        ...(problem.category !== undefined ? { category: problem.category } : {}),
+        ...(problem.tracks !== undefined ? { tracks: problem.tracks } : {}),
+        ...(problem.roadmapOrder !== undefined
+          ? { roadmapOrder: problem.roadmapOrder }
+          : {}),
+        samples: problem.samples,
+        starterCode: problem.starterCode,
+        executionMode: problem.executionMode ?? "stdio",
+        ...(problem.entrypoint !== undefined ? { entrypoint: problem.entrypoint } : {}),
+        ...(problem.paramMeta !== undefined ? { paramMeta: problem.paramMeta } : {}),
+        ...(problem.returnType !== undefined ? { returnType: problem.returnType } : {}),
+        ...(problem.mutateParamIndex !== undefined
+          ? { mutateParamIndex: problem.mutateParamIndex }
+          : {}),
+        compareMode: problem.compareMode ?? "exact",
+        source: problem.source,
+        license: problem.license,
+        testCount,
+        hiddenTestCount,
+      });
 
-    const written = await problemTestRepo.replaceTestsForProblem(
-      String(savedProblem._id),
-      problem.tests
-    );
-    seededProblems++;
-    seededTests += written;
+      const written = await problemTestRepo.replaceTestsForProblem(
+        String(savedProblem._id),
+        problem.tests
+      );
+      seededProblems++;
+      seededTests += written;
+    }
   }
+
+  const workers = Array.from({ length: Math.min(concurrency, problems.length) }, () =>
+    worker()
+  );
+  await Promise.all(workers);
 
   return { seededProblems, seededTests };
 }
 
+function parseCliArgs(argv) {
+  let dryRun = false;
+  let concurrency = 4;
+  let only = null;
+  for (const arg of argv) {
+    if (arg === "--dry-run") {
+      dryRun = true;
+    } else if (arg.startsWith("--concurrency=")) {
+      const val = Number.parseInt(arg.slice("--concurrency=".length), 10);
+      if (Number.isFinite(val) && val >= 1 && val <= 16) {
+        concurrency = val;
+      }
+    } else if (arg.startsWith("--only=")) {
+      only = new Set(
+        arg
+          .slice("--only=".length)
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean)
+      );
+    }
+  }
+  return { dryRun, concurrency, only };
+}
+
 async function main() {
-  const dryRun = process.argv.includes("--dry-run");
-  const problems = loadBankProblemFiles();
+  const { dryRun, concurrency, only } = parseCliArgs(process.argv.slice(2));
+  const allProblems = loadBankProblemFiles();
+  const problems = only ? allProblems.filter((p) => only.has(p.slug)) : allProblems;
+
+  if (problems.length === 0) {
+    console.error("[seed-problems] No problems matched --only filter.");
+    process.exit(1);
+  }
 
   const totalTests = problems.reduce((acc, p) => acc + p.tests.length, 0);
   const totalHidden = problems.reduce(
@@ -102,8 +149,9 @@ async function main() {
     );
     for (const p of problems) {
       const hidden = p.tests.filter((t) => t.isHidden).length;
+      const trackNote = p.tracks?.length ? ` tracks=[${p.tracks.join(",")}]` : "";
       console.log(
-        `  - ${p.slug} [${p.difficulty}] (${p.topics.join(", ")}) tests=${p.tests.length} (hidden=${hidden})`
+        `  - ${p.slug} [${p.difficulty}] (${p.topics.join(", ")}) tests=${p.tests.length} (hidden=${hidden})${trackNote}`
       );
     }
     return;
@@ -120,14 +168,17 @@ async function main() {
     import("../apps/server/dist/repos/problemTestRepo.js"),
   ]);
 
+  const startedAt = Date.now();
   await mongoose.connect(uri);
   try {
-    const { seededProblems, seededTests } = await seedBankProblems(problems, {
-      problemRepo,
-      problemTestRepo,
-    });
+    const { seededProblems, seededTests } = await seedBankProblems(
+      problems,
+      { problemRepo, problemTestRepo },
+      { concurrency }
+    );
+    const elapsedSec = ((Date.now() - startedAt) / 1000).toFixed(2);
     console.log(
-      `[seed-problems] seeded ${seededProblems} problems and ${seededTests} tests cleanly.`
+      `[seed-problems] seeded ${seededProblems} problems and ${seededTests} tests cleanly (concurrency=${concurrency}, ${elapsedSec}s).`
     );
   } finally {
     await mongoose.disconnect();

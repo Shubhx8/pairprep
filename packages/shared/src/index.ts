@@ -531,9 +531,18 @@ export const RoomListQuerySchema = z.object({
 
 export type RoomListQuery = z.infer<typeof RoomListQuerySchema>;
 
+export const RoomListProblemMetaSchema = z.object({
+  title: z.string(),
+  difficulty: z.enum(["easy", "medium", "hard"]),
+  slug: z.string(),
+});
+
+export type RoomListProblemMeta = z.infer<typeof RoomListProblemMetaSchema>;
+
 export const RoomListResponseSchema = z.object({
   rooms: z.array(RoomDtoSchema).max(50),
   nextCursor: z.string().optional(),
+  problemMeta: z.record(z.string(), RoomListProblemMetaSchema).optional(),
 });
 
 export type RoomListResponse = z.infer<typeof RoomListResponseSchema>;

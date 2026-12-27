@@ -7,12 +7,18 @@ import type {
   ProblemParamMeta,
 } from "@pairprep/shared/judge";
 import {
+  PROBLEM_CATALOG_MAX_ITEMS,
+  PROBLEM_DEFAULT_CATEGORY,
   escapeRegexLiteral,
+  type ProblemCatalogItem,
   type ProblemDifficulty,
+  type ProblemFacetsResponse,
   type ProblemListQuery,
   type ProblemSample,
   type ProblemStarterCode,
+  type ProblemTrack,
   type ProblemVisibility,
+  type ProblemVisibilityFilter,
 } from "@pairprep/shared/problems";
 import { ProblemModel, type IProblem } from "../models/problems.js";
 
@@ -23,6 +29,9 @@ export interface UpsertBankProblemInput {
   constraintsMd: string;
   difficulty: ProblemDifficulty;
   topics: string[];
+  category?: string;
+  tracks?: string[];
+  roadmapOrder?: number;
   samples: ProblemSample[];
   starterCode: ProblemStarterCode;
   executionMode?: ExecutionMode;
@@ -44,6 +53,9 @@ export interface CreateCustomProblemInput {
   constraintsMd: string;
   difficulty: ProblemDifficulty;
   topics: string[];
+  category?: string;
+  tracks?: string[];
+  roadmapOrder?: number;
   samples: ProblemSample[];
   starterCode: ProblemStarterCode;
   testCount: number;
@@ -292,6 +304,12 @@ export class ProblemRepo {
       hiddenTestCount: input.hiddenTestCount,
     };
     const unsetFields: Record<string, string> = {};
+    if (input.category !== undefined) setFields["category"] = input.category;
+    else unsetFields["category"] = "";
+    if (input.tracks !== undefined) setFields["tracks"] = input.tracks;
+    else unsetFields["tracks"] = "";
+    if (input.roadmapOrder !== undefined) setFields["roadmapOrder"] = input.roadmapOrder;
+    else unsetFields["roadmapOrder"] = "";
     if (input.entrypoint !== undefined) setFields["entrypoint"] = input.entrypoint;
     else unsetFields["entrypoint"] = "";
     if (input.paramMeta !== undefined) setFields["paramMeta"] = input.paramMeta;
@@ -312,6 +330,252 @@ export class ProblemRepo {
       returnDocument: "after",
       setDefaultsOnInsert: true,
     }).exec();
+  }
+
+  private buildScopeFilter(
+    visibility: ProblemVisibilityFilter,
+    callerUserId: string,
+    track?: ProblemTrack
+  ): Record<string, unknown> {
+    const clauses: Record<string, unknown>[] = [];
+    if (visibility === "bank") {
+      clauses.push({ visibility: "bank" });
+    } else if (visibility === "mine") {
+      clauses.push({ visibility: "private", ownerId: callerUserId });
+    } else {
+      clauses.push({
+        $or: [{ visibility: "bank" }, { visibility: "private", ownerId: callerUserId }],
+      });
+    }
+    if (track) {
+      clauses.push({ tracks: track });
+    }
+    return clauses.length === 1 ? clauses[0]! : { $and: clauses };
+  }
+
+  /**
+   * Lightweight summary catalog for /problems Hub (up to 250 readable rows, zero heavy fields).
+   * Deterministic order: roadmapOrder ASC (nulls last via aggregation), title ASC, _id ASC.
+   */
+  public async getCatalog(
+    options: { visibility: ProblemVisibilityFilter; track?: ProblemTrack },
+    callerUserId: string
+  ): Promise<ProblemCatalogItem[]> {
+    const match = this.buildScopeFilter(options.visibility, callerUserId, options.track);
+    const docs = await ProblemModel.aggregate<{
+      _id: unknown;
+      slug: string;
+      title: string;
+      difficulty: ProblemDifficulty;
+      category?: string;
+      tracks?: ProblemTrack[];
+      roadmapOrder?: number;
+      topics: string[];
+      executionMode?: "stdio" | "function";
+      visibility: ProblemVisibility;
+      testCount: number;
+    }>([
+      { $match: match },
+      {
+        $addFields: {
+          __sortOrder: { $ifNull: ["$roadmapOrder", 999_999] },
+        },
+      },
+      { $sort: { __sortOrder: 1, title: 1, _id: 1 } },
+      { $limit: PROBLEM_CATALOG_MAX_ITEMS },
+      {
+        $project: {
+          slug: 1,
+          title: 1,
+          difficulty: 1,
+          category: 1,
+          tracks: 1,
+          roadmapOrder: 1,
+          topics: 1,
+          executionMode: 1,
+          visibility: 1,
+          testCount: 1,
+        },
+      },
+    ]).exec();
+
+    return docs.map((d) => ({
+      id: String(d._id),
+      slug: d.slug,
+      title: d.title,
+      difficulty: d.difficulty,
+      category:
+        d.category && d.category.trim().length > 0
+          ? d.category
+          : PROBLEM_DEFAULT_CATEGORY,
+      tracks: Array.isArray(d.tracks) ? d.tracks : [],
+      ...(typeof d.roadmapOrder === "number" ? { roadmapOrder: d.roadmapOrder } : {}),
+      topics: Array.isArray(d.topics) ? d.topics : [],
+      executionMode: d.executionMode ?? "stdio",
+      visibility: d.visibility,
+      testCount: d.testCount,
+    }));
+  }
+
+  /**
+   * Server-side $facet counts intersected strictly with the active visibility + track scope.
+   * Never reads `problem_tests`.
+   */
+  public async getProblemFacets(
+    options: { visibility: ProblemVisibilityFilter; track?: ProblemTrack },
+    callerUserId: string,
+    solvedProblemIds: readonly string[],
+    savedProblemIds: readonly string[]
+  ): Promise<ProblemFacetsResponse> {
+    const match = this.buildScopeFilter(options.visibility, callerUserId, options.track);
+    const solvedSet = new Set(solvedProblemIds);
+    const savedSet = new Set(savedProblemIds);
+
+    const docs = await ProblemModel.find(match)
+      .select("difficulty category topics")
+      .lean<
+        Array<{
+          _id: unknown;
+          difficulty: ProblemDifficulty;
+          category?: string;
+          topics: string[];
+        }>
+      >()
+      .exec();
+
+    let solvedTotal = 0;
+    let savedTotal = 0;
+    const byDifficulty = {
+      easy: { total: 0, solved: 0 },
+      medium: { total: 0, solved: 0 },
+      hard: { total: 0, solved: 0 },
+    };
+    const catMap = new Map<string, { total: number; solved: number }>();
+    const topicMap = new Map<string, number>();
+
+    for (const doc of docs) {
+      const id = String(doc._id);
+      const isSolved = solvedSet.has(id);
+      const isSaved = savedSet.has(id);
+      if (isSolved) solvedTotal++;
+      if (isSaved) savedTotal++;
+
+      byDifficulty[doc.difficulty].total++;
+      if (isSolved) byDifficulty[doc.difficulty].solved++;
+
+      const cat =
+        doc.category && doc.category.trim().length > 0
+          ? doc.category
+          : PROBLEM_DEFAULT_CATEGORY;
+      let catEntry = catMap.get(cat);
+      if (!catEntry) {
+        catEntry = { total: 0, solved: 0 };
+        catMap.set(cat, catEntry);
+      }
+      catEntry.total++;
+      if (isSolved) catEntry.solved++;
+
+      for (const topic of doc.topics ?? []) {
+        topicMap.set(topic, (topicMap.get(topic) ?? 0) + 1);
+      }
+    }
+
+    const byCategory = Array.from(catMap.entries()).map(([category, counts]) => ({
+      category,
+      total: counts.total,
+      solved: counts.solved,
+    }));
+    const byTopic = Array.from(topicMap.entries())
+      .map(([topic, count]) => ({ topic, count }))
+      .sort((a, b) => b.count - a.count || a.topic.localeCompare(b.topic));
+
+    return {
+      total: docs.length,
+      solvedTotal,
+      savedTotal,
+      byDifficulty,
+      byCategory,
+      byTopic,
+    };
+  }
+
+  /**
+   * Returns a single random readable problem matching optional filters ($sample).
+   */
+  public async findRandomReadable(
+    options: {
+      visibility: ProblemVisibilityFilter;
+      track?: ProblemTrack;
+      difficulty?: ProblemDifficulty;
+      topic?: string;
+      excludeIds?: readonly string[];
+    },
+    callerUserId: string
+  ): Promise<IProblem | null> {
+    const baseFilter = this.buildScopeFilter(
+      options.visibility,
+      callerUserId,
+      options.track
+    );
+    const clauses: Record<string, unknown>[] = [baseFilter];
+    if (options.difficulty) clauses.push({ difficulty: options.difficulty });
+    if (options.topic) clauses.push({ topics: options.topic });
+    if (options.excludeIds && options.excludeIds.length > 0) {
+      const oids = options.excludeIds
+        .filter((id) => mongoose.Types.ObjectId.isValid(id))
+        .map((id) => new mongoose.Types.ObjectId(id));
+      if (oids.length > 0) {
+        clauses.push({ _id: { $nin: oids } });
+      }
+    }
+    const match = clauses.length === 1 ? clauses[0]! : { $and: clauses };
+    const rows = await ProblemModel.aggregate<IProblem>([
+      { $match: match },
+      { $sample: { size: 1 } },
+      { $project: { ownerId: 0 } },
+    ]).exec();
+    return rows[0] ?? null;
+  }
+
+  /**
+   * Batch-hydrates minimal summary metadata ({ title, difficulty, slug }) for problems
+   * attached to rooms the caller is ALREADY authorized to see (supports collaborator
+   * access to shared private PB-4 titles while omitting ownerId and problem_tests).
+   */
+  public async findSummariesByIds(
+    problemIds: readonly string[]
+  ): Promise<
+    Record<string, { title: string; difficulty: ProblemDifficulty; slug: string }>
+  > {
+    const validOids = Array.from(
+      new Set(problemIds.filter((id) => mongoose.Types.ObjectId.isValid(id)))
+    ).map((id) => new mongoose.Types.ObjectId(id));
+    if (validOids.length === 0) return {};
+
+    const docs = await ProblemModel.find({ _id: { $in: validOids } })
+      .select("title difficulty slug")
+      .lean<
+        Array<{
+          _id: unknown;
+          title: string;
+          difficulty: ProblemDifficulty;
+          slug: string;
+        }>
+      >()
+      .exec();
+
+    const out: Record<
+      string,
+      { title: string; difficulty: ProblemDifficulty; slug: string }
+    > = {};
+    for (const doc of docs) {
+      out[String(doc._id)] = {
+        title: doc.title,
+        difficulty: doc.difficulty,
+        slug: doc.slug,
+      };
+    }
+    return out;
   }
 }
 

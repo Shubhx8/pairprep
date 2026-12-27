@@ -5,7 +5,6 @@ import {
   activityApi,
   apiClient,
   ApiClientError,
-  problemApi,
   roomApi,
   type MeActivityResponse,
 } from "../lib/apiClient.js";
@@ -114,6 +113,13 @@ export default function DashboardPage() {
       const data = await apiClient.get<RoomListResponse>("/rooms?limit=12");
       setRooms(data.rooms);
       setNextCursor(data.nextCursor);
+      if (data.problemMeta) {
+        const titles: Record<string, string> = {};
+        for (const [id, meta] of Object.entries(data.problemMeta)) {
+          titles[id] = meta.title;
+        }
+        setProblemTitles(titles);
+      }
     } catch (err) {
       if (err instanceof ApiClientError) {
         setError({ message: err.message, requestId: err.requestId });
@@ -128,16 +134,6 @@ export default function DashboardPage() {
   useEffect(() => {
     if (status === "authenticated") {
       void fetchRooms();
-      problemApi
-        .list({ visibility: "all", limit: 50 })
-        .then((res) => {
-          const map: Record<string, string> = {};
-          for (const p of res.items) map[p.id] = p.title;
-          setProblemTitles(map);
-        })
-        .catch(() => {
-          // Non-fatal: rooms still render cleanly without problem title chip
-        });
     } else if (status === "anonymous") {
       setIsLoading(false);
     }
@@ -176,6 +172,15 @@ export default function DashboardPage() {
       );
       setRooms((prev) => [...prev, ...data.rooms]);
       setNextCursor(data.nextCursor);
+      if (data.problemMeta) {
+        setProblemTitles((prev) => {
+          const next = { ...prev };
+          for (const [id, meta] of Object.entries(data.problemMeta!)) {
+            next[id] = meta.title;
+          }
+          return next;
+        });
+      }
     } catch (err) {
       if (err instanceof ApiClientError) {
         setError({ message: err.message, requestId: err.requestId });

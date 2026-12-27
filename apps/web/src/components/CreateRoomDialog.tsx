@@ -1,4 +1,4 @@
-import { useState, useEffect, type FormEvent } from "react";
+import { useState, useEffect, useCallback, useRef, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Modal,
@@ -10,9 +10,19 @@ import {
 } from "./ui/Modal.js";
 import { Button } from "./ui/Button.js";
 import { Input } from "./ui/Input.js";
-import { apiClient, ApiClientError } from "../lib/apiClient.js";
+import { apiClient, ApiClientError, problemApi } from "../lib/apiClient.js";
 import type { RoomDto, RoomType, SupportedLanguage } from "@pairprep/shared";
-import { Code2, Sparkles, AlertCircle, Clock, UserCheck, Tag, X } from "lucide-react";
+import {
+  Code2,
+  Sparkles,
+  AlertCircle,
+  Clock,
+  UserCheck,
+  Tag,
+  X,
+  Search,
+  Check,
+} from "lucide-react";
 
 interface ProblemOption {
   id: string;
@@ -71,13 +81,26 @@ export function CreateRoomDialog({
     String(initialTimeLimitMin)
   );
   const [selectedProblemId, setSelectedProblemId] = useState<string>(initialProblemId);
+  const [selectedProblemDetail, setSelectedProblemDetail] =
+    useState<ProblemOption | null>(null);
   const [problems, setProblems] = useState<ProblemOption[]>([]);
+  const [problemsNextCursor, setProblemsNextCursor] = useState<string | null>(null);
+  const [problemSearch, setProblemSearch] = useState("");
+  const [debouncedProblemSearch, setDebouncedProblemSearch] = useState("");
   const [isLoadingProblems, setIsLoadingProblems] = useState(false);
-  const [loadedVersion, setLoadedVersion] = useState<number>(-1);
+  const [isLoadingMoreProblems, setIsLoadingMoreProblems] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const problemReqIdRef = useRef(0);
 
-  const selectedProblem = problems.find((p) => p.id === selectedProblemId) ?? null;
+  const selectedProblem =
+    problems.find((p) => p.id === selectedProblemId) ??
+    (selectedProblemDetail?.id === selectedProblemId ? selectedProblemDetail : null);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedProblemSearch(problemSearch.trim()), 200);
+    return () => clearTimeout(timer);
+  }, [problemSearch]);
 
   // Apply initial launch presets whenever the dialog opens
   useEffect(() => {
@@ -85,32 +108,72 @@ export function CreateRoomDialog({
     setRoomType(initialRoomType);
     setSelectedProblemId(initialProblemId);
     setTimeLimitInput(String(initialTimeLimitMin));
+    setProblemSearch("");
+    setDebouncedProblemSearch("");
     setError(null);
   }, [open, initialRoomType, initialProblemId, initialTimeLimitMin]);
 
-  // Fetch problem bank for BOTH Practice & Interview rooms when opened
+  const fetchProblemsPage = useCallback(
+    async (cursor?: string) => {
+      const reqId = ++problemReqIdRef.current;
+      if (cursor) setIsLoadingMoreProblems(true);
+      else setIsLoadingProblems(true);
+      try {
+        const res = await problemApi.list({
+          visibility: "all",
+          limit: 20,
+          ...(debouncedProblemSearch ? { q: debouncedProblemSearch } : {}),
+          ...(cursor ? { cursor } : {}),
+        });
+        if (reqId !== problemReqIdRef.current) return;
+        setProblems((prev) => (cursor ? [...prev, ...res.items] : res.items));
+        setProblemsNextCursor(res.nextCursor);
+      } catch {
+        // Non-fatal: user can still create a room without a problem attached
+      } finally {
+        if (reqId === problemReqIdRef.current) {
+          setIsLoadingProblems(false);
+          setIsLoadingMoreProblems(false);
+        }
+      }
+    },
+    [debouncedProblemSearch]
+  );
+
+  // Fetch problem bank page (debounced server search, limit=20)
   useEffect(() => {
-    if (!open || loadedVersion === problemsVersion) return;
+    if (!open) return;
+    void fetchProblemsPage();
+  }, [open, problemsVersion, fetchProblemsPage]);
+
+  // Hydrate single pre-filled problem if it's beyond page 1
+  useEffect(() => {
+    if (!open || !selectedProblemId) {
+      setSelectedProblemDetail(null);
+      return;
+    }
+    if (problems.some((p) => p.id === selectedProblemId)) return;
     let cancelled = false;
-    setIsLoadingProblems(true);
-    apiClient
-      .get<{ items: ProblemOption[] }>("/problems?visibility=all&limit=50")
-      .then((res) => {
-        if (!cancelled && Array.isArray(res.items)) {
-          setProblems(res.items);
-          setLoadedVersion(problemsVersion);
+    problemApi
+      .get(selectedProblemId)
+      .then((p) => {
+        if (!cancelled) {
+          setSelectedProblemDetail({
+            id: p.id,
+            slug: p.slug,
+            title: p.title,
+            difficulty: p.difficulty,
+            topics: p.topics,
+          });
         }
       })
       .catch(() => {
-        // Non-fatal: user can still create a room without a problem attached
-      })
-      .finally(() => {
-        if (!cancelled) setIsLoadingProblems(false);
+        // Non-fatal
       });
     return () => {
       cancelled = true;
     };
-  }, [open, loadedVersion, problemsVersion]);
+  }, [open, selectedProblemId, problems]);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -318,9 +381,9 @@ export function CreateRoomDialog({
               </div>
             </div>
 
-            {/* Problem Picker (available for BOTH Practice & Interview rooms) */}
-            <div className="rounded-xl border border-border-subtle bg-surface-subtle/60 p-3.5">
-              <div className="flex items-center justify-between gap-2 mb-1.5">
+            {/* Problem Picker (searchable + paginated for 150+ problems) */}
+            <div className="rounded-xl border border-border-subtle bg-surface-subtle/60 p-3.5 space-y-2">
+              <div className="flex items-center justify-between gap-2">
                 <label
                   htmlFor="interview-problem-select"
                   className="block text-xs font-medium text-text-secondary"
@@ -338,28 +401,9 @@ export function CreateRoomDialog({
                   </button>
                 )}
               </div>
-              <select
-                id="interview-problem-select"
-                data-testid="interview-problem-select"
-                value={selectedProblemId}
-                onChange={(e) => setSelectedProblemId(e.target.value)}
-                disabled={isSubmitting || isLoadingProblems}
-                className="w-full rounded-lg border border-border-input bg-surface px-3 py-2 text-xs text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <option value="">
-                  {isLoadingProblems
-                    ? "Loading problems..."
-                    : "Blank workspace (no problem attached)"}
-                </option>
-                {problems.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.title} · {p.difficulty.toUpperCase()}
-                  </option>
-                ))}
-              </select>
 
               {selectedProblem && (
-                <div className="mt-2 flex flex-wrap items-center gap-1.5 rounded-lg border border-border-subtle bg-surface px-2.5 py-2">
+                <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-primary/30 bg-surface px-2.5 py-2">
                   <span
                     className={`inline-flex items-center rounded-md border px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
                       DIFFICULTY_STYLES[selectedProblem.difficulty]
@@ -381,6 +425,83 @@ export function CreateRoomDialog({
                   ))}
                 </div>
               )}
+
+              <div className="relative">
+                <Search
+                  className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-text-subtle pointer-events-none"
+                  aria-hidden="true"
+                />
+                <input
+                  id="interview-problem-select"
+                  data-testid="interview-problem-select"
+                  type="text"
+                  value={problemSearch}
+                  onChange={(e) => setProblemSearch(e.target.value)}
+                  disabled={isSubmitting}
+                  placeholder="Search problems or leave blank..."
+                  aria-label="Search problem bank"
+                  className="w-full rounded-lg border border-border-input bg-surface pl-8 pr-3 py-1.5 text-xs text-text-primary placeholder:text-text-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                />
+              </div>
+
+              <div className="max-h-36 overflow-y-auto overscroll-contain rounded-lg border border-border-subtle bg-surface divide-y divide-border-subtle">
+                <button
+                  type="button"
+                  onClick={() => setSelectedProblemId("")}
+                  className={`w-full px-2.5 py-1.5 flex items-center justify-between text-left text-[11px] transition-colors cursor-pointer hover:bg-surface-hover ${
+                    selectedProblemId === ""
+                      ? "bg-primary/8 text-primary font-medium"
+                      : "text-text-secondary"
+                  }`}
+                >
+                  <span>Blank workspace (no problem attached)</span>
+                  {selectedProblemId === "" && (
+                    <Check className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  )}
+                </button>
+                {isLoadingProblems ? (
+                  <p className="px-2.5 py-2 text-[11px] text-text-subtle">
+                    Loading problems...
+                  </p>
+                ) : (
+                  <>
+                    {problems.map((p) => {
+                      const active = selectedProblemId === p.id;
+                      return (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() => setSelectedProblemId(p.id)}
+                          className={`w-full px-2.5 py-1.5 flex items-center justify-between gap-2 text-left text-xs transition-colors cursor-pointer hover:bg-surface-hover ${
+                            active ? "bg-primary/8 text-text-primary font-medium" : ""
+                          }`}
+                        >
+                          <span className="truncate">{p.title}</span>
+                          <span
+                            className={`shrink-0 rounded border px-1.5 py-0 text-[9px] font-semibold uppercase ${DIFFICULTY_STYLES[p.difficulty]}`}
+                          >
+                            {p.difficulty}
+                          </span>
+                        </button>
+                      );
+                    })}
+                    {problemsNextCursor && (
+                      <div className="p-1.5 flex justify-center">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          isLoading={isLoadingMoreProblems}
+                          onClick={() => void fetchProblemsPage(problemsNextCursor)}
+                          className="h-6 text-[11px]"
+                        >
+                          Load more
+                        </Button>
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
             </div>
 
             {/* Interview-only Controls */}

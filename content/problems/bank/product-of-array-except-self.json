@@ -1,0 +1,455 @@
+{
+  "slug": "product-of-array-except-self",
+  "title": "Product of Array Except Self",
+  "difficulty": "medium",
+  "topics": ["arrays", "prefix-sum"],
+  "category": "Arrays & Hashing",
+  "tracks": ["pairprep-150", "blind-75"],
+  "roadmapOrder": 8,
+  "source": "pairprep-curated",
+  "license": "MIT",
+  "statementMd": "Given an integer array `nums`, return an array `answer` where `answer[i]` equals the product of all elements in `nums` except `nums[i]`. Aim for `O(n)` time without using division.",
+  "constraintsMd": "- `2 <= nums.length <= 10^5`\n- `-30 <= nums[i] <= 30`\n- Every prefix/suffix product fits in a 32-bit signed integer.",
+  "executionMode": "function",
+  "entrypoint": "productExceptSelf",
+  "paramMeta": [
+    {
+      "name": "nums",
+      "type": "int[]"
+    }
+  ],
+  "returnType": "int[]",
+  "compareMode": "exact",
+  "samples": [
+    {
+      "input": "[[1,2,3,4]]",
+      "expected": "[24,12,8,6]",
+      "explanation": "Products excluding each index are [24, 12, 8, 6]."
+    },
+    {
+      "input": "[[-1,1,0,-3,3]]",
+      "expected": "[0,0,9,0,0]",
+      "explanation": "Only index 2 has non-zero product (-1)*1*(-3)*3 = 9."
+    }
+  ],
+  "starterCode": {
+    "python": "class Solution:\n    def productExceptSelf(self, nums: List[int]) -> List[int]:\n        # Write your solution here\n        return []\n",
+    "cpp": "class Solution {\npublic:\n    vector<int> productExceptSelf(vector<int>& nums) {\n        // Write your solution here\n        return {};\n    }\n};\n",
+    "javascript": "/**\n * @param {number[]} nums\n * @return {number[]}\n */\nvar productExceptSelf = function(nums) {\n  // Write your solution here\n  return [];\n};\n"
+  },
+  "tests": [
+    {
+      "order": 0,
+      "input": "[[1,2,3,4]]",
+      "expected": "[24,12,8,6]",
+      "isHidden": false,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 1,
+      "input": "[[-1,1,0,-3,3]]",
+      "expected": "[0,0,9,0,0]",
+      "isHidden": false,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 2,
+      "input": "[[0,0]]",
+      "expected": "[0,0]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 3,
+      "input": "[[1,0]]",
+      "expected": "[0,1]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 4,
+      "input": "[[0,1]]",
+      "expected": "[1,0]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 5,
+      "input": "[[1,2]]",
+      "expected": "[2,1]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 6,
+      "input": "[[-1,-2]]",
+      "expected": "[-2,-1]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 7,
+      "input": "[[-1,1,-1,1]]",
+      "expected": "[-1,1,-1,1]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 8,
+      "input": "[[2,3,4,5]]",
+      "expected": "[60,40,30,24]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 9,
+      "input": "[[0,2,3,4]]",
+      "expected": "[24,0,0,0]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 10,
+      "input": "[[2,0,3,0]]",
+      "expected": "[0,0,0,0]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 11,
+      "input": "[[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]]",
+      "expected": "[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 12,
+      "input": "[[-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1]]",
+      "expected": "[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 13,
+      "input": "[[3,-1,-2,-2,1,2,-2,-3,0,-2]]",
+      "expected": "[0,0,0,0,0,0,0,0,288,0]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 14,
+      "input": "[[1,3,-2]]",
+      "expected": "[-6,-2,3]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 15,
+      "input": "[[2,-3,3,2,1]]",
+      "expected": "[-18,12,-12,-18,-36]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 16,
+      "input": "[[-2,-1,-3,0,3,-2,2,1]]",
+      "expected": "[0,0,0,72,0,0,0,0]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 17,
+      "input": "[[1,-3,-3,2,2,-3]]",
+      "expected": "[-108,36,36,-54,-54,36]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 18,
+      "input": "[[0,3,-1,3,-2,-1,1,2,0,-3,-2]]",
+      "expected": "[0,0,0,0,0,0,0,0,0,0,0]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 19,
+      "input": "[[-3,-2]]",
+      "expected": "[-2,-3]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 20,
+      "input": "[[3,3,2,3,-1,1]]",
+      "expected": "[-18,-18,-27,-18,54,-54]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 21,
+      "input": "[[-1,-2,-3,2,1,0,2,3,0,-3,-2]]",
+      "expected": "[0,0,0,0,0,0,0,0,0,0,0]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 22,
+      "input": "[[-2,-1,2,3,-3,-2,1,0]]",
+      "expected": "[0,0,0,0,0,0,0,72]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 23,
+      "input": "[[1,1,2,1,-1,2,-3,-3,2,1]]",
+      "expected": "[-72,-72,-36,-72,72,-36,24,24,-36,-72]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 24,
+      "input": "[[3,1]]",
+      "expected": "[1,3]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 25,
+      "input": "[[3,1,2,-2,0,1,-1,2,2]]",
+      "expected": "[0,0,0,0,48,0,0,0,0]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 26,
+      "input": "[[-2,2,3]]",
+      "expected": "[6,-6,-4]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 27,
+      "input": "[[2,1,-2,-3,3,-3,-1,3,-1,0]]",
+      "expected": "[0,0,0,0,0,0,0,0,0,-324]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 28,
+      "input": "[[-2,-1]]",
+      "expected": "[-1,-2]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 29,
+      "input": "[[2,2]]",
+      "expected": "[2,2]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 30,
+      "input": "[[-1,3,2,-2,0,-2,-3,-3,0]]",
+      "expected": "[0,0,0,0,0,0,0,0,0]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 31,
+      "input": "[[2,1]]",
+      "expected": "[1,2]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 32,
+      "input": "[[2,-3,3]]",
+      "expected": "[-9,6,-6]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 33,
+      "input": "[[-1,-3,-3,-1,-1,-2,-3]]",
+      "expected": "[54,18,18,54,54,27,18]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 34,
+      "input": "[[-2,-1,-1,-3,2,-1,-2,-2,-1]]",
+      "expected": "[-24,-48,-48,-16,24,-48,-24,-24,-48]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 35,
+      "input": "[[-3,2,-3,3,2,2]]",
+      "expected": "[-72,108,-72,72,108,108]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 36,
+      "input": "[[-1,3,0,-1,-1,1,3,-2,1]]",
+      "expected": "[0,0,18,0,0,0,0,0,0]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 37,
+      "input": "[[2,0,-3]]",
+      "expected": "[0,-6,0]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 38,
+      "input": "[[-2,2,0,-1]]",
+      "expected": "[0,0,4,0]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 39,
+      "input": "[[-1,-1,3,2,0,-3,1,2,-1,-2,-2,1]]",
+      "expected": "[0,0,0,0,144,0,0,0,0,0,0,0]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 40,
+      "input": "[[-2,0,2,2,2,1,2,0,-2,-2,0,0]]",
+      "expected": "[0,0,0,0,0,0,0,0,0,0,0,0]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 41,
+      "input": "[[-1,3,1,-3,-2,0,0,0,-3,1,0]]",
+      "expected": "[0,0,0,0,0,0,0,0,0,0,0]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 42,
+      "input": "[[-1,0,3,0,-1,-3,0,3]]",
+      "expected": "[0,0,0,0,0,0,0,0]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 43,
+      "input": "[[-3,-1,2,-2,3,-1,0,0,-1,2,-3]]",
+      "expected": "[0,0,0,0,0,0,0,0,0,0,0]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 44,
+      "input": "[[-1,-3,-2,1,3,-3]]",
+      "expected": "[-54,-18,-27,54,18,-18]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 45,
+      "input": "[[0,-3,3,-3,-2,1,3,3,3]]",
+      "expected": "[-1458,0,0,0,0,0,0,0,0]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 46,
+      "input": "[[-2,-3,-1,0,3,1,2,2]]",
+      "expected": "[0,0,0,-72,0,0,0,0]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 47,
+      "input": "[[-3,-2]]",
+      "expected": "[-2,-3]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 48,
+      "input": "[[2,1,2,3,0,-3,-2,1,-2,-1,0]]",
+      "expected": "[0,0,0,0,0,0,0,0,0,0,0]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 49,
+      "input": "[[2,-2,1,2,2]]",
+      "expected": "[-8,8,-16,-8,-8]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 50,
+      "input": "[[-1,-2,-3,-1,3,0,3,-2,0,-2,1]]",
+      "expected": "[0,0,0,0,0,0,0,0,0,0,0]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 51,
+      "input": "[[0,1,0,2,3,-2,-2,1,0]]",
+      "expected": "[0,0,0,0,0,0,0,0,0]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 52,
+      "input": "[[3,0,-1,1,2]]",
+      "expected": "[0,-6,0,0,0]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 53,
+      "input": "[[-1,-3,-3,1]]",
+      "expected": "[9,3,3,-9]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 54,
+      "input": "[[2,2,2,2]]",
+      "expected": "[8,8,8,8]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 55,
+      "input": "[[-1,-2,3]]",
+      "expected": "[-6,-3,2]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 56,
+      "input": "[[-1,3,-3]]",
+      "expected": "[-9,3,-3]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 57,
+      "input": "[[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]]",
+      "expected": "[16777216,16777216,16777216,16777216,16777216,16777216,16777216,16777216,16777216,16777216,16777216,16777216,16777216,16777216,16777216,16777216,16777216,16777216,16777216,16777216,16777216,16777216,16777216,16777216,16777216,33554432,33554432,33554432,33554432,33554432,33554432,33554432,33554432,33554432,33554432,33554432,33554432,33554432,33554432,33554432,33554432,33554432,33554432,33554432,33554432,33554432,33554432,33554432,33554432,33554432]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 58,
+      "input": "[[1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1]]",
+      "expected": "[1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    }
+  ]
+}

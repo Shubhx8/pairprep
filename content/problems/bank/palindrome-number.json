@@ -1,0 +1,460 @@
+{
+  "slug": "palindrome-number",
+  "title": "Palindrome Number",
+  "difficulty": "easy",
+  "topics": ["math"],
+  "category": "Math & Geometry",
+  "tracks": ["pairprep-150"],
+  "roadmapOrder": 135,
+  "source": "pairprep-curated",
+  "license": "MIT",
+  "statementMd": "Given a 32-bit signed integer `x`, return `true` if `x` reads the same forward and backward in base 10 (negative numbers are never palindromes).",
+  "constraintsMd": "- `-2^31 <= x <= 2^31 - 1`",
+  "executionMode": "function",
+  "entrypoint": "isPalindrome",
+  "paramMeta": [
+    {
+      "name": "x",
+      "type": "int"
+    }
+  ],
+  "returnType": "bool",
+  "compareMode": "exact",
+  "samples": [
+    {
+      "input": "[121]",
+      "expected": "true",
+      "explanation": "Reads 121 both ways."
+    },
+    {
+      "input": "[-121]",
+      "expected": "false",
+      "explanation": "Leading minus sign breaks symmetry."
+    },
+    {
+      "input": "[10]",
+      "expected": "false",
+      "explanation": "Reversed is 01 != 10."
+    }
+  ],
+  "starterCode": {
+    "python": "class Solution:\n    def isPalindrome(self, x: int) -> bool:\n        # Write your solution here\n        return False\n",
+    "cpp": "class Solution {\npublic:\n    bool isPalindrome(int x) {\n        // Write your solution here\n        return false;\n    }\n};\n",
+    "javascript": "/**\n * @param {number} x\n * @return {boolean}\n */\nvar isPalindrome = function(x) {\n  // Write your solution here\n  return false;\n};\n"
+  },
+  "tests": [
+    {
+      "order": 0,
+      "input": "[121]",
+      "expected": "true",
+      "isHidden": false,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 1,
+      "input": "[-121]",
+      "expected": "false",
+      "isHidden": false,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 2,
+      "input": "[10]",
+      "expected": "false",
+      "isHidden": false,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 3,
+      "input": "[0]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 4,
+      "input": "[1]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 5,
+      "input": "[9]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 6,
+      "input": "[11]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 7,
+      "input": "[22]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 8,
+      "input": "[100]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 9,
+      "input": "[101]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 10,
+      "input": "[1221]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 11,
+      "input": "[12321]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 12,
+      "input": "[123321]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 13,
+      "input": "[12345]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 14,
+      "input": "[-1]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 15,
+      "input": "[-101]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 16,
+      "input": "[1000021]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 17,
+      "input": "[2147447412]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 18,
+      "input": "[2147483647]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 19,
+      "input": "[-2147483648]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 20,
+      "input": "[1000000001]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 21,
+      "input": "[746560]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 22,
+      "input": "[907797709]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 23,
+      "input": "[104132]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 24,
+      "input": "[977656779]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 25,
+      "input": "[595889]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 26,
+      "input": "[132858231]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 27,
+      "input": "[925606529]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 28,
+      "input": "[33288233]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 29,
+      "input": "[638707836]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 30,
+      "input": "[1359531]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 31,
+      "input": "[883073]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 32,
+      "input": "[49000094]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 33,
+      "input": "[368543]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 34,
+      "input": "[523919]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 35,
+      "input": "[602052]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 36,
+      "input": "[969434]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 37,
+      "input": "[-26240]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 38,
+      "input": "[64266246]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 39,
+      "input": "[680404086]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 40,
+      "input": "[558718]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 41,
+      "input": "[465707564]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 42,
+      "input": "[622101226]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 43,
+      "input": "[644158]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 44,
+      "input": "[644080]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 45,
+      "input": "[675576]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 46,
+      "input": "[318202813]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 47,
+      "input": "[-29222]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 48,
+      "input": "[5355535]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 49,
+      "input": "[76264]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 50,
+      "input": "[825858528]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 51,
+      "input": "[586303685]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 52,
+      "input": "[264776]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 53,
+      "input": "[565565]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 54,
+      "input": "[13944]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 55,
+      "input": "[36133163]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 56,
+      "input": "[425659]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 57,
+      "input": "[564627]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 58,
+      "input": "[64577546]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    }
+  ]
+}

@@ -1,0 +1,460 @@
+{
+  "slug": "number-of-1-bits",
+  "title": "Number of 1 Bits",
+  "difficulty": "easy",
+  "topics": ["bit-manipulation"],
+  "category": "Bit Manipulation",
+  "tracks": ["pairprep-150", "blind-75"],
+  "roadmapOrder": 144,
+  "source": "pairprep-curated",
+  "license": "MIT",
+  "statementMd": "Given a non-negative 32-bit integer `n`, return the number of set (`1`) bits in its binary representation (Hamming weight).",
+  "constraintsMd": "- `0 <= n <= 2^31 - 1`",
+  "executionMode": "function",
+  "entrypoint": "hammingWeight",
+  "paramMeta": [
+    {
+      "name": "n",
+      "type": "int"
+    }
+  ],
+  "returnType": "int",
+  "compareMode": "exact",
+  "samples": [
+    {
+      "input": "[11]",
+      "expected": "3",
+      "explanation": "1011 in binary has 3 set bits."
+    },
+    {
+      "input": "[128]",
+      "expected": "1",
+      "explanation": "10000000 has 1 set bit."
+    },
+    {
+      "input": "[2147483645]",
+      "expected": "30",
+      "explanation": "30 set bits."
+    }
+  ],
+  "starterCode": {
+    "python": "class Solution:\n    def hammingWeight(self, n: int) -> int:\n        # Write your solution here\n        return 0\n",
+    "cpp": "class Solution {\npublic:\n    int hammingWeight(int n) {\n        // Write your solution here\n        return 0;\n    }\n};\n",
+    "javascript": "/**\n * @param {number} n\n * @return {number}\n */\nvar hammingWeight = function(n) {\n  // Write your solution here\n  return 0;\n};\n"
+  },
+  "tests": [
+    {
+      "order": 0,
+      "input": "[11]",
+      "expected": "3",
+      "isHidden": false,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 1,
+      "input": "[128]",
+      "expected": "1",
+      "isHidden": false,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 2,
+      "input": "[2147483645]",
+      "expected": "30",
+      "isHidden": false,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 3,
+      "input": "[0]",
+      "expected": "0",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 4,
+      "input": "[1]",
+      "expected": "1",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 5,
+      "input": "[2]",
+      "expected": "1",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 6,
+      "input": "[3]",
+      "expected": "2",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 7,
+      "input": "[7]",
+      "expected": "3",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 8,
+      "input": "[8]",
+      "expected": "1",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 9,
+      "input": "[15]",
+      "expected": "4",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 10,
+      "input": "[16]",
+      "expected": "1",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 11,
+      "input": "[31]",
+      "expected": "5",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 12,
+      "input": "[64]",
+      "expected": "1",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 13,
+      "input": "[127]",
+      "expected": "7",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 14,
+      "input": "[255]",
+      "expected": "8",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 15,
+      "input": "[256]",
+      "expected": "1",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 16,
+      "input": "[1023]",
+      "expected": "10",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 17,
+      "input": "[65535]",
+      "expected": "16",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 18,
+      "input": "[2147483647]",
+      "expected": "31",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 19,
+      "input": "[1756600639]",
+      "expected": "18",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 20,
+      "input": "[1362861824]",
+      "expected": "14",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 21,
+      "input": "[567442435]",
+      "expected": "13",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 22,
+      "input": "[1085962644]",
+      "expected": "14",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 23,
+      "input": "[1741797679]",
+      "expected": "19",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 24,
+      "input": "[2016435206]",
+      "expected": "12",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 25,
+      "input": "[1213612961]",
+      "expected": "12",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 26,
+      "input": "[300245634]",
+      "expected": "12",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 27,
+      "input": "[1596592346]",
+      "expected": "15",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 28,
+      "input": "[210648216]",
+      "expected": "13",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 29,
+      "input": "[664226296]",
+      "expected": "17",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 30,
+      "input": "[328599533]",
+      "expected": "16",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 31,
+      "input": "[1607017053]",
+      "expected": "17",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 32,
+      "input": "[146314173]",
+      "expected": "15",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 33,
+      "input": "[131625055]",
+      "expected": "16",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 34,
+      "input": "[1099878478]",
+      "expected": "13",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 35,
+      "input": "[1857783504]",
+      "expected": "17",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 36,
+      "input": "[70392357]",
+      "expected": "10",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 37,
+      "input": "[704394321]",
+      "expected": "15",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 38,
+      "input": "[760545343]",
+      "expected": "14",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 39,
+      "input": "[1431725520]",
+      "expected": "15",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 40,
+      "input": "[2094428559]",
+      "expected": "19",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 41,
+      "input": "[2035960013]",
+      "expected": "16",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 42,
+      "input": "[1490441991]",
+      "expected": "16",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 43,
+      "input": "[881017454]",
+      "expected": "13",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 44,
+      "input": "[676038040]",
+      "expected": "12",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 45,
+      "input": "[549062592]",
+      "expected": "11",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 46,
+      "input": "[496124167]",
+      "expected": "12",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 47,
+      "input": "[1335725417]",
+      "expected": "18",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 48,
+      "input": "[490304489]",
+      "expected": "18",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 49,
+      "input": "[31234738]",
+      "expected": "14",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 50,
+      "input": "[1696138810]",
+      "expected": "13",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 51,
+      "input": "[1640409553]",
+      "expected": "15",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 52,
+      "input": "[1290185234]",
+      "expected": "14",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 53,
+      "input": "[471561741]",
+      "expected": "15",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 54,
+      "input": "[673417336]",
+      "expected": "11",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 55,
+      "input": "[1557784799]",
+      "expected": "20",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 56,
+      "input": "[1103953205]",
+      "expected": "17",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 57,
+      "input": "[1549866115]",
+      "expected": "12",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 58,
+      "input": "[2098480988]",
+      "expected": "16",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    }
+  ]
+}

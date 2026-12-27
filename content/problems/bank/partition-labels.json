@@ -1,0 +1,448 @@
+{
+  "slug": "partition-labels",
+  "title": "Partition Labels",
+  "difficulty": "medium",
+  "topics": ["strings", "greedy", "two-pointers"],
+  "category": "Greedy",
+  "tracks": ["pairprep-150"],
+  "roadmapOrder": 125,
+  "source": "pairprep-curated",
+  "license": "MIT",
+  "statementMd": "Partition lowercase string `s` into as many contiguous parts as possible so that each letter appears in **at most one** part. Return a list containing the length of each part.",
+  "constraintsMd": "- `1 <= s.length <= 500`",
+  "executionMode": "function",
+  "entrypoint": "partitionLabels",
+  "paramMeta": [
+    {
+      "name": "s",
+      "type": "string"
+    }
+  ],
+  "returnType": "int[]",
+  "compareMode": "exact",
+  "samples": [
+    {
+      "input": "[\"ababcbacadefegdehijhklij\"]",
+      "expected": "[9,7,8]",
+      "explanation": "Partition sizes are [9, 7, 8]."
+    },
+    {
+      "input": "[\"eccbbbbdec\"]",
+      "expected": "[10]",
+      "explanation": "All characters overlap into [10]."
+    }
+  ],
+  "starterCode": {
+    "python": "class Solution:\n    def partitionLabels(self, s: str) -> List[int]:\n        # Write your solution here\n        return []\n",
+    "cpp": "class Solution {\npublic:\n    vector<int> partitionLabels(string& s) {\n        // Write your solution here\n        return {};\n    }\n};\n",
+    "javascript": "/**\n * @param {string} s\n * @return {number[]}\n */\nvar partitionLabels = function(s) {\n  // Write your solution here\n  return [];\n};\n"
+  },
+  "tests": [
+    {
+      "order": 0,
+      "input": "[\"ababcbacadefegdehijhklij\"]",
+      "expected": "[9,7,8]",
+      "isHidden": false,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 1,
+      "input": "[\"eccbbbbdec\"]",
+      "expected": "[10]",
+      "isHidden": false,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 2,
+      "input": "[\"a\"]",
+      "expected": "[1]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 3,
+      "input": "[\"abcdef\"]",
+      "expected": "[1,1,1,1,1,1]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 4,
+      "input": "[\"aaaaaa\"]",
+      "expected": "[6]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 5,
+      "input": "[\"abacaba\"]",
+      "expected": "[7]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 6,
+      "input": "[\"qiejxqfnqceocmy\"]",
+      "expected": "[13,1,1]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 7,
+      "input": "[\"hkbfikhhegleckbedcflcgjgdaj\"]",
+      "expected": "[27]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 8,
+      "input": "[\"fcigjjbjclbkdgacdflcbfdhgebiiaekhcjbjb\"]",
+      "expected": "[38]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 9,
+      "input": "[\"ehdegbhdbgcfddefbgagfaebfachchdegabfgheg\"]",
+      "expected": "[40]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 10,
+      "input": "[\"aaddeddaecad\"]",
+      "expected": "[12]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 11,
+      "input": "[\"bc\"]",
+      "expected": "[1,1]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 12,
+      "input": "[\"ikhhfchkidljlebdheeffdhlkjfhiicl\"]",
+      "expected": "[32]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 13,
+      "input": "[\"adaedecaadbccccdbbdcdcbbe\"]",
+      "expected": "[25]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 14,
+      "input": "[\"fabbfbegabgcbhhhaegghhdahbeahcbedcedaefhabfcfhhafaedhc\"]",
+      "expected": "[54]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 15,
+      "input": "[\"feedabgcagecbffab\"]",
+      "expected": "[17]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 16,
+      "input": "[\"fafbdfhddhcbeacefdhabbhddcaghfbgadhdabefahaahcgdagbddce\"]",
+      "expected": "[55]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 17,
+      "input": "[\"kaihjlafddkbagejflhjfjeigliifadahaidghkeafgdhabliiidcl\"]",
+      "expected": "[54]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 18,
+      "input": "[\"ialkfkek\"]",
+      "expected": "[1,1,1,5]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 19,
+      "input": "[\"ihkkecjecblhalbajeekhilglbegekhibhfflgighldifiehhdg\"]",
+      "expected": "[51]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 20,
+      "input": "[\"addddhbagcgedggddebhfcecaahhdaaeafhb\"]",
+      "expected": "[36]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 21,
+      "input": "[\"dbbbcebacadeeaacdebeabcebadbacbdca\"]",
+      "expected": "[34]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 22,
+      "input": "[\"dddebacdcbecbbbdadcaadecedcacdddebcab\"]",
+      "expected": "[37]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 23,
+      "input": "[\"bdefgecaacahahgggedf\"]",
+      "expected": "[1,19]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 24,
+      "input": "[\"cbcdeebdacbdcccdcba\"]",
+      "expected": "[19]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 25,
+      "input": "[\"cb\"]",
+      "expected": "[1,1]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 26,
+      "input": "[\"aeeec\"]",
+      "expected": "[1,3,1]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 27,
+      "input": "[\"dcccdbdcbadecddcecdaeaaecabdabceabcbcccaeadbceecaaacc\"]",
+      "expected": "[53]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 28,
+      "input": "[\"kcgjilhgkkkded\"]",
+      "expected": "[11,3]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 29,
+      "input": "[\"ceddddcdbabdaaedcababdbdbedecabdedebeaacdcbbadabedce\"]",
+      "expected": "[52]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 30,
+      "input": "[\"hgkbgai\"]",
+      "expected": "[1,4,1,1]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 31,
+      "input": "[\"dbcgbfhgehagdfgdeaabbahbgfhfadeceefbbgbdhegdabbafee\"]",
+      "expected": "[51]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 32,
+      "input": "[\"llccklbedikjeahkkgdkclfeafkelilckdakjldack\"]",
+      "expected": "[42]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 33,
+      "input": "[\"eebbabbbdbbdddeecddcedcdeeddcdcddbceeaaacbdaecacedbebbb\"]",
+      "expected": "[55]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 34,
+      "input": "[\"dadhcdbgcfdddeccbgeahbdhbcggaaegg\"]",
+      "expected": "[33]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 35,
+      "input": "[\"fgbbhlbflccbjafiafjbcbkfdejgekl\"]",
+      "expected": "[31]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 36,
+      "input": "[\"eaeaeeeeeccebaeaaaa\"]",
+      "expected": "[19]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 37,
+      "input": "[\"cclfcgfgccjblck\"]",
+      "expected": "[14,1]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 38,
+      "input": "[\"aalcbdljedihcffjcbh\"]",
+      "expected": "[2,17]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 39,
+      "input": "[\"ehckkhbjgcfifcgbcjchfkckjlgkcgfgbaabhal\"]",
+      "expected": "[1,38]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 40,
+      "input": "[\"bcdbcddadadbebddcacde\"]",
+      "expected": "[21]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 41,
+      "input": "[\"fib\"]",
+      "expected": "[1,1,1]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 42,
+      "input": "[\"bbeddbdbdcdededda\"]",
+      "expected": "[16,1]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 43,
+      "input": "[\"fekalidjije\"]",
+      "expected": "[1,10]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 44,
+      "input": "[\"ebggbdcdfahc\"]",
+      "expected": "[1,4,7]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 45,
+      "input": "[\"dcaed\"]",
+      "expected": "[5]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 46,
+      "input": "[\"fahaaachaaeachhcffceaceefbbgbbhbfebbechedbghgbdcc\"]",
+      "expected": "[49]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 47,
+      "input": "[\"ehgdd\"]",
+      "expected": "[1,1,1,2]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 48,
+      "input": "[\"eaecace\"]",
+      "expected": "[7]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 49,
+      "input": "[\"ecebcdacabbcdaecdbdadabbace\"]",
+      "expected": "[27]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 50,
+      "input": "[\"cbahaefdbbddabdccc\"]",
+      "expected": "[18]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 51,
+      "input": "[\"bbddeedcddddddeadacabebdeceaab\"]",
+      "expected": "[30]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 52,
+      "input": "[\"lidicdfgehfdajldfdeaabbhcaifel\"]",
+      "expected": "[30]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 53,
+      "input": "[\"biggikikhdecdjcckkbdjafcicgaadefhhacdkkjjf\"]",
+      "expected": "[42]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 54,
+      "input": "[\"bclcalki\"]",
+      "expected": "[1,5,1,1]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 55,
+      "input": "[\"eaecceceecccbcdcbebbd\"]",
+      "expected": "[21]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 56,
+      "input": "[\"gaghahaaehffbcdcegdbbbheffecgeefbacdhdedahffebhh\"]",
+      "expected": "[48]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 57,
+      "input": "[\"eecedbeddee\"]",
+      "expected": "[11]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    }
+  ]
+}

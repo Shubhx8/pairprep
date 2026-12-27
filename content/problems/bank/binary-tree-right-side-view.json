@@ -1,0 +1,467 @@
+{
+  "slug": "binary-tree-right-side-view",
+  "title": "Binary Tree Right Side View",
+  "difficulty": "medium",
+  "topics": ["trees", "bfs", "dfs"],
+  "category": "Trees",
+  "tracks": ["pairprep-150"],
+  "roadmapOrder": 52,
+  "source": "pairprep-curated",
+  "license": "MIT",
+  "statementMd": "Given the `root` of a binary tree, imagine standing on its right side and return the values of the nodes visible from top to bottom (the rightmost node on each level).",
+  "constraintsMd": "- `0 <=` number of nodes `<= 100`\n- `-100 <= Node.val <= 100`",
+  "executionMode": "function",
+  "entrypoint": "rightSideView",
+  "paramMeta": [
+    {
+      "name": "root",
+      "type": "TreeNode"
+    }
+  ],
+  "returnType": "int[]",
+  "compareMode": "exact",
+  "samples": [
+    {
+      "input": "[[1,2,3,null,5,null,4]]",
+      "expected": "[1,3,4]",
+      "explanation": "Rightmost nodes per level are [1, 3, 4]."
+    },
+    {
+      "input": "[[1,null,3]]",
+      "expected": "[1,3]",
+      "explanation": "Visible nodes are [1, 3]."
+    },
+    {
+      "input": "[[]]",
+      "expected": "[]",
+      "explanation": "Empty tree returns []."
+    }
+  ],
+  "starterCode": {
+    "python": "class Solution:\n    def rightSideView(self, root: Optional[TreeNode]) -> List[int]:\n        # Write your solution here\n        return []\n",
+    "cpp": "class Solution {\npublic:\n    vector<int> rightSideView(TreeNode* root) {\n        // Write your solution here\n        return {};\n    }\n};\n",
+    "javascript": "/**\n * @param {TreeNode} root\n * @return {number[]}\n */\nvar rightSideView = function(root) {\n  // Write your solution here\n  return [];\n};\n"
+  },
+  "tests": [
+    {
+      "order": 0,
+      "input": "[[1,2,3,null,5,null,4]]",
+      "expected": "[1,3,4]",
+      "isHidden": false,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 1,
+      "input": "[[1,null,3]]",
+      "expected": "[1,3]",
+      "isHidden": false,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 2,
+      "input": "[[]]",
+      "expected": "[]",
+      "isHidden": false,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 3,
+      "input": "[[]]",
+      "expected": "[]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 4,
+      "input": "[[1]]",
+      "expected": "[1]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 5,
+      "input": "[[1,2]]",
+      "expected": "[1,2]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 6,
+      "input": "[[1,null,2]]",
+      "expected": "[1,2]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 7,
+      "input": "[[1,2,3]]",
+      "expected": "[1,3]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 8,
+      "input": "[[79,-98,null,31,null,-10,null,5,null,21,null,-43,null,91,null,84,null,-73,null,-66,null,3,null]]",
+      "expected": "[79,-98,31,-10,5,21,-43,91,84,-73,-66,3]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 9,
+      "input": "[[59,null,-10]]",
+      "expected": "[59,-10]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 10,
+      "input": "[[8,null,37,40,53,91,29,null,-42,null,-31,null,83,-6,null,-72,-70,75,-26,86,-22,-11,31,-80,null,95,null,-4,null,null,-64,35,51,-52,-28,81,null,null,-51,-100,12,-64]]",
+      "expected": "[8,37,53,-42,-6,-22,51,-64]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 11,
+      "input": "[[0,-86,-47,-41,30]]",
+      "expected": "[0,-47,30]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 12,
+      "input": "[[-32,-69,98,null,-31,-98,null,41,-82,62,-41,-69,null,-29,-25,13,-80,-73,null,-78,-15,-13,-30,61,-80,-71,12,-6]]",
+      "expected": "[-32,98,-98,-41,-73,-6]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 13,
+      "input": "[[60,52,-64,-33,null,null,null,null,60,60,98,-33,null,-93,null,42,-63,null,-2,22,-75,99,24,-56,39,67,null,null,-66,-7,-32,null,-1,59,-57,11,73,11,null,35,18,-83,23,null,-94]]",
+      "expected": "[60,-64,-33,60,98,-93,-2,39,73,-94]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 14,
+      "input": "[[43,null,-79,-100,null,-74,-54,null,null,-51,-59,null,null,-39,50,78,-76,-58,null,19,null,-35,null,null,-51,-14,70,null,null,-70,null,-71,98,-3,44]]",
+      "expected": "[43,-79,-100,-54,-59,50,-58,-51,-70,44]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 15,
+      "input": "[[89]]",
+      "expected": "[89]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 16,
+      "input": "[[94,97,-9,23,-70,24,-81,53]]",
+      "expected": "[94,-9,-81,53]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 17,
+      "input": "[[-33,null,-90,-3,41,-92,null,null,3,-57,-91,null,-50,null,-25,null,9,29,null,-33,41,6,null,-71,null,2]]",
+      "expected": "[-33,-90,41,3,-50,29,-71,2]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 18,
+      "input": "[[10]]",
+      "expected": "[10]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 19,
+      "input": "[[42,null,-31]]",
+      "expected": "[42,-31]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 20,
+      "input": "[[13,-12,88,37,null,-36,null,-93,92,64,9,-7,-30,49]]",
+      "expected": "[13,88,-36,9,49]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 21,
+      "input": "[[-28,-91,-8]]",
+      "expected": "[-28,-8]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 22,
+      "input": "[[89,60,-31]]",
+      "expected": "[89,-31]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 23,
+      "input": "[[-13,-16,89,17,null,-19,48,null,-20,80,53,85,-66,null,81,-30,95,-1,null,60,null,-100,12,null,-97,null,null,3,36]]",
+      "expected": "[-13,89,48,-66,12,36]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 24,
+      "input": "[[-52,-39,86,-90,-60,-42,null,-27,-93,null,-88,5,55,null,-25,null,62,null,91,-39,-70,85,-81,-92,74,-32,18,87,-10,null,42,-66,-86,-77,86,null,-78,-53,36]]",
+      "expected": "[-52,86,-42,55,-81,-78,36]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 25,
+      "input": "[[14,null,-62,42,-30,null,null,91,-82,null,-69,null,null,-61]]",
+      "expected": "[14,-62,-30,-82,-69,-61]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 26,
+      "input": "[[43,null,88]]",
+      "expected": "[43,88]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 27,
+      "input": "[[-88]]",
+      "expected": "[-88]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 28,
+      "input": "[[58]]",
+      "expected": "[58]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 29,
+      "input": "[[-87,-5,86,null,null,51,-61]]",
+      "expected": "[-87,86,-61]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 30,
+      "input": "[[-47,null,-86,-5,null,-93,10,null,-78,-38,-64,-51,-19,19,-46,38,-65,76,66,null,-82,98,-17,null,32]]",
+      "expected": "[-47,-86,-5,10,-64,-65,32]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 31,
+      "input": "[[60,98,-94,-10,null,-24,null,-80,-35,67,53,null,null,null,43,null,-88,-27,84,-11]]",
+      "expected": "[60,-94,-24,53,84,-11]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 32,
+      "input": "[[-93]]",
+      "expected": "[-93]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 33,
+      "input": "[[65]]",
+      "expected": "[65]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 34,
+      "input": "[[-96,-42,null,64,-81,null,null,-94,76,null,-45,-32,-11,-58,-26,-13,-38,36,87,null,39]]",
+      "expected": "[-96,-42,-81,76,-11,87,39]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 35,
+      "input": "[[-72,null,-30]]",
+      "expected": "[-72,-30]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 36,
+      "input": "[[-82]]",
+      "expected": "[-82]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 37,
+      "input": "[[-91,27,-3,99,null,63,null,null,0,-55,null,-97,null,96,61,45,-77,-49,-81,null,58,null,58,-31,-14,null,-47,null,null,98,45,-29,null,-56,null,73,98,72,15,null,-57,-5,-27,-70,-39,-32,72,null,-39]]",
+      "expected": "[-91,-3,63,-55,61,58,45,-27,-39]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 38,
+      "input": "[[-71,32,-66,-5,null,6,null,20,-4,1,-55,-32,-36,null,-81,95,null,-37,-56,70,null,null,null,-68,69,11,-12,null,21,null,null,null,89,17,34,40]]",
+      "expected": "[-71,-66,6,-55,-56,21,40]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 39,
+      "input": "[[80,50,-5,72,null,3,null,-63,99,-8,-57,-77,-13,null,61,null,null,68,null,-81,-43,-87,40,5,-99,-89,-64]]",
+      "expected": "[80,-5,3,-57,68,-64]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 40,
+      "input": "[[-67,50,90,0,-59,4,13,30,null,46,-47,64,66,20,null,null,-34,38,-11,37,-17,-73,61,22,17,null,-61,57,null,38,-24,43,null,null,25,-91]]",
+      "expected": "[-67,90,13,20,-61,-91]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 41,
+      "input": "[[69,62,-14,8,15,-31,45,-74,null,-77,-66,-100,null,8,-83,-6,61,2,-61,null,-86,null,12,-43,69,35,46,72,null,-24,46,-9,null,-4]]",
+      "expected": "[69,-14,45,-83,46,-4]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 42,
+      "input": "[[-72,-45,null,-45,-10,-61,-52,90,null,null,-19,-1,-58,null,34,85,-22,-2,-73,-48]]",
+      "expected": "[-72,-45,-10,90,34,-48]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 43,
+      "input": "[[69,-74,-26,null,null,80,null,null,57,24,-100,null,null,-33,null,-100,null,null,25]]",
+      "expected": "[69,-26,80,57,-100,-33,-100,25]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 44,
+      "input": "[[-35,-48,null,23,25,25,-14,-15,null,25,-45,-35,79,null,-32,-9]]",
+      "expected": "[-35,-48,25,-15,-32,-9]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 45,
+      "input": "[[52,69,60,null,-48,-62,11,null,-60,-84,33,-68,-55,56]]",
+      "expected": "[52,60,11,-55,56]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 46,
+      "input": "[[93,-3,36,94,93,-24,49,20,60,null,99,85,-49,18,-27,-33]]",
+      "expected": "[93,36,49,-27,-33]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 47,
+      "input": "[[-42,null,-80,-24,null,66,43,-49,-83,80,48,null,60,-36,-95]]",
+      "expected": "[-42,-80,-24,43,48,-95]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 48,
+      "input": "[[83,-29,39,null,-40,-14,null,null,-62,-66,-49,97,15,-42,-82,-87,40,-10]]",
+      "expected": "[83,39,-14,-49,40,-10]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 49,
+      "input": "[[-69,35,null,-74,null,null,3,-26,19,null,-68,23,null,null,null,93,-53,null,39,5,78,null,null,46,null,-77,null,97,77,68,-10,-16,-52,null,null,-42,null,-99,75,4,null,-61,null,-61,null,-76,6,-83,15,10,98,-41,null,34,-27,null,-53,41,82,null,-30]]",
+      "expected": "[-69,35,-74,3,19,23,-53,78,-77,-10,75,15,-30]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 50,
+      "input": "[[-35,41,-46,9,5,67,null,null,-18,50,75,null,-32,null,-4,null,54,1,52,100,10,-44,null,0,-85,-66,45,-29,66,null,-87,19,48,95,-88,-98,-20,98,-87,3,null,-81,47,null,-50]]",
+      "expected": "[-35,-46,67,-32,10,48,-50]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 51,
+      "input": "[[28]]",
+      "expected": "[28]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 52,
+      "input": "[[86]]",
+      "expected": "[86]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 53,
+      "input": "[[-4,-8,-59,89,-75,-83,-90,-97,null,-58,-57,84,-99,-68,null,null,-17,63,null,null,-25,-61,null,null,-16,-98,28,null,null,-30,31,35,-14,96,39,null,81,null,-82,-89,0]]",
+      "expected": "[-4,-59,-90,-68,28,0]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 54,
+      "input": "[[-17,-96,-38,-90,-90,25,79,43,11,99,-93,-4,null,64,82,null,40,null,null,94,100,17,null,-95,-88,-6,null,-55,-63,84,-6,42,-32,92,-22,49,41,-18,-77]]",
+      "expected": "[-17,-38,79,82,-63,-77]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 55,
+      "input": "[[31]]",
+      "expected": "[31]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 56,
+      "input": "[[-9,null,39,57,-94,null,null,null,-33,37,82,null,null,null,75,98]]",
+      "expected": "[-9,39,-94,-33,82,75,98]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 57,
+      "input": "[[100,85,48,-23,-18,13,-18,null,null,90,null,36,-53,null,-11,null,null,98,null,null,84,null,null,22,-7,null,null,null,15,-63,-92,null,-54,-81,-3,null,null,74,null,16,86,null,null,null,-61,null,null,null,null,null,-34,35,null,-70,-84,null,99,-24,null,-65,86,null,-6,-87,-81,97,null,58,-35]]",
+      "expected": "[100,48,-18,-11,84,-7,-92,-3,86,-61,-34,35,-84,-24,-6,-35]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 58,
+      "input": "[[-27,36,-32,-81,-96,-93,-10,-89,30,-41,-17,86,-26,-66,-60,6,-53,5,-21,null,-74,-83,95,-78,66,null,28,null,-84,-31,-80,-11,71,-83,31,16,-45,70,-63,90,-37,-74,-58,-23,null,-39,null,86,19,11,-69,-45,94,-22,97,100,-52,20,86,-12,75,null,-80,70,19,-51,15,-51,-85,-71,-44,null,-20,-20,-5,-19,64,null,-40,19,-67,-88,58,-48,89,71,-67,-20,null,17,65,33,37,68,70,-45,null,-50,34,100,-27,-63,-73,-5,17,63,40,-64,null,59,-87,-86,null,-71,52,-37,null,31,24,38,96,84,6,92,null,null,45,-79,-41,82,-75,-44,-55,16,42,22,9,31,-43,-93,41,-85,37,-76,78,-37,-30,83,84,60,null,-24,-18,86,null,null,-49,-79,-72,null,null,-96,-5,7,-54,-97,66,-13,-31,-77,-72,49,85,-88,9,-32,-8,-73,65,-38,71,0,23,35,null,-47,-51,-79,-80,-51,12,null,null,48,-30,-89,null,-60,-71,-64,-4,null,-39,1,null,-9,17,-76,17,null,-8,51,60,-37,79,null,-55,89,-89,-28,88,-69,73,55,75,15,7,-12,35,null,null,-86,40,100,69,-9,null,6,35,1,-33,30,60,-29,83,-4,52,null,39,-51,-62,null,1,-8,-59,null,36,-42,-64,-79,-19,16,6,null,60,66,-12,-14,-1,-17,null,null,-87,-74,-29,1,53,45,33,null,-27,-65,null,-80,null,38,-22,-75,-82,-5]]",
+      "expected": "[-27,-32,-10,-60,-80,-52,17,12,-5]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 59,
+      "input": "[[77,63,-43,3,67,42,7,-41,85,-79,53,-41,7,10,-79,19,25,92,-20,18,-73,-47,46,9,null,null,92,null,-37,93,-58,null,-32,null,32,-89,-25,-92,14,-95,99,76,56,-86,8,51,-44,-61,92,66,-67,-5,-52,69,-63,100,-70,null,28,26,10,32,-100,-85,-96,72,76,-4,-51,-22,null,-72,90,-51,100,-71,-3,3,-66,-69,null,88,8,-44,-93,90,-77,74,25,36,-35,16,33,13,-20,-72,97,59,-35,-79,-9,83,-92,-45,-55,53,30,-16,73,51,14,null,63,13,-28,-59,79,21,62,-56,-52,61,-43,-73,59,null,null,-65,-75,76,31,null,-13,-94,63,78,33,-81,60,-81,-7,42,null,-3,-61,-4,10,42,null,-61,-85,77,14,11,31,27,19,null,81,5,-83,91,58,64,-72,96,97,-84,-64,-12,88,1,90,18,-18,77,81,93,-52,-44,0,89,-76,16,55,null,6,null,-68,-25,28,-64,-4,-4,57,34,80,-76,null,7,-69,92,13,41,-60,-10,28,83,3,-98,-35,36,-9,57,49,-1,32,-8,48,-18,-77,18,19,-55,22,5,43,58,38,-75,9,25,34,61,-44,17,-66,-66,-42,75,44,-95,-10,-38,-21,-23,-93,-46,30,75,-90,-5,2,null,-24,null,68,null,87,57,-22,-8,87,25,7,78,40,-72,83,-15,67,null,-26,6,66,21,87,-7,-1,37,34,64,78,31,-24,88,15,null,null,-63,39,69,-98,41,-47,44,51,null,25,null,31,27,18,51,20,17,null,64,-83,14,59,null,97,-71,-41,null,5,-93,57,89,-100,58,-9,-31,57,-4,-47,-71,45]]",
+      "expected": "[77,-43,7,-79,-58,-70,-55,57,45]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    }
+  ]
+}

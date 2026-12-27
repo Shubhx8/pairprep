@@ -1,0 +1,452 @@
+{
+  "slug": "sum-of-two-integers",
+  "title": "Sum of Two Integers",
+  "difficulty": "medium",
+  "topics": ["bit-manipulation", "math"],
+  "category": "Bit Manipulation",
+  "tracks": ["pairprep-150", "blind-75"],
+  "roadmapOrder": 149,
+  "source": "pairprep-curated",
+  "license": "MIT",
+  "statementMd": "Given two integers `a` and `b`, return `a + b` **without** using the `+` or `-` operators (use bitwise XOR and carry shift).",
+  "constraintsMd": "- `-1000 <= a, b <= 1000`",
+  "executionMode": "function",
+  "entrypoint": "getSum",
+  "paramMeta": [
+    {
+      "name": "a",
+      "type": "int"
+    },
+    {
+      "name": "b",
+      "type": "int"
+    }
+  ],
+  "returnType": "int",
+  "compareMode": "exact",
+  "samples": [
+    {
+      "input": "[1,2]",
+      "expected": "3",
+      "explanation": "1 + 2 = 3."
+    },
+    {
+      "input": "[2,3]",
+      "expected": "5",
+      "explanation": "2 + 3 = 5."
+    }
+  ],
+  "starterCode": {
+    "python": "class Solution:\n    def getSum(self, a: int, b: int) -> int:\n        # Write your solution here\n        return 0\n",
+    "cpp": "class Solution {\npublic:\n    int getSum(int a, int b) {\n        // Write your solution here\n        return 0;\n    }\n};\n",
+    "javascript": "/**\n * @param {number} a\n * @param {number} b\n * @return {number}\n */\nvar getSum = function(a, b) {\n  // Write your solution here\n  return 0;\n};\n"
+  },
+  "tests": [
+    {
+      "order": 0,
+      "input": "[1,2]",
+      "expected": "3",
+      "isHidden": false,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 1,
+      "input": "[2,3]",
+      "expected": "5",
+      "isHidden": false,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 2,
+      "input": "[0,0]",
+      "expected": "0",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 3,
+      "input": "[-1,1]",
+      "expected": "0",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 4,
+      "input": "[-1000,1000]",
+      "expected": "0",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 5,
+      "input": "[-1000,-1000]",
+      "expected": "-2000",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 6,
+      "input": "[1000,1000]",
+      "expected": "2000",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 7,
+      "input": "[0,-55]",
+      "expected": "-55",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 8,
+      "input": "[453,-962]",
+      "expected": "-509",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 9,
+      "input": "[191,-677]",
+      "expected": "-486",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 10,
+      "input": "[744,-882]",
+      "expected": "-138",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 11,
+      "input": "[-484,699]",
+      "expected": "215",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 12,
+      "input": "[378,-846]",
+      "expected": "-468",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 13,
+      "input": "[124,922]",
+      "expected": "1046",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 14,
+      "input": "[-654,732]",
+      "expected": "78",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 15,
+      "input": "[413,365]",
+      "expected": "778",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 16,
+      "input": "[322,551]",
+      "expected": "873",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 17,
+      "input": "[233,-852]",
+      "expected": "-619",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 18,
+      "input": "[-636,-959]",
+      "expected": "-1595",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 19,
+      "input": "[325,-773]",
+      "expected": "-448",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 20,
+      "input": "[-871,-861]",
+      "expected": "-1732",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 21,
+      "input": "[11,-64]",
+      "expected": "-53",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 22,
+      "input": "[802,-200]",
+      "expected": "602",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 23,
+      "input": "[-962,-344]",
+      "expected": "-1306",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 24,
+      "input": "[-916,-790]",
+      "expected": "-1706",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 25,
+      "input": "[286,662]",
+      "expected": "948",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 26,
+      "input": "[863,-486]",
+      "expected": "377",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 27,
+      "input": "[782,819]",
+      "expected": "1601",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 28,
+      "input": "[-327,-981]",
+      "expected": "-1308",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 29,
+      "input": "[-900,266]",
+      "expected": "-634",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 30,
+      "input": "[427,-868]",
+      "expected": "-441",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 31,
+      "input": "[893,476]",
+      "expected": "1369",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 32,
+      "input": "[899,-637]",
+      "expected": "262",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 33,
+      "input": "[-259,618]",
+      "expected": "359",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 34,
+      "input": "[839,376]",
+      "expected": "1215",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 35,
+      "input": "[308,-765]",
+      "expected": "-457",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 36,
+      "input": "[-506,-998]",
+      "expected": "-1504",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 37,
+      "input": "[-386,-753]",
+      "expected": "-1139",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 38,
+      "input": "[684,577]",
+      "expected": "1261",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 39,
+      "input": "[-738,-272]",
+      "expected": "-1010",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 40,
+      "input": "[-388,272]",
+      "expected": "-116",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 41,
+      "input": "[-982,-684]",
+      "expected": "-1666",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 42,
+      "input": "[-90,152]",
+      "expected": "62",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 43,
+      "input": "[400,285]",
+      "expected": "685",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 44,
+      "input": "[-396,-575]",
+      "expected": "-971",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 45,
+      "input": "[147,-17]",
+      "expected": "130",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 46,
+      "input": "[903,-825]",
+      "expected": "78",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 47,
+      "input": "[880,-873]",
+      "expected": "7",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 48,
+      "input": "[-214,963]",
+      "expected": "749",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 49,
+      "input": "[-271,-230]",
+      "expected": "-501",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 50,
+      "input": "[706,-859]",
+      "expected": "-153",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 51,
+      "input": "[471,-70]",
+      "expected": "401",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 52,
+      "input": "[-672,236]",
+      "expected": "-436",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 53,
+      "input": "[759,336]",
+      "expected": "1095",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 54,
+      "input": "[-812,-99]",
+      "expected": "-911",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 55,
+      "input": "[832,-849]",
+      "expected": "-17",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 56,
+      "input": "[417,-613]",
+      "expected": "-196",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 57,
+      "input": "[726,-336]",
+      "expected": "390",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    }
+  ]
+}

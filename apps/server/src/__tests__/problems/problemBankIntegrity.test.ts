@@ -18,16 +18,21 @@ const LANGS = [
   { key: "javascript", ext: ".js" },
 ] as const;
 
+const SOFT_COMBINED_TEST_BYTES = 600 * 1024; // 600 KiB soft ceiling
+
 describe("Problem bank static integrity (zero-DB fast gate)", () => {
-  it("validates every bank JSON, unique slugs/titles, sample alignment, test byte caps, and 3-language ref files", () => {
+  it("validates exact 158 bank JSONs (pairprep-150=150, blind-75=75, unique roadmapOrder 1..150), byte caps, and 3-language ref files", () => {
     const files = fs
       .readdirSync(bankDir)
       .filter((f) => f.endsWith(".json"))
       .sort();
-    expect(files.length).toBeGreaterThanOrEqual(11);
+    expect(files.length).toBe(158);
 
     const seenSlugs = new Set<string>();
     const seenTitles = new Set<string>();
+    const seenOrders = new Set<number>();
+    let pairprepCount = 0;
+    let blind75Count = 0;
 
     for (const file of files) {
       const raw = JSON.parse(fs.readFileSync(path.join(bankDir, file), "utf8"));
@@ -40,11 +45,32 @@ describe("Problem bank static integrity (zero-DB fast gate)", () => {
       expect(seenTitles.has(normTitle), `duplicate title ${parsed.title}`).toBe(false);
       seenTitles.add(normTitle);
 
+      if (parsed.tracks?.includes("pairprep-150")) {
+        pairprepCount++;
+        expect(
+          parsed.roadmapOrder,
+          `${parsed.slug} must have roadmapOrder 1..150`
+        ).toBeGreaterThanOrEqual(1);
+        expect(parsed.roadmapOrder).toBeLessThanOrEqual(150);
+        expect(
+          seenOrders.has(parsed.roadmapOrder!),
+          `duplicate roadmapOrder ${parsed.roadmapOrder}`
+        ).toBe(false);
+        seenOrders.add(parsed.roadmapOrder!);
+      }
+      if (parsed.tracks?.includes("blind-75")) {
+        blind75Count++;
+      }
+
       const combinedBytes = parsed.tests.reduce(
         (acc, t) => acc + utf8ByteLength(t.input) + utf8ByteLength(t.expected),
         0
       );
       expect(combinedBytes).toBeLessThanOrEqual(PROBLEM_MAX_BANK_COMBINED_TEST_BYTES);
+      expect(
+        combinedBytes,
+        `${parsed.slug} exceeds 600 KiB soft ceiling`
+      ).toBeLessThanOrEqual(SOFT_COMBINED_TEST_BYTES);
 
       const sortedTests = [...parsed.tests].sort((a, b) => a.order - b.order);
       for (let i = 0; i < parsed.samples.length; i++) {
@@ -67,5 +93,9 @@ describe("Problem bank static integrity (zero-DB fast gate)", () => {
         ).toBe(true);
       }
     }
+
+    expect(pairprepCount).toBe(150);
+    expect(blind75Count).toBe(75);
+    expect(seenOrders.size).toBe(150);
   });
 });

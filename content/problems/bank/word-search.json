@@ -1,0 +1,464 @@
+{
+  "slug": "word-search",
+  "title": "Word Search",
+  "difficulty": "medium",
+  "topics": ["matrix", "backtracking", "dfs"],
+  "category": "Backtracking",
+  "tracks": ["pairprep-150", "blind-75"],
+  "roadmapOrder": 80,
+  "source": "pairprep-curated",
+  "license": "MIT",
+  "statementMd": "Given an `m × n` character grid `board` and a string `word`, return `true` if `word` can be formed by sequentially adjacent (horizontal or vertical) cells without reusing any cell.",
+  "constraintsMd": "- `1 <= m, n <= 6`\n- `1 <= word.length <= 15`",
+  "executionMode": "function",
+  "entrypoint": "exist",
+  "paramMeta": [
+    {
+      "name": "board",
+      "type": "char[][]"
+    },
+    {
+      "name": "word",
+      "type": "string"
+    }
+  ],
+  "returnType": "bool",
+  "compareMode": "exact",
+  "samples": [
+    {
+      "input": "[[[\"A\",\"B\",\"C\",\"E\"],[\"S\",\"F\",\"C\",\"S\"],[\"A\",\"D\",\"E\",\"E\"]],\"ABCCED\"]",
+      "expected": "true",
+      "explanation": "Path exists through adjacent cells."
+    },
+    {
+      "input": "[[[\"A\",\"B\",\"C\",\"E\"],[\"S\",\"F\",\"C\",\"S\"],[\"A\",\"D\",\"E\",\"E\"]],\"SEE\"]",
+      "expected": "true",
+      "explanation": "Path exists starting at (1,3)."
+    },
+    {
+      "input": "[[[\"A\",\"B\",\"C\",\"E\"],[\"S\",\"F\",\"C\",\"S\"],[\"A\",\"D\",\"E\",\"E\"]],\"ABCB\"]",
+      "expected": "false",
+      "explanation": "Cannot reuse cell (0,1)."
+    }
+  ],
+  "starterCode": {
+    "python": "class Solution:\n    def exist(self, board: List[List[str]], word: str) -> bool:\n        # Write your solution here\n        return False\n",
+    "cpp": "class Solution {\npublic:\n    bool exist(vector<vector<char>>& board, string& word) {\n        // Write your solution here\n        return false;\n    }\n};\n",
+    "javascript": "/**\n * @param {string[][]} board\n * @param {string} word\n * @return {boolean}\n */\nvar exist = function(board, word) {\n  // Write your solution here\n  return false;\n};\n"
+  },
+  "tests": [
+    {
+      "order": 0,
+      "input": "[[[\"A\",\"B\",\"C\",\"E\"],[\"S\",\"F\",\"C\",\"S\"],[\"A\",\"D\",\"E\",\"E\"]],\"ABCCED\"]",
+      "expected": "true",
+      "isHidden": false,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 1,
+      "input": "[[[\"A\",\"B\",\"C\",\"E\"],[\"S\",\"F\",\"C\",\"S\"],[\"A\",\"D\",\"E\",\"E\"]],\"SEE\"]",
+      "expected": "true",
+      "isHidden": false,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 2,
+      "input": "[[[\"A\",\"B\",\"C\",\"E\"],[\"S\",\"F\",\"C\",\"S\"],[\"A\",\"D\",\"E\",\"E\"]],\"ABCB\"]",
+      "expected": "false",
+      "isHidden": false,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 3,
+      "input": "[[[\"a\"]],\"a\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 4,
+      "input": "[[[\"a\"]],\"b\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 5,
+      "input": "[[[\"A\",\"B\"],[\"C\",\"D\"]],\"ACDB\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 6,
+      "input": "[[[\"A\",\"B\"],[\"C\",\"D\"]],\"ABCA\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 7,
+      "input": "[[[\"B\",\"C\",\"A\",\"A\"],[\"C\",\"A\",\"A\",\"C\"]],\"ACB\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 8,
+      "input": "[[[\"C\",\"B\",\"C\",\"B\"],[\"D\",\"C\",\"D\",\"C\"],[\"C\",\"A\",\"C\",\"D\"]],\"AC\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 9,
+      "input": "[[[\"A\",\"B\",\"C\"]],\"ABC\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 10,
+      "input": "[[[\"B\"],[\"C\"],[\"C\"]],\"EBE\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 11,
+      "input": "[[[\"B\",\"D\"],[\"A\",\"B\"],[\"D\",\"A\"],[\"B\",\"B\"],[\"B\",\"B\"]],\"ABDB\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 12,
+      "input": "[[[\"C\",\"C\"],[\"C\",\"B\"],[\"A\",\"D\"],[\"B\",\"C\"],[\"D\",\"A\"]],\"DABA\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 13,
+      "input": "[[[\"A\",\"A\",\"C\",\"B\"],[\"A\",\"A\",\"B\",\"B\"],[\"C\",\"C\",\"C\",\"B\"],[\"A\",\"B\",\"B\",\"A\"],[\"B\",\"C\",\"C\",\"C\"]],\"BAA\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 14,
+      "input": "[[[\"A\",\"B\",\"B\",\"B\",\"C\"],[\"C\",\"A\",\"C\",\"C\",\"C\"],[\"C\",\"C\",\"B\",\"C\",\"A\"]],\"CBCCC\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 15,
+      "input": "[[[\"D\",\"A\",\"B\",\"B\",\"D\"],[\"C\",\"C\",\"B\",\"D\",\"D\"]],\"AAAC\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 16,
+      "input": "[[[\"A\",\"C\"],[\"A\",\"C\"],[\"A\",\"A\"],[\"C\",\"A\"]],\"BB\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 17,
+      "input": "[[[\"B\",\"A\",\"A\",\"B\"],[\"A\",\"C\",\"B\",\"B\"]],\"AACBB\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 18,
+      "input": "[[[\"C\"],[\"C\"],[\"C\"]],\"DABBA\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 19,
+      "input": "[[[\"A\",\"B\",\"C\"],[\"B\",\"B\",\"A\"],[\"A\",\"A\",\"A\"]],\"AAABA\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 20,
+      "input": "[[[\"A\",\"B\",\"A\",\"C\"],[\"B\",\"A\",\"A\",\"A\"],[\"B\",\"A\",\"C\",\"C\"],[\"A\",\"C\",\"A\",\"A\"],[\"B\",\"B\",\"C\",\"C\"]],\"BCCAB\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 21,
+      "input": "[[[\"E\",\"B\",\"D\",\"D\",\"D\"],[\"D\",\"D\",\"B\",\"D\",\"A\"],[\"E\",\"C\",\"D\",\"C\",\"C\"]],\"DDECDBD\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 22,
+      "input": "[[[\"B\",\"C\",\"B\",\"B\",\"A\"],[\"C\",\"A\",\"A\",\"C\",\"B\"],[\"B\",\"C\",\"C\",\"A\",\"A\"],[\"A\",\"B\",\"B\",\"C\",\"C\"],[\"A\",\"B\",\"B\",\"A\",\"C\"]],\"AABB\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 23,
+      "input": "[[[\"A\",\"A\"]],\"AA\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 24,
+      "input": "[[[\"D\",\"C\"],[\"C\",\"A\"]],\"DCA\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 25,
+      "input": "[[[\"B\",\"C\",\"C\",\"C\"],[\"A\",\"B\",\"C\",\"A\"],[\"A\",\"C\",\"C\",\"B\"]],\"CC\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 26,
+      "input": "[[[\"B\",\"A\"],[\"B\",\"D\"],[\"B\",\"D\"],[\"E\",\"A\"]],\"ED\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 27,
+      "input": "[[[\"B\",\"D\",\"D\"],[\"E\",\"A\",\"C\"],[\"B\",\"B\",\"E\"]],\"CEBBE\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 28,
+      "input": "[[[\"A\",\"C\"],[\"D\",\"B\"]],\"DAC\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 29,
+      "input": "[[[\"C\",\"B\"],[\"A\",\"C\"],[\"C\",\"C\"]],\"CBBCA\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 30,
+      "input": "[[[\"B\",\"C\",\"C\",\"E\"],[\"D\",\"E\",\"B\",\"D\"],[\"C\",\"D\",\"C\",\"B\"],[\"D\",\"C\",\"E\",\"C\"]],\"DCDED\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 31,
+      "input": "[[[\"C\"],[\"A\"],[\"A\"]],\"AC\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 32,
+      "input": "[[[\"A\",\"C\",\"C\",\"C\"],[\"A\",\"B\",\"C\",\"A\"],[\"B\",\"C\",\"B\",\"C\"],[\"A\",\"A\",\"A\",\"A\"],[\"C\",\"C\",\"C\",\"B\"]],\"CBCCCC\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 33,
+      "input": "[[[\"D\",\"B\"],[\"B\",\"C\"],[\"D\",\"A\"],[\"A\",\"B\"]],\"BACBDB\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 34,
+      "input": "[[[\"C\",\"D\",\"A\",\"B\"],[\"B\",\"A\",\"A\",\"D\"],[\"B\",\"B\",\"C\",\"C\"]],\"DAAD\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 35,
+      "input": "[[[\"C\",\"C\",\"B\"],[\"B\",\"C\",\"C\"],[\"B\",\"B\",\"A\"],[\"C\",\"C\",\"C\"]],\"BBACAC\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 36,
+      "input": "[[[\"C\",\"A\"],[\"D\",\"C\"],[\"C\",\"D\"],[\"C\",\"E\"],[\"D\",\"D\"]],\"CDDE\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 37,
+      "input": "[[[\"C\"],[\"A\"],[\"B\"]],\"AC\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 38,
+      "input": "[[[\"B\"],[\"D\"],[\"E\"]],\"DB\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 39,
+      "input": "[[[\"C\",\"B\",\"B\"],[\"B\",\"B\",\"C\"]],\"BAAAA\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 40,
+      "input": "[[[\"B\",\"B\",\"B\"]],\"BCAABB\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 41,
+      "input": "[[[\"B\"]],\"B\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 42,
+      "input": "[[[\"B\",\"B\"]],\"AAABBA\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 43,
+      "input": "[[[\"C\",\"A\",\"A\",\"D\"],[\"C\",\"D\",\"C\",\"B\"],[\"D\",\"C\",\"D\",\"B\"],[\"B\",\"B\",\"A\",\"D\"],[\"D\",\"B\",\"A\",\"C\"]],\"ABDACA\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 44,
+      "input": "[[[\"D\",\"A\",\"C\"],[\"A\",\"A\",\"A\"],[\"D\",\"B\",\"C\"]],\"CDADB\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 45,
+      "input": "[[[\"A\",\"D\",\"B\",\"B\",\"B\"],[\"D\",\"B\",\"A\",\"D\",\"C\"],[\"C\",\"D\",\"C\",\"B\",\"B\"],[\"A\",\"B\",\"A\",\"A\",\"A\"]],\"DC\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 46,
+      "input": "[[[\"C\",\"D\",\"A\"],[\"B\",\"B\",\"A\"],[\"B\",\"C\",\"C\"],[\"B\",\"D\",\"C\"]],\"CABBCDA\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 47,
+      "input": "[[[\"C\"]],\"BB\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 48,
+      "input": "[[[\"C\",\"A\"],[\"B\",\"A\"],[\"B\",\"A\"],[\"C\",\"B\"],[\"A\",\"C\"]],\"CBB\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 49,
+      "input": "[[[\"D\",\"A\"],[\"D\",\"E\"],[\"E\",\"A\"]],\"DAEDEA\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 50,
+      "input": "[[[\"C\",\"E\"],[\"C\",\"A\"]],\"EAC\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 51,
+      "input": "[[[\"B\",\"B\",\"A\"]],\"AB\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 52,
+      "input": "[[[\"B\",\"B\"],[\"A\",\"B\"],[\"A\",\"A\"],[\"B\",\"C\"]],\"BCACCC\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 53,
+      "input": "[[[\"A\",\"C\",\"B\",\"A\"],[\"A\",\"D\",\"E\",\"D\"],[\"B\",\"B\",\"C\",\"B\"]],\"DCAABBC\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 54,
+      "input": "[[[\"A\",\"B\"],[\"B\",\"B\"]],\"DACBAB\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 55,
+      "input": "[[[\"A\",\"A\"],[\"C\",\"B\"],[\"A\",\"A\"]],\"AACBCB\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 56,
+      "input": "[[[\"B\"],[\"E\"],[\"B\"],[\"D\"],[\"B\"]],\"DBEED\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 57,
+      "input": "[[[\"B\",\"C\",\"B\"],[\"C\",\"A\",\"A\"],[\"C\",\"B\",\"B\"],[\"C\",\"C\",\"C\"],[\"B\",\"A\",\"B\"]],\"CCC\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 58,
+      "input": "[[[\"C\",\"C\",\"A\",\"A\",\"A\"],[\"B\",\"A\",\"C\",\"C\",\"B\"],[\"B\",\"B\",\"A\",\"A\",\"B\"],[\"C\",\"C\",\"B\",\"B\",\"B\"],[\"A\",\"A\",\"A\",\"B\",\"B\"]],\"ACBABC\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    }
+  ]
+}

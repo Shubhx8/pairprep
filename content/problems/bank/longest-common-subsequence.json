@@ -1,0 +1,464 @@
+{
+  "slug": "longest-common-subsequence",
+  "title": "Longest Common Subsequence",
+  "difficulty": "medium",
+  "topics": ["strings", "dp"],
+  "category": "2-D DP",
+  "tracks": ["pairprep-150", "blind-75"],
+  "roadmapOrder": 113,
+  "source": "pairprep-curated",
+  "license": "MIT",
+  "statementMd": "Given two lowercase strings `text1` and `text2`, return the length of their **longest common subsequence**, or `0` if none exists.",
+  "constraintsMd": "- `1 <= text1.length, text2.length <= 1000`",
+  "executionMode": "function",
+  "entrypoint": "longestCommonSubsequence",
+  "paramMeta": [
+    {
+      "name": "text1",
+      "type": "string"
+    },
+    {
+      "name": "text2",
+      "type": "string"
+    }
+  ],
+  "returnType": "int",
+  "compareMode": "exact",
+  "samples": [
+    {
+      "input": "[\"abcde\",\"ace\"]",
+      "expected": "3",
+      "explanation": "LCS is \"ace\" (length 3)."
+    },
+    {
+      "input": "[\"abc\",\"abc\"]",
+      "expected": "3",
+      "explanation": "Entire string matches (length 3)."
+    },
+    {
+      "input": "[\"abc\",\"def\"]",
+      "expected": "0",
+      "explanation": "No common subsequence."
+    }
+  ],
+  "starterCode": {
+    "python": "class Solution:\n    def longestCommonSubsequence(self, text1: str, text2: str) -> int:\n        # Write your solution here\n        return 0\n",
+    "cpp": "class Solution {\npublic:\n    int longestCommonSubsequence(string& text1, string& text2) {\n        // Write your solution here\n        return 0;\n    }\n};\n",
+    "javascript": "/**\n * @param {string} text1\n * @param {string} text2\n * @return {number}\n */\nvar longestCommonSubsequence = function(text1, text2) {\n  // Write your solution here\n  return 0;\n};\n"
+  },
+  "tests": [
+    {
+      "order": 0,
+      "input": "[\"abcde\",\"ace\"]",
+      "expected": "3",
+      "isHidden": false,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 1,
+      "input": "[\"abc\",\"abc\"]",
+      "expected": "3",
+      "isHidden": false,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 2,
+      "input": "[\"abc\",\"def\"]",
+      "expected": "0",
+      "isHidden": false,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 3,
+      "input": "[\"a\",\"a\"]",
+      "expected": "1",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 4,
+      "input": "[\"a\",\"b\"]",
+      "expected": "0",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 5,
+      "input": "[\"abc\",\"def\"]",
+      "expected": "0",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 6,
+      "input": "[\"aaaaa\",\"aa\"]",
+      "expected": "2",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 7,
+      "input": "[\"baage\",\"egfdhedbcgcaaafdfefbhhc\"]",
+      "expected": "4",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 8,
+      "input": "[\"eeaabeaecbdeebdabad\",\"bddaeb\"]",
+      "expected": "5",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 9,
+      "input": "[\"bacdhcfcfhebh\",\"aacadgbcchhacbceedeefcbbhcaba\"]",
+      "expected": "9",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 10,
+      "input": "[\"c\",\"bbcabaababacbcbcabcbcbc\"]",
+      "expected": "1",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 11,
+      "input": "[\"bcccbaacbcaabaabaacacbaabaccacbacc\",\"accbcbbcabbcabbcaaaac\"]",
+      "expected": "17",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 12,
+      "input": "[\"adbddaddae\",\"ceceaeaebebdaccbeec\"]",
+      "expected": "5",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 13,
+      "input": "[\"acccbbabb\",\"cacccabbbababcbbcaaacabcabaac\"]",
+      "expected": "9",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 14,
+      "input": "[\"ddeeedebe\",\"eeeabcdaaacbcaabccccaceae\"]",
+      "expected": "6",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 15,
+      "input": "[\"acabbccbcccc\",\"bbacbbbba\"]",
+      "expected": "5",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 16,
+      "input": "[\"e\",\"ceefffhheeebcgededegffdfg\"]",
+      "expected": "1",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 17,
+      "input": "[\"bbcaebdeabaeddcdbacbddabecddabe\",\"eedebae\"]",
+      "expected": "6",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 18,
+      "input": "[\"ahbbhbadgffd\",\"fcagdgdhdfgdghc\"]",
+      "expected": "5",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 19,
+      "input": "[\"cdfaefbaaeeadgdchhbbhggcccgcbaffgb\",\"aagadbaahcgdgccafdefec\"]",
+      "expected": "13",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 20,
+      "input": "[\"adcfegchbghcgfbcdhbceacab\",\"aaaedfhegdbc\"]",
+      "expected": "8",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 21,
+      "input": "[\"bbcebbdacebdeced\",\"ecceade\"]",
+      "expected": "5",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 22,
+      "input": "[\"beddeed\",\"bbecadcbbcaecbbdbebbae\"]",
+      "expected": "6",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 23,
+      "input": "[\"ab\",\"acacbccaabccabcb\"]",
+      "expected": "2",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 24,
+      "input": "[\"dddabeb\",\"dacbedacedeebeebdb\"]",
+      "expected": "6",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 25,
+      "input": "[\"aebdbcababbbecdcebcaaabbeabaccdddac\",\"dddecbebdeddcbbcddceded\"]",
+      "expected": "13",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 26,
+      "input": "[\"eaeaaccabbacaaedbdebeedb\",\"aaacdeddedbacdcbaceabbbabd\"]",
+      "expected": "12",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 27,
+      "input": "[\"gddfdeaffeededdcebba\",\"dde\"]",
+      "expected": "3",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 28,
+      "input": "[\"adbabcebac\",\"cebcaacdbeddbeecaebacacdbdbd\"]",
+      "expected": "9",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 29,
+      "input": "[\"abaccacbbbb\",\"bacacbccaabccaababbbaabba\"]",
+      "expected": "10",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 30,
+      "input": "[\"abbacadabdeedccccbaeeaddedbaaacdc\",\"eadceedbcebaddbbecaebccdaacb\"]",
+      "expected": "15",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 31,
+      "input": "[\"aabbacccaa\",\"abcbabcbab\"]",
+      "expected": "6",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 32,
+      "input": "[\"cfbcebdhbabgecbebbab\",\"ffbfbecfhdhfdbdfacedhegbhdefb\"]",
+      "expected": "11",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 33,
+      "input": "[\"abcbbca\",\"bcaacacbbbabcabbbbacabbacaaaaabbbac\"]",
+      "expected": "7",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 34,
+      "input": "[\"abbadaecdaaaaccedaeeededdeed\",\"eccbebbcebcbebcc\"]",
+      "expected": "6",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 35,
+      "input": "[\"edbdbaaaeebcbad\",\"adb\"]",
+      "expected": "2",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 36,
+      "input": "[\"eacacdaaeddeccabbedadcccacba\",\"bbdccaac\"]",
+      "expected": "7",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 37,
+      "input": "[\"beaadaecccdedbcdcecdaeccecdebbc\",\"abecbadd\"]",
+      "expected": "6",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 38,
+      "input": "[\"debdcdadeaccbccbabccbadaeee\",\"bbcbdcccbbdbdceabaacbbcadaaeeaebebc\"]",
+      "expected": "18",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 39,
+      "input": "[\"ddhdafebhdfghdeffbah\",\"bgffdhcchfaafgeab\"]",
+      "expected": "7",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 40,
+      "input": "[\"hb\",\"daffd\"]",
+      "expected": "0",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 41,
+      "input": "[\"aabccababcccbaaccaacbbbabbbbbbbaa\",\"bcaccbccbabaaaacaabacc\"]",
+      "expected": "15",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 42,
+      "input": "[\"aaccaccbacabacccbacb\",\"abcbbbccbcabbaabaab\"]",
+      "expected": "12",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 43,
+      "input": "[\"gf\",\"badgbbhefae\"]",
+      "expected": "2",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 44,
+      "input": "[\"bbaabaacba\",\"bcaccab\"]",
+      "expected": "4",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 45,
+      "input": "[\"acbc\",\"cbcbcbbacbcccaa\"]",
+      "expected": "4",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 46,
+      "input": "[\"a\",\"ddbbcc\"]",
+      "expected": "0",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 47,
+      "input": "[\"cgagbehdgfbfecbcfcdcghbfdfd\",\"afdehfdbah\"]",
+      "expected": "6",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 48,
+      "input": "[\"accabcacbabcabaacb\",\"abbccbbcaccbacccababcaababaa\"]",
+      "expected": "15",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 49,
+      "input": "[\"eacecdaeccbcdbeca\",\"cccdacdcdebca\"]",
+      "expected": "10",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 50,
+      "input": "[\"ddddbedeec\",\"acdcebedbeeeeddbeeeedccdacc\"]",
+      "expected": "9",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 51,
+      "input": "[\"bdecccbbeaaadedbcdacbaaebb\",\"babdcccedbebececadadadcecdacdaecdb\"]",
+      "expected": "20",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 52,
+      "input": "[\"aacaabc\",\"bcbabbaaabcbbbbacb\"]",
+      "expected": "6",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 53,
+      "input": "[\"g\",\"hfgddddfdbdd\"]",
+      "expected": "1",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 54,
+      "input": "[\"ccaabacaabacab\",\"abbabaacacbccacabcbacaabbacbacaaabb\"]",
+      "expected": "14",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 55,
+      "input": "[\"bbbaeeceebeddddbdababcb\",\"bcdaecbcebe\"]",
+      "expected": "7",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 56,
+      "input": "[\"dhc\",\"heghefahgdcgffcf\"]",
+      "expected": "2",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 57,
+      "input": "[\"dgabfefccdghefgbfeegfb\",\"fdhfgacfgcggc\"]",
+      "expected": "7",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 58,
+      "input": "[\"dhecbghefchcbeddfchcbgffgbaffcfaca\",\"eg\"]",
+      "expected": "2",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    }
+  ]
+}

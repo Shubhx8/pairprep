@@ -1,0 +1,452 @@
+{
+  "slug": "hand-of-straights",
+  "title": "Hand of Straights",
+  "difficulty": "medium",
+  "topics": ["arrays", "greedy", "hash-map"],
+  "category": "Greedy",
+  "tracks": ["pairprep-150"],
+  "roadmapOrder": 124,
+  "source": "pairprep-curated",
+  "license": "MIT",
+  "statementMd": "Given integer cards `hand` and `groupSize`, return `true` if the cards can be rearranged into groups of exactly `groupSize` **consecutive** integers.",
+  "constraintsMd": "- `1 <= groupSize <= hand.length <= 10^4`\n- `0 <= hand[i] <= 10^9`",
+  "executionMode": "function",
+  "entrypoint": "isNStraightHand",
+  "paramMeta": [
+    {
+      "name": "hand",
+      "type": "int[]"
+    },
+    {
+      "name": "groupSize",
+      "type": "int"
+    }
+  ],
+  "returnType": "bool",
+  "compareMode": "exact",
+  "samples": [
+    {
+      "input": "[[1,2,3,6,2,3,4,7,8],3]",
+      "expected": "true",
+      "explanation": "Groups: [1,2,3], [2,3,4], [6,7,8]."
+    },
+    {
+      "input": "[[1,2,3,4,5],4]",
+      "expected": "false",
+      "explanation": "5 is not divisible by 4."
+    }
+  ],
+  "starterCode": {
+    "python": "class Solution:\n    def isNStraightHand(self, hand: List[int], groupSize: int) -> bool:\n        # Write your solution here\n        return False\n",
+    "cpp": "class Solution {\npublic:\n    bool isNStraightHand(vector<int>& hand, int groupSize) {\n        // Write your solution here\n        return false;\n    }\n};\n",
+    "javascript": "/**\n * @param {number[]} hand\n * @param {number} groupSize\n * @return {boolean}\n */\nvar isNStraightHand = function(hand, groupSize) {\n  // Write your solution here\n  return false;\n};\n"
+  },
+  "tests": [
+    {
+      "order": 0,
+      "input": "[[1,2,3,6,2,3,4,7,8],3]",
+      "expected": "true",
+      "isHidden": false,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 1,
+      "input": "[[1,2,3,4,5],4]",
+      "expected": "false",
+      "isHidden": false,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 2,
+      "input": "[[1],1]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 3,
+      "input": "[[1,2],3]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 4,
+      "input": "[[1,1,2,2,3,3],3]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 5,
+      "input": "[[8,10,12],3]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 6,
+      "input": "[[12,2],1]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 7,
+      "input": "[[14,13,19,6,14,13,11,20,12,4,3,3,2,1,5,2],2]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 8,
+      "input": "[[7,6,8,5,16,6,7,17,5,6],2]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 9,
+      "input": "[[16,19,15,1,5,2,1,4,2,13,20,12],2]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 10,
+      "input": "[[17,11,9,19,18,10],3]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 11,
+      "input": "[[6,4,4,4,3,2,5,3,5],3]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 12,
+      "input": "[[7,24,8,6,22,9,21,10,23,20],5]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 13,
+      "input": "[[21,19,22,20,23],5]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 14,
+      "input": "[[14,10],1]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 15,
+      "input": "[[10,1,9,15,0,10,13,0,14,12,1,9],2]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 16,
+      "input": "[[13,13,14,7,6,17,11,15],1]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 17,
+      "input": "[[8,5,19,3,0,13,17,3],1]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 18,
+      "input": "[[7,14,15,11,16,15,3,13,6,10,17,10,9,18,18,8,16,11,5,12,17,4,12,9],4]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 19,
+      "input": "[[11,19],1]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 20,
+      "input": "[[5,9,4,3,2,5,13,10,12,4],2]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 21,
+      "input": "[[0,4,7,5,13,11,17,10,12,3,9,1,9,8,20,6,21,18,19,2],5]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 22,
+      "input": "[[12,11,13,19,7,8,10,18,8,11,12,8,7,7],2]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 23,
+      "input": "[[1,2,2,3],2]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 24,
+      "input": "[[14,12,15,16,13],5]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 25,
+      "input": "[[19,15,8,17,19,5],1]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 26,
+      "input": "[[6,5,10,1,13,12,9,0],2]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 27,
+      "input": "[[16],1]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 28,
+      "input": "[[3],1]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 29,
+      "input": "[[9,12,7,10,11,15,11,17,3,4,12,10,6,8,13,16,5,9,8,14],5]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 30,
+      "input": "[[4,21,6,13,14,12,9,23,22,20,1,3,7,2,11,8],4]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 31,
+      "input": "[[5,8,14,14,7,13,18,4,19,20,13,16,17,19],2]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 32,
+      "input": "[[11,12,15,6,9,3,13,0,12,0,7,6,4,15,7,7,1,7,4,10,2,15,10,6],4]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 33,
+      "input": "[[0,6,3,8,8],5]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 34,
+      "input": "[[9,10,12],6]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 35,
+      "input": "[[3,14,3,15,6,13,0,10,4,8,4,3,3],2]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 36,
+      "input": "[[9,9,1,8,15,13,6,7,6,12,11,12,2,1,13,9,13,13,15,3,15,6,13],4]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 37,
+      "input": "[[3,12,10,5,2,1,5,13],4]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 38,
+      "input": "[[5,1,8,2,10,15,10,13,14,14,6,0,12,4,12,4,9,11,15,14],3]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 39,
+      "input": "[[5,11,4,4,5],6]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 40,
+      "input": "[[2,6,9,6,9,6,8,7,12,2,9,8,13],4]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 41,
+      "input": "[[3,3],2]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 42,
+      "input": "[[7,6,5,15,3,15,4,2,12,6,10,0,10,11],5]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 43,
+      "input": "[[4,13,4,4,0],3]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 44,
+      "input": "[[13,9,11,11],5]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 45,
+      "input": "[[14,10,4,3],5]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 46,
+      "input": "[[11,9,0,7,15,11,10,2,4,8,7,15,11,8,3,0,13,5,5,11,7,8,15,11,3],6]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 47,
+      "input": "[[0,3,8,1,3,8,2,3,2,15,11,6,8,8,6,1,5],3]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 48,
+      "input": "[[15,4,7],4]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 49,
+      "input": "[[13,1,10,2,4,6,5,2,10,12,9,11,0,10,11,7,14,4,0,11,9,14,4,7,13,7,2,2,5],6]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 50,
+      "input": "[[6,12,11,5,7,5,1,12,2,9,9,10,11,9,0,0,4,10,0,5,5,4,11,1],2]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 51,
+      "input": "[[4,2,7,5,10,12,0,10,3,5,2,5,15,12,0,11,0,1],6]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 52,
+      "input": "[[1,14,11,15,2,8,0,7,1,12,0,3,3,7],3]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 53,
+      "input": "[[1,2,5,5,9,9,15,12,5,11],4]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 54,
+      "input": "[[5,11,0,11,6,10,5,15,7,12,6,11,6,13,14,6],2]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 55,
+      "input": "[[2,13,9,1,2,5,4,1,6,10,13,11,13,1,10],5]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 56,
+      "input": "[[14,10,11,10,12,4,2,9,2,5,7],4]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 57,
+      "input": "[[15,14,15,14,2,13,4,10,0,11,8,5,2,1,10,14,11,8,11,2,10,2,6,11,5,14],6]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    }
+  ]
+}

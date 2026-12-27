@@ -1,0 +1,474 @@
+{
+  "slug": "length-of-last-word",
+  "title": "Length of Last Word",
+  "difficulty": "easy",
+  "topics": ["strings"],
+  "category": "Arrays & Hashing",
+  "tracks": ["pairprep-150"],
+  "roadmapOrder": 5,
+  "source": "pairprep-curated",
+  "license": "MIT",
+  "statementMd": "Given a string `s` consisting of words and spaces, return the length of the **last word** in the string. A word is a maximal substring containing only non-space characters.",
+  "constraintsMd": "- `1 <= s.length <= 10^4`\n- `s` contains only English letters and spaces `' '`.\n- There is at least one word in `s`.",
+  "executionMode": "function",
+  "entrypoint": "lengthOfLastWord",
+  "paramMeta": [
+    {
+      "name": "s",
+      "type": "string"
+    }
+  ],
+  "returnType": "int",
+  "compareMode": "exact",
+  "samples": [
+    {
+      "input": "[\"Hello World\"]",
+      "expected": "5",
+      "explanation": "The last word is \"World\" with length 5."
+    },
+    {
+      "input": "[\"   fly me   to   the moon  \"]",
+      "expected": "4",
+      "explanation": "The last word is \"moon\" with length 4."
+    },
+    {
+      "input": "[\"luffy is still joyboy\"]",
+      "expected": "6",
+      "explanation": "The last word is \"joyboy\" with length 6."
+    }
+  ],
+  "starterCode": {
+    "python": "class Solution:\n    def lengthOfLastWord(self, s: str) -> int:\n        # Write your solution here\n        return 0\n",
+    "cpp": "class Solution {\npublic:\n    int lengthOfLastWord(string& s) {\n        // Write your solution here\n        return 0;\n    }\n};\n",
+    "javascript": "/**\n * @param {string} s\n * @return {number}\n */\nvar lengthOfLastWord = function(s) {\n  // Write your solution here\n  return 0;\n};\n"
+  },
+  "tests": [
+    {
+      "order": 0,
+      "input": "[\"Hello World\"]",
+      "expected": "5",
+      "isHidden": false,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 1,
+      "input": "[\"   fly me   to   the moon  \"]",
+      "expected": "4",
+      "isHidden": false,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 2,
+      "input": "[\"luffy is still joyboy\"]",
+      "expected": "6",
+      "isHidden": false,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 3,
+      "input": "[\"a\"]",
+      "expected": "1",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 4,
+      "input": "[\"   a   \"]",
+      "expected": "1",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 5,
+      "input": "[\"hello\"]",
+      "expected": "5",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 6,
+      "input": "[\"hello   \"]",
+      "expected": "5",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 7,
+      "input": "[\"   hello\"]",
+      "expected": "5",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 8,
+      "input": "[\"a b c d\"]",
+      "expected": "1",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 9,
+      "input": "[\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"]",
+      "expected": "50",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 10,
+      "input": "[\"  zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz   \"]",
+      "expected": "40",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 11,
+      "input": "[\"singleword\"]",
+      "expected": "10",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 12,
+      "input": "[\"x   y\"]",
+      "expected": "1",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 13,
+      "input": "[\"one two three four five   \"]",
+      "expected": "4",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 14,
+      "input": "[\"   leading spaces only\"]",
+      "expected": "4",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 15,
+      "input": "[\"    iw   ilgrs   lhmnngacq   ctujovwvrd  lpdrvofudt    ujeekomx   kfjf  \"]",
+      "expected": "4",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 16,
+      "input": "[\"    ewevrdesyw   fe    \"]",
+      "expected": "2",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 17,
+      "input": "[\" exoqrpdy  binqrfsoxzad\"]",
+      "expected": "12",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 18,
+      "input": "[\"s    vikppamwc   ejctkpaqbd ruu guv qba   bvmhlqcjoyk  dlm     \"]",
+      "expected": "3",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 19,
+      "input": "[\"   hx  aizpibuofvw     \"]",
+      "expected": "11",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 20,
+      "input": "[\"pmowdy  ygabczdq  ltjgwiwj dieqxthsa    uyfuyrjyecw    htefdinpyed oucobvtgqln oqtqux \"]",
+      "expected": "6",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 21,
+      "input": "[\" jlqjn uuuw  urjwwvljyuvz zqawog   ppm  qmlvaufpn   \"]",
+      "expected": "9",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 22,
+      "input": "[\"tx  fe  pcipeotir   ct   mjjsaclhsk dhe   yjbiwzo   syzsgyhgwca  \"]",
+      "expected": "11",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 23,
+      "input": "[\"mzyomkcec funka   jhfz w    \"]",
+      "expected": "1",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 24,
+      "input": "[\" bmzal   eeiwaa  gnwszsntn  ickyhagca    \"]",
+      "expected": "9",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 25,
+      "input": "[\"   pexxs    qaghcnlf   rnavkwyfcwwm x  jzxrbfiiqqoy   kxle   dxtybfwrhtkv    \"]",
+      "expected": "12",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 26,
+      "input": "[\"qcm    \"]",
+      "expected": "3",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 27,
+      "input": "[\"  tbf   uossrikxi   tp   eihaysjj  erxh     \"]",
+      "expected": "4",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 28,
+      "input": "[\"   zlgkgxlauy    \"]",
+      "expected": "10",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 29,
+      "input": "[\"   uwlq   pgwfgyll    zkhzshleobiw kvcmgoqqta   m\"]",
+      "expected": "1",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 30,
+      "input": "[\"  esgl pvgkhtsxhom   srucwc xttthihbej   zpn    uivrurnil ixje   rpanl  \"]",
+      "expected": "5",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 31,
+      "input": "[\"bypagctmlhp    ddov  ngrirjshowgi nl\"]",
+      "expected": "2",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 32,
+      "input": "[\" mgmjybvyut  u    gowrmkaqdl\"]",
+      "expected": "10",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 33,
+      "input": "[\"tu cqzkljuhlth  \"]",
+      "expected": "11",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 34,
+      "input": "[\"  p  lqa   r  \"]",
+      "expected": "1",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 35,
+      "input": "[\"rf     \"]",
+      "expected": "2",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 36,
+      "input": "[\"  fjjxmogzkpc \"]",
+      "expected": "11",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 37,
+      "input": "[\"gkuf    tt ptjgsahctokt  ckwk hchtsbb  lqjbrk    jbbuqjvj    gi    \"]",
+      "expected": "2",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 38,
+      "input": "[\"  l  eszwxkypsplt  rrzqleleuw    ikvjdxdvpr  \"]",
+      "expected": "10",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 39,
+      "input": "[\"taspqyoh uapzbrwat  sbdp  \"]",
+      "expected": "4",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 40,
+      "input": "[\"    hupawxcvt xmzlzolzscgz  wkqfszkosmg    crgamxj  rmxyetrnrm  dklu   yzcmzjvlzueq     \"]",
+      "expected": "12",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 41,
+      "input": "[\" lt  txnmusbk  wehdcz adweeeoskdd  bqyhpsxpwxt   zndlrgnbmexe \"]",
+      "expected": "12",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 42,
+      "input": "[\"nrtsdwfbnwxk  a    phcyqhl   fl  qpilnrzdk   \"]",
+      "expected": "9",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 43,
+      "input": "[\"  gccaxokloxht  hz    ouecggpoat  sdfwq  yloowfdlvrxy  beaiobd   ypkbbjnyzgi    y  \"]",
+      "expected": "1",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 44,
+      "input": "[\"   fe  bfujzrarjvax    yphrjj   vajv  qrafnkyy   cnmivo  jupxabjyt qfjjlyrebe \"]",
+      "expected": "10",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 45,
+      "input": "[\"  z retdy    \"]",
+      "expected": "5",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 46,
+      "input": "[\" irkl  imjct  ipewwbxabva    m  hawvx guahvo   oaj \"]",
+      "expected": "3",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 47,
+      "input": "[\"    qcapr  c    lndbg     \"]",
+      "expected": "5",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 48,
+      "input": "[\"jgpjvqgg   hcwfdyqikv   aahiwbkvfir hzoxzmgbj    nijblphocmg   atk   lnlif  qbrhgqnwfj    \"]",
+      "expected": "10",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 49,
+      "input": "[\"pcj    \"]",
+      "expected": "3",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 50,
+      "input": "[\" aj  kmz    yb   fvbgtk    qt    q    mwbjbm     \"]",
+      "expected": "6",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 51,
+      "input": "[\"  oiwokuinfzr  eh  rbejyj    psu vcgjzvc    cb  hwdilirhxt  \"]",
+      "expected": "10",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 52,
+      "input": "[\"   ygwjhbc  rjhwe    nafpmlkx  qfqnnrsf    kgymvyswuu   j xyebo     \"]",
+      "expected": "5",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 53,
+      "input": "[\"    za   ykpqdezhijje  rza   nd    dmjokxmgupkv    mcshnaph    trxaffx    \"]",
+      "expected": "7",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 54,
+      "input": "[\"    r \"]",
+      "expected": "1",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 55,
+      "input": "[\"    qa   ztzmyfap  kczo  rvafrb\"]",
+      "expected": "6",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 56,
+      "input": "[\"    ax   r   jiqrukhtt   iv    eqpnxquv   \"]",
+      "expected": "8",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 57,
+      "input": "[\"   idhyhc     \"]",
+      "expected": "6",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 58,
+      "input": "[\"   jdvkkepqph     \"]",
+      "expected": "10",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 59,
+      "input": "[\"                                                                                                    pairprep                                                                                                    \"]",
+      "expected": "8",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 60,
+      "input": "[\"word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word finaltoken\"]",
+      "expected": "10",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    }
+  ]
+}

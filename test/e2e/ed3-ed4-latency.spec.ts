@@ -98,7 +98,7 @@ test.describe("ED-3 and ED-4 Real-Time Latency Benchmark", () => {
       if (!roomUrl) {
         await hostPage.goto(`${baseURL}/dashboard`);
         await expect(
-          hostPage.getByRole("heading", { name: /Practice Rooms/i })
+          hostPage.getByRole("heading", { name: /Sessions|Practice Rooms/i })
         ).toBeVisible({ timeout: 15000 });
 
         const createBtn = hostPage.getByRole("button", {

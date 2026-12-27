@@ -10,7 +10,12 @@ import {
   toRoomMemberDto,
   toMessageDto,
   ChatHistoryQuerySchema,
+  ServerEventName,
 } from "@pairprep/shared";
+import {
+  UpdateRoomProblemRequestSchema,
+  toProblemDetailDto,
+} from "@pairprep/shared/problems";
 import {
   INTERVIEW_EVENT_NAMES,
   INTERVIEW_TIME_LIMIT_DEFAULT_SEC,
@@ -24,6 +29,14 @@ import { guestRepo } from "../repos/guestRepo.js";
 import { messageRepo } from "../repos/messageRepo.js";
 import { problemRepo } from "../repos/problemRepo.js";
 import { docSnapshotRepo } from "../repos/docSnapshotRepo.js";
+import { docUpdateRepo } from "../repos/docUpdateRepo.js";
+import {
+  extractCanonicalDocText,
+  flushRoom,
+  getActiveLoadedDocuments,
+  isRoomPersistencePending,
+  queueUpdate,
+} from "../sync/persistence.js";
 import { getSocketServer } from "../events/socketServer.js";
 import { presenceTracker } from "../events/presenceTracker.js";
 import { outboxService } from "../events/outboxService.js";
@@ -998,6 +1011,219 @@ roomsRouter.delete(
 
       await clientMapRepo.deleteByRoom(room.id);
       res.status(204).end();
+    } catch (err) {
+      handleRouteError(err, req, res, next);
+    }
+  }
+);
+
+/**
+ * PRD 13.1 / INT-4: Retrieve the attached problem for a room (members only, incl. guest candidates
+ * and interviewer-attached private PB-4 problems). Never reads `problem_tests`.
+ */
+roomsRouter.get(
+  "/:slug/problem",
+  requirePrincipal,
+  requireMember,
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
+    res.setHeader("Pragma", "no-cache");
+    try {
+      const room = req.room!;
+      if (!room.problemId) {
+        throw new AppError("No problem attached to this room", 404, "PROBLEM_NOT_FOUND");
+      }
+
+      const problem = await problemRepo.findDetailByIdForRoom(room.problemId);
+      if (!problem) {
+        throw new AppError("Problem not found", 404, "PROBLEM_NOT_FOUND");
+      }
+
+      res.json(toProblemDetailDto(problem));
+    } catch (err) {
+      handleRouteError(err, req, res, next);
+    }
+  }
+);
+
+/**
+ * PRD 13.1 / INT-4 / PB-2: Attach, swap, or clear the room's problem while `open`.
+ * Seeds starterCode into either the cold `seq: 0` snapshot OR the hot in-RAM Y.Doc
+ * (with explicit persistence flush) iff the document has not been edited yet.
+ */
+roomsRouter.patch(
+  "/:slug/problem",
+  requirePrincipal,
+  requireMember,
+  requireRole(["owner", "interviewer"]),
+  requireOpenRoom,
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const parseResult = UpdateRoomProblemRequestSchema.safeParse(req.body);
+      if (!parseResult.success) {
+        throw new AppError(
+          parseResult.error.issues.map((e) => e.message).join(", "),
+          400,
+          "VALIDATION_ERROR"
+        );
+      }
+
+      const room = req.room!;
+      const callerId = req.principal!.id;
+      let nextProblem: Awaited<ReturnType<typeof problemRepo.findReadableByIdOrSlug>> =
+        null;
+      if (parseResult.data.problemId !== null) {
+        nextProblem = await problemRepo.findReadableByIdOrSlug(
+          parseResult.data.problemId,
+          callerId
+        );
+        if (!nextProblem) {
+          throw new AppError("Problem not found", 404, "PROBLEM_NOT_FOUND");
+        }
+      }
+      const canonicalProblemId = nextProblem ? String(nextProblem._id) : null;
+
+      let updatedRoom: IRoom | null = null;
+      let codeSeeded = false;
+
+      await roomMutationBarrier.withAdmission(room.id, async () => {
+        const currentRoom = await roomRepo.findById(room.id);
+        if (!currentRoom || currentRoom.status !== "open") {
+          throw new AppError(
+            "Problem can only be changed before the room starts",
+            409,
+            "ROOM_CLOSED"
+          );
+        }
+
+        const prevProblem = currentRoom.problemId
+          ? await problemRepo.findDetailByIdForRoom(currentRoom.problemId)
+          : null;
+        const prevStarter = prevProblem?.starterCode?.[currentRoom.language] ?? "";
+        const nextStarter = nextProblem?.starterCode?.[currentRoom.language] ?? "";
+
+        updatedRoom = await roomRepo.updateProblemId(currentRoom.id, canonicalProblemId);
+        if (!updatedRoom) {
+          throw new AppError(
+            "Problem can only be changed before the room starts",
+            409,
+            "ROOM_CLOSED"
+          );
+        }
+
+        if (!isRoomPersistencePending(currentRoom.id)) {
+          const liveDoc = getActiveLoadedDocuments().get(currentRoom.id);
+          if (liveDoc) {
+            const currentText = extractCanonicalDocText(liveDoc);
+            if (currentText === "" || currentText === prevStarter) {
+              if (currentText !== nextStarter) {
+                const captured: Uint8Array[] = [];
+                const onUpdate = (u: Uint8Array) => captured.push(u);
+                liveDoc.on("update", onUpdate);
+                try {
+                  liveDoc.transact(() => {
+                    const ytext = liveDoc.getText("code");
+                    if (ytext.length > 0) ytext.delete(0, ytext.length);
+                    if (nextStarter.length > 0) ytext.insert(0, nextStarter);
+                  }, "server:problem_change");
+                } finally {
+                  liveDoc.off("update", onUpdate);
+                }
+                if (captured.length > 0) {
+                  const merged =
+                    captured.length === 1 ? captured[0]! : Y.mergeUpdates(captured);
+                  queueUpdate(currentRoom.id, "system:problem_change", merged, liveDoc);
+                  await flushRoom(currentRoom.id, true);
+                }
+              }
+              codeSeeded = true;
+            }
+          } else {
+            const updates = await docUpdateRepo.getUpdatesSince(currentRoom.id, 0);
+            const onlyServerUpdates =
+              updates.length === 0 ||
+              updates.every((u) => u.authorId === "system:problem_change");
+            if (onlyServerUpdates) {
+              const latestSnap = await docSnapshotRepo.getLatestSnapshot(currentRoom.id);
+              const ydoc = new Y.Doc();
+              try {
+                if (latestSnap?.state && latestSnap.state.length > 0) {
+                  Y.applyUpdate(ydoc, latestSnap.state);
+                }
+                const lastSnapSeq = latestSnap?.seq ?? 0;
+                for (const u of updates) {
+                  if (u.seq > lastSnapSeq && u.update && u.update.length > 0) {
+                    Y.applyUpdate(ydoc, u.update);
+                  }
+                }
+                const currentText = extractCanonicalDocText(ydoc);
+                if (currentText === "" || currentText === prevStarter) {
+                  if (updates.length === 0) {
+                    await docSnapshotRepo.deleteByRoom(currentRoom.id);
+                    if (nextStarter.length > 0) {
+                      const nextDoc = new Y.Doc();
+                      try {
+                        nextDoc.getText("code").insert(0, nextStarter);
+                        const encoded = Y.encodeStateAsUpdate(nextDoc);
+                        await docSnapshotRepo.createSnapshot({
+                          roomId: currentRoom.id,
+                          seq: 0,
+                          state: Buffer.from(encoded),
+                          text: nextStarter,
+                        });
+                      } finally {
+                        nextDoc.destroy();
+                      }
+                    }
+                  } else if (currentText !== nextStarter) {
+                    const captured: Uint8Array[] = [];
+                    const onUpdate = (u: Uint8Array) => captured.push(u);
+                    ydoc.on("update", onUpdate);
+                    try {
+                      ydoc.transact(() => {
+                        const ytext = ydoc.getText("code");
+                        if (ytext.length > 0) ytext.delete(0, ytext.length);
+                        if (nextStarter.length > 0) ytext.insert(0, nextStarter);
+                      }, "server:problem_change");
+                    } finally {
+                      ydoc.off("update", onUpdate);
+                    }
+                    const nextSeq = updates[updates.length - 1]!.seq + 1;
+                    const delta =
+                      captured.length === 1 ? captured[0]! : Y.mergeUpdates(captured);
+                    await docUpdateRepo.appendUpdate({
+                      roomId: currentRoom.id,
+                      seq: nextSeq,
+                      authorId: "system:problem_change",
+                      update: Buffer.from(delta),
+                    });
+                    const fullState = Y.encodeStateAsUpdate(ydoc);
+                    await docSnapshotRepo.createSnapshot({
+                      roomId: currentRoom.id,
+                      seq: nextSeq,
+                      state: Buffer.from(fullState),
+                      text: nextStarter,
+                    });
+                  }
+                  codeSeeded = true;
+                }
+              } finally {
+                ydoc.destroy();
+              }
+            }
+          }
+        }
+      });
+
+      emitRoomEvent(room.id, ServerEventName.ROOM_PROBLEM_CHANGED, {
+        roomId: room.id,
+        problemId: canonicalProblemId,
+      });
+
+      res.json({
+        room: toRoomDto(updatedRoom!),
+        codeSeeded,
+      });
     } catch (err) {
       handleRouteError(err, req, res, next);
     }

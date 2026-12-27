@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import mongoose from "mongoose";
 import {
   escapeRegexLiteral,
@@ -22,6 +23,29 @@ export interface UpsertBankProblemInput {
   license: string;
   testCount: number;
   hiddenTestCount: number;
+}
+
+export interface CreateCustomProblemInput {
+  ownerId: string;
+  title: string;
+  statementMd: string;
+  constraintsMd: string;
+  difficulty: ProblemDifficulty;
+  topics: string[];
+  samples: ProblemSample[];
+  starterCode: ProblemStarterCode;
+  testCount: number;
+  hiddenTestCount: number;
+}
+
+function slugifyProblemTitle(title: string): string {
+  const slug = title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 60)
+    .replace(/-+$/g, "");
+  return slug.length >= 2 ? slug : "custom-problem";
 }
 
 export interface ListProblemsResult {
@@ -139,6 +163,84 @@ export class ProblemRepo {
         hiddenTestCount: number;
       } | null>()
       .exec();
+  }
+
+  /**
+   * SERVER / ROOM-MEMBER ONLY — resolves full problem detail by ObjectId without
+   * checking caller ownership so room members (including guest candidates) can
+   * view an interviewer's attached private PB-4 problem. Callers MUST verify
+   * room membership first and NEVER expose `problem_tests`.
+   */
+  public async findDetailByIdForRoom(problemId: string): Promise<IProblem | null> {
+    if (!mongoose.isValidObjectId(problemId)) {
+      return null;
+    }
+    return ProblemModel.findById(problemId).select("-ownerId").exec();
+  }
+
+  public async countCustomByOwner(ownerId: string): Promise<number> {
+    return ProblemModel.countDocuments({ visibility: "private", ownerId }).exec();
+  }
+
+  /**
+   * Creates a private custom problem (PB-4) with a collision-safe unique slug
+   * (up to 3 retries on MongoDB E11000 duplicate slug errors).
+   */
+  public async createCustomProblem(input: CreateCustomProblemInput): Promise<IProblem> {
+    const base = slugifyProblemTitle(input.title);
+    const maxRetries = 3;
+
+    for (let attempt = 1; attempt <= maxRetries; attempt++) {
+      const suffix = crypto.randomBytes(4).toString("hex");
+      const slug = `${base}-${suffix}`;
+      try {
+        return await ProblemModel.create({
+          slug,
+          title: input.title,
+          statementMd: input.statementMd,
+          constraintsMd: input.constraintsMd,
+          difficulty: input.difficulty,
+          topics: input.topics,
+          samples: input.samples,
+          starterCode: input.starterCode,
+          source: "custom",
+          license: "user-provided",
+          ownerId: input.ownerId,
+          visibility: "private",
+          testCount: input.testCount,
+          hiddenTestCount: input.hiddenTestCount,
+        });
+      } catch (err: unknown) {
+        if (
+          typeof err === "object" &&
+          err !== null &&
+          (err as { code?: number }).code === 11000 &&
+          attempt < maxRetries
+        ) {
+          continue;
+        }
+        throw err;
+      }
+    }
+
+    throw new Error("Failed to generate a unique custom problem slug after retries");
+  }
+
+  /**
+   * Atomically deletes a private custom problem owned by ownerId (zero existence leak).
+   */
+  public async deleteCustomByIdAndOwner(
+    problemId: string,
+    ownerId: string
+  ): Promise<IProblem | null> {
+    if (!mongoose.isValidObjectId(problemId)) {
+      return null;
+    }
+    return ProblemModel.findOneAndDelete({
+      _id: problemId,
+      visibility: "private",
+      ownerId,
+    }).exec();
   }
 
   /**

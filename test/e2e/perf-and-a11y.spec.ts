@@ -236,7 +236,7 @@ test.describe("T16 Polish, Command Palette, Vim, WCAG 2.1 AA & Performance", () 
 
       await host.page.goto(`${baseOrigin}/dashboard`);
       await expect(
-        host.page.getByRole("heading", { name: /Practice Rooms/i })
+        host.page.getByRole("heading", { name: /Sessions|Practice Rooms/i })
       ).toBeVisible({
         timeout: 15_000,
       });
@@ -564,7 +564,7 @@ test.describe("T16 Polish, Command Palette, Vim, WCAG 2.1 AA & Performance", () 
       // Dashboard WCAG 2.1 AA + CLS
       await host.page.goto(`${baseOrigin}/dashboard`);
       await expect(
-        host.page.getByRole("heading", { name: /Practice Rooms/i })
+        host.page.getByRole("heading", { name: /Sessions|Practice Rooms/i })
       ).toBeVisible({
         timeout: 15_000,
       });
@@ -916,7 +916,9 @@ test.describe("T16 Polish, Command Palette, Vim, WCAG 2.1 AA & Performance", () 
     try {
       // 1. Dashboard: Tab to "New Room" button, press Enter, fill title via keyboard, Enter to create
       await page.goto(`${baseOrigin.origin}/dashboard`);
-      await expect(page.getByRole("heading", { name: /Practice Rooms/i })).toBeVisible({
+      await expect(
+        page.getByRole("heading", { name: /Sessions|Practice Rooms/i })
+      ).toBeVisible({
         timeout: 15_000,
       });
 

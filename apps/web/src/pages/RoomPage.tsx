@@ -10,7 +10,15 @@ import {
 } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../lib/authContext.js";
-import { apiClient, ApiClientError, roomApi, runApi } from "../lib/apiClient.js";
+import {
+  apiClient,
+  ApiClientError,
+  problemApi,
+  roomApi,
+  runApi,
+  submissionApi,
+  type SubmissionAnyDto,
+} from "../lib/apiClient.js";
 import {
   Group,
   Panel,
@@ -36,11 +44,15 @@ import type {
   SessionStartEventPayload,
   SessionEndEventPayload,
 } from "@pairprep/shared/interview";
+import type { ProblemDetailDto } from "@pairprep/shared/problems";
+import type {
+  SubmitQueuedEventPayload,
+  SubmitStartedEventPayload,
+} from "@pairprep/shared/submissions";
 import { getParticipantColor } from "@pairprep/shared";
 import { useUserSettingsContext } from "../lib/UserSettingsContext.js";
 import { useCommandPalette } from "../lib/CommandPaletteContext.js";
 import { ThemeQuickToggle } from "../components/workspace/ThemeQuickToggle.js";
-import { ProblemPlaceholderPanel } from "../components/workspace/ProblemPlaceholderPanel.js";
 import { Button } from "../components/ui/Button.js";
 import { Input } from "../components/ui/Input.js";
 import { Skeleton } from "../components/ui/Skeleton.js";
@@ -65,6 +77,7 @@ import {
   TerminalConsole,
   INITIAL_CONSOLE_RUN_STATE,
   type ConsoleRunState,
+  type ConsoleTabType,
 } from "../components/workspace/TerminalConsole.js";
 import { cn } from "../lib/utils.js";
 import { isValidRoomId } from "../lib/roomId.js";
@@ -74,6 +87,21 @@ const CollaborativeEditor = lazy(() => import("../components/CollaborativeEditor
 const InterviewLobby = lazy(() => import("../components/workspace/InterviewLobby.js"));
 const InterviewTimerPill = lazy(
   () => import("../components/workspace/InterviewTimerPill.js")
+);
+const ProblemPanel = lazy(() =>
+  import("../components/workspace/ProblemPanel.js").then((m) => ({
+    default: m.ProblemPanel,
+  }))
+);
+const ProblemPickerModal = lazy(() =>
+  import("../components/workspace/ProblemPickerModal.js").then((m) => ({
+    default: m.ProblemPickerModal,
+  }))
+);
+const CustomProblemForm = lazy(() =>
+  import("../components/workspace/CustomProblemForm.js").then((m) => ({
+    default: m.CustomProblemForm,
+  }))
 );
 import {
   Code2,
@@ -217,6 +245,24 @@ export default function RoomPage() {
   const [interviewError, setInterviewError] = useState<string | null>(null);
   const lastServerNowMsRef = useRef<number>(0);
 
+  // T21 Problem statement & Submit/Judge state (INT-4, INT-5, INT-6, PB-4)
+  const [problemDetail, setProblemDetail] = useState<ProblemDetailDto | null>(null);
+  const [problemLoading, setProblemLoading] = useState(false);
+  const [problemError, setProblemError] = useState<string | null>(null);
+  const [isPickerOpen, setIsPickerOpen] = useState(false);
+  const [isCustomProblemOpen, setIsCustomProblemOpen] = useState(false);
+  const [consoleActiveTab, setConsoleActiveTab] = useState<ConsoleTabType>("output");
+  const [roomSubmissions, setRoomSubmissions] = useState<SubmissionAnyDto[]>([]);
+  const [isLoadingSubmissions, setIsLoadingSubmissions] = useState(false);
+  const [latestSubmission, setLatestSubmission] = useState<SubmissionAnyDto | null>(null);
+  const [judgeStatus, setJudgeStatus] = useState<
+    "idle" | "queued" | "running" | "finished" | "failed"
+  >("idle");
+  const [judgeQueuePosition, setJudgeQueuePosition] = useState<number | null>(null);
+  const [judgeErrorMessage, setJudgeErrorMessage] = useState<string | null>(null);
+  const [isSubmittingJudge, setIsSubmittingJudge] = useState(false);
+  const autoOpenedProblemSlugRef = useRef<string | null>(null);
+
   const applyMonotonicServerNow = useCallback((serverNowIso?: string) => {
     if (!serverNowIso) return false;
     const ms = Date.parse(serverNowIso);
@@ -227,12 +273,21 @@ export default function RoomPage() {
     return true;
   }, []);
 
-  // Reset per-room interview state whenever navigating between room slugs
+  // Reset per-room interview & problem/judge state whenever navigating between room slugs
   useEffect(() => {
     setInterviewState(null);
     setInterviewError(null);
     setInterviewServerOffsetMs(0);
     lastServerNowMsRef.current = 0;
+    setProblemDetail(null);
+    setProblemError(null);
+    setRoomSubmissions([]);
+    setLatestSubmission(null);
+    setJudgeStatus("idle");
+    setJudgeQueuePosition(null);
+    setJudgeErrorMessage(null);
+    setConsoleActiveTab("output");
+    autoOpenedProblemSlugRef.current = null;
   }, [slug]);
 
   // Resizable & responsive workspace layout state (persisted via useUserSettings)
@@ -1274,7 +1329,7 @@ export default function RoomPage() {
       setLeaveError(null);
       await roomApi.leaveRoom(slug);
       setIsLeaveModalOpen(false);
-      navigate("/dashboard");
+      navigate("/problems");
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : "Failed to leave room";
       setLeaveError(message);
@@ -1418,6 +1473,247 @@ export default function RoomPage() {
     [slug, isInterviewBusy, applyMonotonicServerNow]
   );
 
+  // Fetch room-scoped problem statement (works for guest candidates & private PB-4 problems)
+  const attachedProblemId = room && "problemId" in room ? (room.problemId ?? null) : null;
+
+  useEffect(() => {
+    if (!currentMember || !slug || !attachedProblemId) {
+      setProblemDetail(null);
+      setProblemError(null);
+      setProblemLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setProblemLoading(true);
+    setProblemError(null);
+    problemApi
+      .getRoomProblem(slug)
+      .then((detail) => {
+        if (!cancelled) setProblemDetail(detail);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setProblemDetail(null);
+        setProblemError(
+          err instanceof ApiClientError
+            ? err.message
+            : "This problem is no longer available."
+        );
+      })
+      .finally(() => {
+        if (!cancelled) setProblemLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [currentMember, slug, attachedProblemId]);
+
+  // Auto-open desktop Problem Panel once per room load when a problem is attached
+  useEffect(() => {
+    if (!isDesktop || !currentMember || !slug || !attachedProblemId) return;
+    if (autoOpenedProblemSlugRef.current === slug) return;
+    autoOpenedProblemSlugRef.current = slug;
+    if (settings.layout.problemCollapsed) {
+      problemPanelRef.current?.expand();
+      updateLayout({ problemCollapsed: false });
+    }
+  }, [
+    isDesktop,
+    currentMember,
+    slug,
+    attachedProblemId,
+    settings.layout.problemCollapsed,
+    problemPanelRef,
+    updateLayout,
+  ]);
+
+  const fetchSubmissions = useCallback(async () => {
+    if (!slug || !currentMember) return;
+    setIsLoadingSubmissions(true);
+    try {
+      const res = await submissionApi.listForRoom(slug, { limit: 20 });
+      setRoomSubmissions(res.items);
+      if (res.items.length > 0) {
+        setLatestSubmission((prev) => prev ?? res.items[0]!);
+        setJudgeStatus((prev) => (prev === "idle" ? "finished" : prev));
+      }
+    } catch {
+      // Non-fatal
+    } finally {
+      setIsLoadingSubmissions(false);
+    }
+  }, [slug, currentMember]);
+
+  useEffect(() => {
+    if (!currentMember || !slug || !attachedProblemId) return;
+    void fetchSubmissions();
+  }, [currentMember, slug, attachedProblemId, fetchSubmissions]);
+
+  const handleUseSampleStdin = useCallback(
+    (sampleInput: string) => {
+      setStdinText(sampleInput);
+      setConsoleActiveTab("input");
+      if (isDesktop && settings.layout.consoleCollapsed) {
+        consolePanelRef.current?.expand();
+        updateLayout({ consoleCollapsed: false });
+      } else if (!isDesktop && mobileTab !== "console") {
+        setMobileTab("console");
+      }
+    },
+    [
+      isDesktop,
+      settings.layout.consoleCollapsed,
+      consolePanelRef,
+      updateLayout,
+      mobileTab,
+    ]
+  );
+
+  const handleAttachProblem = useCallback(
+    async (problemId: string | null) => {
+      if (!slug || !currentMember) return;
+      try {
+        const res = await problemApi.attachToRoom(slug, problemId);
+        setRoom((prev) => (prev ? { ...(res.room as RoomDto) } : prev));
+        setProblemError(null);
+      } catch (err) {
+        setProblemError(
+          err instanceof ApiClientError ? err.message : "Failed to update room problem."
+        );
+      }
+    },
+    [slug, currentMember]
+  );
+
+  const handleSubmitCode = useCallback(async () => {
+    if (!slug || !currentMember || !attachedProblemId || isSubmittingJudge) return;
+    if (currentMember.role === "viewer") return;
+    const roomEndedNow = Boolean(
+      roomSocket.isRoomEnded ||
+      (room &&
+        "status" in room &&
+        (room.status === "ended" || room.status === "archived")) ||
+      lifecycleNotice?.type === "ended"
+    );
+    if (roomEndedNow) return;
+
+    setConsoleActiveTab("results");
+    if (isDesktop && settings.layout.consoleCollapsed) {
+      consolePanelRef.current?.expand();
+      updateLayout({ consoleCollapsed: false });
+    } else if (!isDesktop && mobileTab !== "console") {
+      setMobileTab("console");
+    }
+
+    const activeLang: SupportedEditorLanguage =
+      selectedLanguage ?? (room?.language as SupportedEditorLanguage) ?? "python";
+    const code = sync.doc?.getText("code").toString() ?? "";
+    if (!code.trim()) {
+      setJudgeStatus("failed");
+      setJudgeErrorMessage("Write some code in the editor before submitting.");
+      return;
+    }
+
+    setIsSubmittingJudge(true);
+    setJudgeErrorMessage(null);
+    setJudgeStatus("queued");
+    setJudgeQueuePosition(null);
+    try {
+      const res = await submissionApi.submit(
+        slug,
+        { language: activeLang, source: code },
+        crypto.randomUUID()
+      );
+      setJudgeStatus((prev) => (prev === "finished" ? prev : "queued"));
+      setJudgeQueuePosition(res.queuePosition);
+    } catch (err) {
+      setJudgeStatus("failed");
+      setJudgeErrorMessage(
+        err instanceof ApiClientError
+          ? err.status === 429 && err.retryAfterSec
+            ? `Rate limit reached. Retry in ${err.retryAfterSec}s.`
+            : err.message
+          : "Submission failed. Please try again."
+      );
+    } finally {
+      setIsSubmittingJudge(false);
+    }
+  }, [
+    slug,
+    currentMember,
+    attachedProblemId,
+    isSubmittingJudge,
+    roomSocket.isRoomEnded,
+    room,
+    lifecycleNotice?.type,
+    isDesktop,
+    settings.layout.consoleCollapsed,
+    consolePanelRef,
+    updateLayout,
+    mobileTab,
+    selectedLanguage,
+    sync.doc,
+  ]);
+
+  // Subscribe to real-time judge submit:* and room:problem_changed events
+  useEffect(() => {
+    const socket = roomSocket.socketRef.current;
+    if (!socket || roomSocket.connectionStatus !== "connected") return;
+
+    const onSubmitQueued = (payload: SubmitQueuedEventPayload) => {
+      if (payload.roomId !== roomId) return;
+      setJudgeErrorMessage(null);
+      setJudgeStatus((prev) => (prev === "running" ? prev : "queued"));
+      setJudgeQueuePosition(payload.queuePosition);
+      setConsoleActiveTab("results");
+    };
+
+    const onSubmitStarted = (payload: SubmitStartedEventPayload) => {
+      if (payload.roomId !== roomId) return;
+      setJudgeErrorMessage(null);
+      setJudgeStatus("running");
+      setJudgeQueuePosition(null);
+      setConsoleActiveTab("results");
+    };
+
+    const onSubmitResult = (payload: SubmissionAnyDto) => {
+      if (payload.roomId !== roomId) return;
+      setLatestSubmission(payload);
+      setJudgeStatus("finished");
+      setJudgeQueuePosition(null);
+      setJudgeErrorMessage(null);
+      setRoomSubmissions((prev) => [
+        payload,
+        ...prev.filter((s) => s.submissionId !== payload.submissionId),
+      ]);
+      setConsoleActiveTab("results");
+    };
+
+    const onProblemChanged = (payload: { roomId: string; problemId: string | null }) => {
+      if (payload.roomId !== roomId) return;
+      setRoom((prev) =>
+        prev
+          ? {
+              ...prev,
+              problemId: payload.problemId ?? undefined,
+            }
+          : prev
+      );
+    };
+
+    socket.on("submit:queued", onSubmitQueued);
+    socket.on("submit:started", onSubmitStarted);
+    socket.on("submit:result", onSubmitResult);
+    socket.on("room:problem_changed", onProblemChanged);
+
+    return () => {
+      socket.off("submit:queued", onSubmitQueued);
+      socket.off("submit:started", onSubmitStarted);
+      socket.off("submit:result", onSubmitResult);
+      socket.off("room:problem_changed", onProblemChanged);
+    };
+  }, [roomSocket.socketRef, roomSocket.connectionStatus, roomId]);
+
   // Subscribe to real-time interview & timer Socket.IO events (server-authoritative)
   useEffect(() => {
     const socket = roomSocket.socketRef.current;
@@ -1532,7 +1828,7 @@ export default function RoomPage() {
       setDeleteError(null);
       await roomApi.deleteRoom(slug);
       setIsDeleteModalOpen(false);
-      navigate("/dashboard", { replace: true });
+      navigate("/problems", { replace: true });
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : "Failed to delete room";
       setDeleteError(message);
@@ -1690,7 +1986,7 @@ export default function RoomPage() {
             icon={<Lock className="h-10 w-10 text-destructive-text" />}
             action={
               <Button asChild variant="primary">
-                <Link to="/dashboard">Back to Dashboard</Link>
+                <Link to="/problems">Back to Problems</Link>
               </Button>
             }
           />
@@ -1707,7 +2003,7 @@ export default function RoomPage() {
             icon={<Users className="h-10 w-10 text-text-subtle" />}
             action={
               <Button asChild variant="primary">
-                <Link to="/dashboard">Back to Dashboard</Link>
+                <Link to="/problems">Back to Problems</Link>
               </Button>
             }
           />
@@ -1750,7 +2046,7 @@ export default function RoomPage() {
           icon={<Lock className="h-10 w-10 text-destructive-text" />}
           action={
             <Button asChild variant="primary">
-              <Link to="/dashboard">Back to Dashboard</Link>
+              <Link to="/problems">Back to Problems</Link>
             </Button>
           }
         />
@@ -1770,7 +2066,7 @@ export default function RoomPage() {
           icon={<Lock className="h-10 w-10 text-destructive-text" />}
           action={
             <Button asChild variant="primary">
-              <Link to="/dashboard">Back to Dashboard</Link>
+              <Link to="/problems">Back to Problems</Link>
             </Button>
           }
         />
@@ -1799,7 +2095,7 @@ export default function RoomPage() {
           icon={<Lock className="h-10 w-10 text-text-subtle" />}
           action={
             <Button asChild variant="primary">
-              <Link to="/dashboard">Go to Dashboard</Link>
+              <Link to="/problems">Go to Problems</Link>
             </Button>
           }
         />
@@ -1817,7 +2113,7 @@ export default function RoomPage() {
           icon={<Users className="h-10 w-10 text-text-subtle" />}
           action={
             <Button asChild variant="primary">
-              <Link to="/dashboard">Back to Dashboard</Link>
+              <Link to="/problems">Back to Problems</Link>
             </Button>
           }
         />
@@ -1936,10 +2232,10 @@ export default function RoomPage() {
 
           <div className="border-t border-border-subtle pt-4 text-center">
             <Link
-              to="/dashboard"
+              to="/problems"
               className="inline-flex items-center gap-1.5 text-xs text-text-subtle hover:text-text-primary"
             >
-              <ArrowLeft className="h-3.5 w-3.5" /> Back to Dashboard
+              <ArrowLeft className="h-3.5 w-3.5" /> Back to Problems
             </Link>
           </div>
         </div>
@@ -2016,13 +2312,13 @@ export default function RoomPage() {
       >
         <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 flex-1 overflow-hidden">
           <Link
-            to="/dashboard"
+            to="/problems"
             className="flex items-center gap-1.5 text-xs text-text-subtle hover:text-text-primary transition-colors duration-150 shrink-0"
-            title="Back to Dashboard"
-            aria-label="Back to Dashboard"
+            title="Back to Problems"
+            aria-label="Back to Problems"
           >
             <ArrowLeft className="h-4 w-4" />
-            <span className="hidden md:inline font-medium">Dashboard</span>
+            <span className="hidden md:inline font-medium">Problems</span>
           </Link>
 
           <span className="h-4 w-px bg-border-subtle shrink-0" />
@@ -2099,7 +2395,7 @@ export default function RoomPage() {
               )}
             >
               <FileText className="h-3.5 w-3.5" />
-              <span className="hidden xl:inline">Problem</span>
+              <span className="hidden 2xl:inline">Problem</span>
             </Button>
 
             {/* Toggle Members Panel */}
@@ -2190,7 +2486,7 @@ export default function RoomPage() {
               className="hidden sm:inline-flex gap-1 h-8 px-2 text-xs font-medium text-text-subtle hover:text-text-primary hover:bg-surface transition-colors duration-150"
             >
               <RotateCcw className="h-3.5 w-3.5" />
-              <span className="hidden xl:inline">Reset layout</span>
+              <span className="hidden 2xl:inline">Reset layout</span>
             </Button>
 
             {/* Command Palette Trigger */}
@@ -2230,18 +2526,21 @@ export default function RoomPage() {
             variant="outline"
             size="sm"
             onClick={handleCopyLink}
+            aria-label={copied ? "Invite link copied" : "Share Link"}
             className="gap-1.5 text-xs h-7 px-1.5 sm:h-8 sm:px-2.5"
             title="Copy room invite link"
           >
             {copied ? (
               <>
                 <Check className="h-3.5 w-3.5 text-success" />
-                <span className="hidden sm:inline text-success font-medium">Copied!</span>
+                <span className="hidden 2xl:inline text-success font-medium">
+                  Copied!
+                </span>
               </>
             ) : (
               <>
                 <Copy className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Share Link</span>
+                <span className="hidden 2xl:inline">Share Link</span>
               </>
             )}
           </Button>
@@ -2372,12 +2671,13 @@ export default function RoomPage() {
                   setDeleteConfirmationInput("");
                   setIsDeleteModalOpen(true);
                 }}
+                aria-label="Delete Room"
                 className="gap-1.5 text-xs h-7 px-1.5 sm:h-8 sm:px-2.5 text-destructive-text border-destructive/30 hover:bg-destructive/10"
                 title="Delete Room"
                 data-testid="delete-room-button"
               >
                 <Trash2 className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Delete Room</span>
+                <span className="hidden 2xl:inline">Delete Room</span>
               </Button>
             </div>
           )}
@@ -2517,12 +2817,49 @@ export default function RoomPage() {
               className="min-w-0 min-h-0 flex flex-col"
             >
               {!settings.layout.problemCollapsed && (
-                <ProblemPlaceholderPanel
-                  onCollapse={() => {
-                    problemPanelRef.current?.collapse();
-                    updateLayout({ problemCollapsed: true });
-                  }}
-                />
+                <Suspense
+                  fallback={
+                    <aside
+                      data-testid="problem-panel"
+                      className="h-full min-h-0 flex flex-col bg-surface border border-border-subtle rounded-xl p-4 space-y-3"
+                    >
+                      <Skeleton className="h-5 w-1/2" />
+                      <Skeleton className="h-4 w-full" />
+                      <Skeleton className="h-4 w-5/6" />
+                    </aside>
+                  }
+                >
+                  <ProblemPanel
+                    problem={problemDetail}
+                    hasProblemId={Boolean(attachedProblemId)}
+                    isLoading={problemLoading}
+                    error={problemError}
+                    canChangeProblem={
+                      !isEnded &&
+                      fullRoom.status === "open" &&
+                      (currentMember?.role === "owner" ||
+                        currentMember?.role === "interviewer")
+                    }
+                    submissions={roomSubmissions}
+                    isLoadingSubmissions={isLoadingSubmissions}
+                    onUseSampleStdin={handleUseSampleStdin}
+                    onChangeProblem={() => setIsPickerOpen(true)}
+                    onSelectSubmission={(sub) => {
+                      setLatestSubmission(sub);
+                      setJudgeStatus("finished");
+                      setConsoleActiveTab("results");
+                      if (settings.layout.consoleCollapsed) {
+                        consolePanelRef.current?.expand();
+                        updateLayout({ consoleCollapsed: false });
+                      }
+                    }}
+                    onRefreshSubmissions={() => void fetchSubmissions()}
+                    onCollapse={() => {
+                      problemPanelRef.current?.collapse();
+                      updateLayout({ problemCollapsed: true });
+                    }}
+                  />
+                </Suspense>
               )}
             </Panel>
 
@@ -2647,6 +2984,19 @@ export default function RoomPage() {
                       onStdinChange={setStdinText}
                       onRun={(stdinVal) => void handleRunCode(stdinVal)}
                       onClear={handleClearConsole}
+                      hasProblem={Boolean(attachedProblemId)}
+                      isSubmittingJudge={isSubmittingJudge}
+                      judgeStatus={judgeStatus}
+                      judgeQueuePosition={judgeQueuePosition}
+                      judgeErrorMessage={judgeErrorMessage}
+                      submission={latestSubmission}
+                      isInterviewer={
+                        fullRoom.type === "interview" &&
+                        currentMember?.role === "interviewer"
+                      }
+                      onSubmit={() => void handleSubmitCode()}
+                      activeTab={consoleActiveTab}
+                      onActiveTabChange={setConsoleActiveTab}
                       fillContainer={true}
                       isExpanded={isConsoleExpanded}
                       onToggleExpand={handleToggleConsoleExpand}
@@ -2956,13 +3306,61 @@ export default function RoomPage() {
                     onStdinChange={setStdinText}
                     onRun={(stdinVal) => void handleRunCode(stdinVal)}
                     onClear={handleClearConsole}
+                    hasProblem={Boolean(attachedProblemId)}
+                    isSubmittingJudge={isSubmittingJudge}
+                    judgeStatus={judgeStatus}
+                    judgeQueuePosition={judgeQueuePosition}
+                    judgeErrorMessage={judgeErrorMessage}
+                    submission={latestSubmission}
+                    isInterviewer={
+                      fullRoom.type === "interview" &&
+                      currentMember?.role === "interviewer"
+                    }
+                    onSubmit={() => void handleSubmitCode()}
+                    activeTab={consoleActiveTab}
+                    onActiveTabChange={setConsoleActiveTab}
+                    fillContainer={true}
                   />
                 </div>
               )}
 
               {mobileTab === "problem" && (
                 <div className="flex-1 min-h-0 flex flex-col">
-                  <ProblemPlaceholderPanel />
+                  <Suspense
+                    fallback={
+                      <aside
+                        data-testid="problem-panel"
+                        className="h-full min-h-0 flex flex-col bg-surface border border-border-subtle rounded-xl p-4 space-y-3"
+                      >
+                        <Skeleton className="h-5 w-1/2" />
+                        <Skeleton className="h-4 w-full" />
+                      </aside>
+                    }
+                  >
+                    <ProblemPanel
+                      problem={problemDetail}
+                      hasProblemId={Boolean(attachedProblemId)}
+                      isLoading={problemLoading}
+                      error={problemError}
+                      canChangeProblem={
+                        !isEnded &&
+                        fullRoom.status === "open" &&
+                        (currentMember?.role === "owner" ||
+                          currentMember?.role === "interviewer")
+                      }
+                      submissions={roomSubmissions}
+                      isLoadingSubmissions={isLoadingSubmissions}
+                      onUseSampleStdin={handleUseSampleStdin}
+                      onChangeProblem={() => setIsPickerOpen(true)}
+                      onSelectSubmission={(sub) => {
+                        setLatestSubmission(sub);
+                        setJudgeStatus("finished");
+                        setConsoleActiveTab("results");
+                        setMobileTab("console");
+                      }}
+                      onRefreshSubmissions={() => void fetchSubmissions()}
+                    />
+                  </Suspense>
                 </div>
               )}
 
@@ -3027,6 +3425,28 @@ export default function RoomPage() {
           </div>
         )}
       </main>
+
+      {/* Lazy In-Room Problem Picker & Custom Problem Modals */}
+      <Suspense fallback={null}>
+        {isPickerOpen && (
+          <ProblemPickerModal
+            open={isPickerOpen}
+            onOpenChange={setIsPickerOpen}
+            currentProblemId={attachedProblemId}
+            onSelect={(pid) => void handleAttachProblem(pid)}
+            onCreateCustom={() => setIsCustomProblemOpen(true)}
+          />
+        )}
+        {isCustomProblemOpen && (
+          <CustomProblemForm
+            open={isCustomProblemOpen}
+            onOpenChange={setIsCustomProblemOpen}
+            onCreated={(created) => {
+              void handleAttachProblem(created.id);
+            }}
+          />
+        )}
+      </Suspense>
 
       {/* Keyboard Shortcuts Cheatsheet Modal (Radix Modal: Esc close, focus trap, accessible heading) */}
       <Modal open={isShortcutsOpen} onOpenChange={setIsShortcutsOpen}>

@@ -8,6 +8,10 @@ vi.mock("../marketing/landing.js", () => ({
   default: () => <div data-testid="landing-page">Mock Landing Page</div>,
 }));
 
+vi.mock("../pages/ProblemsPage.js", () => ({
+  default: () => <div data-testid="problems-page">Mock Problems Page</div>,
+}));
+
 vi.mock("../pages/DashboardPage.js", () => ({
   default: () => <div data-testid="dashboard-page">Mock Dashboard Page</div>,
 }));
@@ -21,7 +25,7 @@ describe("Authentication Route Redirects (Requirement 4)", () => {
     vi.restoreAllMocks();
   });
 
-  it("'/' redirects signed-in users to /dashboard", async () => {
+  it("'/' redirects signed-in users to /problems", async () => {
     vi.spyOn(authContextModule, "useAuth").mockReturnValue({
       user: {
         id: "usr_123",
@@ -45,6 +49,10 @@ describe("Authentication Route Redirects (Requirement 4)", () => {
         <Routes>
           <Route path="/" element={<RootRoute />} />
           <Route
+            path="/problems"
+            element={<div data-testid="problems-page">Problems</div>}
+          />
+          <Route
             path="/dashboard"
             element={<div data-testid="dashboard-page">Dashboard</div>}
           />
@@ -52,7 +60,7 @@ describe("Authentication Route Redirects (Requirement 4)", () => {
       </MemoryRouter>
     );
 
-    expect(screen.getByTestId("dashboard-page")).toBeInTheDocument();
+    expect(screen.getByTestId("problems-page")).toBeInTheDocument();
     expect(screen.queryByTestId("landing-page")).toBeNull();
   });
 

@@ -59,7 +59,7 @@ test.describe("Real-Stack Room Creation & Multi-Context Guest Join", () => {
 
       // Verify authenticated host dashboard renders
       await expect(
-        hostPage.getByRole("heading", { name: /Practice Rooms/i })
+        hostPage.getByRole("heading", { name: /Sessions|Practice Rooms/i })
       ).toBeVisible({
         timeout: 10000,
       });
@@ -160,7 +160,7 @@ test.describe("Real-Stack Room Creation & Multi-Context Guest Join", () => {
       await hostPage.goto("/dashboard");
 
       await expect(
-        hostPage.getByRole("heading", { name: /Practice Rooms/i })
+        hostPage.getByRole("heading", { name: /Sessions|Practice Rooms/i })
       ).toBeVisible({ timeout: 10000 });
 
       const createBtn = hostPage.getByRole("button", {
@@ -202,8 +202,8 @@ test.describe("Real-Stack Room Creation & Multi-Context Guest Join", () => {
       await expect(leaveModal).toBeVisible({ timeout: 5000 });
       await guestPage.getByTestId("confirm-leave-button").click();
 
-      // Guest redirected to /dashboard
-      await guestPage.waitForURL(/\/dashboard/, { timeout: 10000 });
+      // Guest redirected to /problems (T21 post-login & leave home)
+      await guestPage.waitForURL(/\/problems/, { timeout: 10000 });
 
       // Host sees member count decrement to 1 member
       await expect(hostPage.getByTestId("participant-counts")).toContainText(

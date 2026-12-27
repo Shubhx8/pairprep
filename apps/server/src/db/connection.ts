@@ -3,6 +3,8 @@ import { rootLogger } from "../middleware/logger.js";
 import { DocUpdateModel } from "../models/doc_updates.js";
 import { DocSnapshotModel } from "../models/doc_snapshots.js";
 import { RoomModel } from "../models/rooms.js";
+import { RoomMemberModel } from "../models/room_members.js";
+import { ProblemModel } from "../models/problems.js";
 import { SubmissionModel } from "../models/submissions.js";
 
 interface RetryOptions {
@@ -127,6 +129,8 @@ export async function verifyRequiredDatabaseIndexes(): Promise<void> {
   await DocUpdateModel.init();
   await DocSnapshotModel.init();
   await RoomModel.init();
+  await RoomMemberModel.init();
+  await ProblemModel.init();
   await SubmissionModel.init();
 
   // 2. Query MongoDB's physical index catalog directly via the collection driver

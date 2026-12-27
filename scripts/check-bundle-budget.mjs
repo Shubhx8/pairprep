@@ -143,7 +143,10 @@ function main() {
   // 3. Route delta closures (excluding index.html base + non-editor lazy isolation)
   const landingKey =
     findManifestKey(manifest, (k) => k === "src/marketing/landing.tsx") ??
-    findManifestKey(manifest, (k) => /^_landing-/.test(k));
+    findManifestKey(
+      manifest,
+      (k, v) => /^_landing-.*\.js$/.test(k) || v?.name === "landing"
+    );
   const loginKey = findManifestKey(manifest, (k) => k === "src/marketing/login.tsx");
   const dashboardKey = findManifestKey(
     manifest,

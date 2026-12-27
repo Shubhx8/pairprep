@@ -1,7 +1,8 @@
-import { useState, useCallback, useEffect, useRef } from "react";
+import { useState, useCallback, useEffect, useRef, lazy, Suspense } from "react";
 import {
   Terminal,
   Play,
+  Send,
   RotateCcw,
   Maximize2,
   Minimize2,
@@ -23,9 +24,14 @@ import {
   type RunByDto,
   type RunVerdict,
 } from "@pairprep/shared";
+import type { SubmissionAnyDto } from "../../lib/apiClient.js";
 import { Button } from "../ui/Button.js";
 import { cn } from "../../lib/utils.js";
 import type { SupportedEditorLanguage } from "../CodeEditor.js";
+
+const JudgeResultsView = lazy(() =>
+  import("./JudgeResultsView.js").then((m) => ({ default: m.JudgeResultsView }))
+);
 
 export const INITIAL_RENDER_CAP_CHARS = 100 * 1024;
 
@@ -144,6 +150,8 @@ function renderVerdictIcon(verdict: RunVerdict) {
   }
 }
 
+export type ConsoleTabType = "output" | "errors" | "input" | "results";
+
 export interface TerminalConsoleProps {
   language?: SupportedEditorLanguage;
   readOnly?: boolean;
@@ -155,13 +163,23 @@ export interface TerminalConsoleProps {
   onStdinChange?: (value: string) => void;
   onRun?: (stdin: string) => void;
   onClear?: () => void;
+  hasProblem?: boolean;
+  isSubmittingJudge?: boolean;
+  judgeStatus?: "idle" | "queued" | "running" | "finished" | "failed";
+  judgeQueuePosition?: number | null;
+  judgeErrorMessage?: string | null;
+  submission?: SubmissionAnyDto | null;
+  isInterviewer?: boolean;
+  onSubmit?: () => void;
+  activeTab?: ConsoleTabType;
+  onActiveTabChange?: (tab: ConsoleTabType) => void;
   fillContainer?: boolean;
   isExpanded?: boolean;
   onToggleExpand?: () => void;
   className?: string;
 }
 
-type TabType = "output" | "errors" | "input";
+type TabType = ConsoleTabType;
 
 export function TerminalConsole({
   language = "python",
@@ -174,12 +192,33 @@ export function TerminalConsole({
   onStdinChange,
   onRun,
   onClear,
+  hasProblem = false,
+  isSubmittingJudge = false,
+  judgeStatus = "idle",
+  judgeQueuePosition = null,
+  judgeErrorMessage = null,
+  submission = null,
+  isInterviewer = false,
+  onSubmit,
+  activeTab: controlledActiveTab,
+  onActiveTabChange,
   fillContainer = false,
   isExpanded: controlledIsExpanded,
   onToggleExpand,
   className,
 }: TerminalConsoleProps) {
-  const [activeTab, setActiveTab] = useState<TabType>("output");
+  const [internalActiveTab, setInternalActiveTab] = useState<TabType>("output");
+  const activeTab =
+    controlledActiveTab !== undefined ? controlledActiveTab : internalActiveTab;
+  const setActiveTab = useCallback(
+    (next: TabType) => {
+      if (controlledActiveTab === undefined) {
+        setInternalActiveTab(next);
+      }
+      onActiveTabChange?.(next);
+    },
+    [controlledActiveTab, onActiveTabChange]
+  );
   const [internalExpanded, setInternalExpanded] = useState(false);
   const isExpanded =
     controlledIsExpanded !== undefined ? controlledIsExpanded : internalExpanded;
@@ -243,6 +282,7 @@ export function TerminalConsole({
     if (lastFinishedKeyRef.current === key) return;
     lastFinishedKeyRef.current = key;
 
+    if (activeTab === "results") return;
     if (
       runState.stderr.length > 0 &&
       runState.stdout.length === 0 &&
@@ -259,6 +299,7 @@ export function TerminalConsole({
     runState.stdout,
     runState.stderr,
     activeTab,
+    setActiveTab,
   ]);
 
   const cleanStdout = stripAnsiAndControl(runState.stdout);
@@ -302,8 +343,14 @@ export function TerminalConsole({
     onRun?.(stdinValue);
   }, [onRun, stdinValue]);
 
+  const isJudgePending =
+    isSubmittingJudge || judgeStatus === "queued" || judgeStatus === "running";
+  const showResultsTab = hasProblem || Boolean(submission) || judgeStatus !== "idle";
   const isQueuePending =
-    isPendingForUser || runState.status === "queued" || runState.status === "running";
+    isPendingForUser ||
+    runState.status === "queued" ||
+    runState.status === "running" ||
+    isJudgePending;
   const isRateLimited = retryRemainingSec > 0;
   const isDisabled =
     isViewer || isRoomEnded || readOnly || isQueuePending || isRateLimited;
@@ -423,6 +470,35 @@ export function TerminalConsole({
             >
               Input
             </button>
+            {showResultsTab && (
+              <button
+                type="button"
+                role="tab"
+                data-testid="judge-results-tab"
+                aria-selected={activeTab === "results"}
+                onClick={() => setActiveTab("results")}
+                className={cn(
+                  "px-2 py-0.5 rounded text-xs font-mono transition-colors motion-reduce:transition-none cursor-pointer flex items-center gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  activeTab === "results"
+                    ? "bg-surface text-primary border border-border-subtle font-medium"
+                    : "text-text-secondary hover:text-text-primary hover:bg-surface/60"
+                )}
+              >
+                <span>Results</span>
+                {submission?.verdictSummary && (
+                  <span
+                    className={cn(
+                      "px-1 rounded text-[10px] font-mono tabular-nums",
+                      submission.verdictSummary === "Accepted"
+                        ? "bg-success/20 text-success"
+                        : "bg-destructive/20 text-destructive-text"
+                    )}
+                  >
+                    {submission.passedTests}/{submission.totalTests}
+                  </span>
+                )}
+              </button>
+            )}
           </div>
 
           {/* Live Run Status / Verdict Pill */}
@@ -494,7 +570,7 @@ export function TerminalConsole({
           {/* Run Code Button */}
           <Button
             type="button"
-            variant="primary"
+            variant={hasProblem && onSubmit ? "secondary" : "primary"}
             size="sm"
             onClick={handleRunClick}
             disabled={isDisabled}
@@ -503,7 +579,7 @@ export function TerminalConsole({
             className="h-7 px-2.5 text-xs gap-1 shadow-xs focus-visible:ring-2 focus-visible:ring-ring"
             data-testid="terminal-run-button"
           >
-            {isQueuePending ? (
+            {isQueuePending && !isJudgePending ? (
               <Loader2
                 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none"
                 aria-hidden="true"
@@ -516,6 +592,31 @@ export function TerminalConsole({
               ^↵
             </kbd>
           </Button>
+
+          {/* Submit Code Button (visible when a problem is attached) */}
+          {hasProblem && onSubmit && (
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              onClick={onSubmit}
+              disabled={isDisabled}
+              aria-label="Submit solution for judging"
+              title={disabledReason ?? "Submit solution against all tests"}
+              className="h-7 px-2.5 text-xs gap-1 shadow-xs enabled:active:scale-[0.96] motion-reduce:active:scale-100 focus-visible:ring-2 focus-visible:ring-ring"
+              data-testid="submit-code-button"
+            >
+              {isJudgePending ? (
+                <Loader2
+                  className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none"
+                  aria-hidden="true"
+                />
+              ) : (
+                <Send className="h-3 w-3" aria-hidden="true" />
+              )}
+              <span className="font-semibold">Submit</span>
+            </Button>
+          )}
 
           {/* Copy Output Button */}
           <Button
@@ -616,7 +717,24 @@ export function TerminalConsole({
         data-testid="terminal-output-scroll"
         className="flex-1 p-3 font-mono text-xs text-text-secondary bg-canvas overflow-y-auto overscroll-contain select-text"
       >
-        {activeTab === "input" ? (
+        {activeTab === "results" ? (
+          <Suspense
+            fallback={
+              <p className="text-xs text-text-subtle py-4 text-center font-sans">
+                Loading judge results...
+              </p>
+            }
+          >
+            <JudgeResultsView
+              submission={submission}
+              status={judgeStatus}
+              queuePosition={judgeQueuePosition}
+              errorMessage={judgeErrorMessage}
+              isInterviewer={isInterviewer}
+              onRetrySubmit={hasProblem && onSubmit ? onSubmit : undefined}
+            />
+          </Suspense>
+        ) : activeTab === "input" ? (
           <div className="flex flex-col h-full gap-1.5">
             <div className="flex items-center justify-between text-[11px] text-text-secondary">
               <label htmlFor="terminal-stdin-input">Custom Standard Input (stdin)</label>

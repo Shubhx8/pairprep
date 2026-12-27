@@ -1,12 +1,52 @@
 import { Router, Request, Response, NextFunction } from "express";
+import { z } from "zod";
 import { requireAuth } from "../middleware/requireAuth.js";
 import { userRepo } from "../repos/userRepo.js";
+import { SubmissionModel } from "../models/submissions.js";
+import { RoomMemberModel } from "../models/room_members.js";
 import {
   toUserPrivateDto,
   UpdateProfileDtoSchema,
   USER_SETTINGS_MAX_BYTES,
   UserSettingsSchema,
 } from "@pairprep/shared";
+
+const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
+const STREAK_LOOKBACK_DAYS = 400;
+
+const ActivityQuerySchema = z
+  .object({
+    month: z.string().regex(MONTH_RE, "month must match YYYY-MM").optional(),
+    tz: z.string().trim().min(1).max(64).optional(),
+  })
+  .strict();
+
+function isValidTimeZone(tz: string): boolean {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function formatDateKeyInTz(date: Date, formatter: Intl.DateTimeFormat): string {
+  const parts = formatter.formatToParts(date);
+  const year = parts.find((p) => p.type === "year")?.value ?? "1970";
+  const month = parts.find((p) => p.type === "month")?.value ?? "01";
+  const day = parts.find((p) => p.type === "day")?.value ?? "01";
+  return `${year}-${month}-${day}`;
+}
+
+function addDaysToDateKey(dateKey: string, deltaDays: number): string {
+  const [y, m, d] = dateKey.split("-").map(Number);
+  const dt = new Date(Date.UTC(y!, m! - 1, d! + deltaDays));
+  return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, "0")}-${String(dt.getUTCDate()).padStart(2, "0")}`;
+}
+
+function daysInMonth(year: number, month1Based: number): number {
+  return new Date(Date.UTC(year, month1Based, 0)).getUTCDate();
+}
 
 export const meRouter = Router();
 
@@ -165,6 +205,220 @@ meRouter.put("/settings", async (req: Request, res: Response, next: NextFunction
     }
 
     res.json(updated);
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * GET /api/v1/me/activity?month=YYYY-MM&tz=<IANA>
+ * Computes real streak counters, solved problem IDs, and timezone-aware monthly
+ * calendar activity strictly from submissions + room_members (never touches hiddenDetails).
+ */
+meRouter.get("/activity", async (req: Request, res: Response, next: NextFunction) => {
+  const requestId =
+    (res.getHeader("X-Request-Id") as string) ||
+    (req.headers["x-request-id"] as string) ||
+    "";
+
+  const parseResult = ActivityQuerySchema.safeParse(req.query);
+  if (!parseResult.success) {
+    const message = parseResult.error.issues
+      .map((i) => (i.path.length > 0 ? `${i.path.join(".")}: ${i.message}` : i.message))
+      .join("; ");
+    res.status(400).json({
+      error: {
+        code: "VALIDATION_ERROR",
+        message,
+        requestId,
+      },
+    });
+    return;
+  }
+
+  const tz = parseResult.data.tz ?? "UTC";
+  if (parseResult.data.tz !== undefined && !isValidTimeZone(tz)) {
+    res.status(400).json({
+      error: {
+        code: "VALIDATION_ERROR",
+        message: "tz must be a valid IANA time zone identifier",
+        requestId,
+      },
+    });
+    return;
+  }
+
+  const formatter = new Intl.DateTimeFormat("en-US", {
+    timeZone: tz,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
+
+  const now = new Date();
+  const todayKey = formatDateKeyInTz(now, formatter);
+  const currentMonth = todayKey.slice(0, 7);
+  const month = parseResult.data.month ?? currentMonth;
+  const [reqYear, reqMonth] = month.split("-").map(Number);
+  const monthDaysCount = daysInMonth(reqYear!, reqMonth!);
+
+  // Cover BOTH the 400-day streak lookback AND the requested month bounds (+2d UTC buffer for TZ offsets).
+  const streakLookbackStart = new Date(
+    now.getTime() - (STREAK_LOOKBACK_DAYS + 2) * 86_400_000
+  );
+  const requestedMonthStart = new Date(
+    Date.UTC(reqYear!, reqMonth! - 1, 1) - 2 * 86_400_000
+  );
+  const requestedMonthEnd = new Date(
+    Date.UTC(reqYear!, reqMonth! - 1, monthDaysCount) + 2 * 86_400_000
+  );
+  const queryStart =
+    requestedMonthStart < streakLookbackStart ? requestedMonthStart : streakLookbackStart;
+  const queryEnd =
+    requestedMonthEnd > now ? requestedMonthEnd : new Date(now.getTime() + 86_400_000);
+
+  const userId = req.user!.id;
+
+  try {
+    const [submissions, memberships, solvedIds] = await Promise.all([
+      SubmissionModel.find({
+        userId,
+        ts: { $gte: queryStart, $lte: queryEnd },
+      })
+        .select("problemId verdictSummary ts")
+        .lean<Array<{ problemId: string; verdictSummary?: string | null; ts: Date }>>()
+        .exec(),
+      RoomMemberModel.find({
+        memberId: userId,
+        joinedAt: { $gte: queryStart, $lte: queryEnd },
+      })
+        .select("joinedAt")
+        .lean<Array<{ joinedAt: Date }>>()
+        .exec(),
+      SubmissionModel.distinct("problemId", {
+        userId,
+        verdictSummary: "Accepted",
+      }).exec(),
+    ]);
+
+    const dayBuckets = new Map<
+      string,
+      { solvedCount: number; attemptCount: number; sessionCount: number }
+    >();
+    const ensureBucket = (key: string) => {
+      let bucket = dayBuckets.get(key);
+      if (!bucket) {
+        bucket = { solvedCount: 0, attemptCount: 0, sessionCount: 0 };
+        dayBuckets.set(key, bucket);
+      }
+      return bucket;
+    };
+
+    for (const sub of submissions) {
+      const key = formatDateKeyInTz(new Date(sub.ts), formatter);
+      const bucket = ensureBucket(key);
+      if (sub.verdictSummary === "Accepted") {
+        bucket.solvedCount += 1;
+      } else {
+        bucket.attemptCount += 1;
+      }
+    }
+
+    for (const mem of memberships) {
+      const key = formatDateKeyInTz(new Date(mem.joinedAt), formatter);
+      ensureBucket(key).sessionCount += 1;
+    }
+
+    const toStatus = (bucket?: {
+      solvedCount: number;
+      attemptCount: number;
+      sessionCount: number;
+    }): "solved" | "practiced" | "none" => {
+      if (!bucket) return "none";
+      if (bucket.solvedCount > 0) return "solved";
+      if (bucket.attemptCount > 0 || bucket.sessionCount > 0) return "practiced";
+      return "none";
+    };
+
+    // Streak calculation restricted to lookback window ending today (grace window on yesterday)
+    const lookbackMinKey = addDaysToDateKey(todayKey, -(STREAK_LOOKBACK_DAYS - 1));
+    const activeDayKeys = Array.from(dayBuckets.entries())
+      .filter(
+        ([key, b]) =>
+          key >= lookbackMinKey &&
+          key <= todayKey &&
+          (b.solvedCount > 0 || b.attemptCount > 0 || b.sessionCount > 0)
+      )
+      .map(([key]) => key)
+      .sort();
+    const activeSet = new Set(activeDayKeys);
+
+    const activeToday = activeSet.has(todayKey);
+    const yesterdayKey = addDaysToDateKey(todayKey, -1);
+    let currentStreak = 0;
+    let cursorKey = activeToday
+      ? todayKey
+      : activeSet.has(yesterdayKey)
+        ? yesterdayKey
+        : "";
+    while (cursorKey && activeSet.has(cursorKey)) {
+      currentStreak += 1;
+      cursorKey = addDaysToDateKey(cursorKey, -1);
+    }
+
+    let longestStreak = 0;
+    let running = 0;
+    let prevKey: string | null = null;
+    for (const key of activeDayKeys) {
+      if (prevKey && addDaysToDateKey(prevKey, 1) === key) {
+        running += 1;
+      } else {
+        running = 1;
+      }
+      if (running > longestStreak) longestStreak = running;
+      prevKey = key;
+    }
+    if (currentStreak > longestStreak) longestStreak = currentStreak;
+
+    const recentWeek: Array<{ date: string; status: "solved" | "practiced" | "none" }> =
+      [];
+    for (let offset = -6; offset <= 0; offset++) {
+      const date = addDaysToDateKey(todayKey, offset);
+      recentWeek.push({ date, status: toStatus(dayBuckets.get(date)) });
+    }
+
+    const days: Array<{
+      date: string;
+      solvedCount: number;
+      attemptCount: number;
+      sessionCount: number;
+      status: "solved" | "practiced" | "none";
+    }> = [];
+    for (let dayNum = 1; dayNum <= monthDaysCount; dayNum++) {
+      const date = `${month}-${String(dayNum).padStart(2, "0")}`;
+      const bucket = dayBuckets.get(date);
+      days.push({
+        date,
+        solvedCount: bucket?.solvedCount ?? 0,
+        attemptCount: bucket?.attemptCount ?? 0,
+        sessionCount: bucket?.sessionCount ?? 0,
+        status: toStatus(bucket),
+      });
+    }
+
+    const solvedProblemIds = solvedIds.map((id) => String(id));
+    res.json({
+      currentStreak,
+      longestStreak,
+      activeToday,
+      totalSolved: solvedProblemIds.length,
+      solvedProblemIds,
+      month,
+      tz,
+      today: todayKey,
+      recentWeek,
+      days,
+    });
   } catch (err) {
     next(err);
   }

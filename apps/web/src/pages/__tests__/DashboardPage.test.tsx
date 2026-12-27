@@ -73,15 +73,31 @@ describe("DashboardPage", () => {
       </MemoryRouter>
     );
 
-    expect(screen.getByText("Sign in to your Dashboard")).toBeInTheDocument();
+    expect(screen.getByText("Sign in to your Sessions")).toBeInTheDocument();
     expect(screen.getByText("Sign In with OAuth")).toBeInTheDocument();
   });
 
   it("renders rooms list with badges and metadata when authenticated", async () => {
     mockUseAuth("authenticated", mockUser);
-    vi.spyOn(apiClient, "get").mockResolvedValue({
-      rooms: mockRooms,
-      nextCursor: undefined,
+    vi.spyOn(apiClient, "get").mockImplementation(async (url: string) => {
+      if (url.startsWith("/problems")) {
+        return { items: [], nextCursor: null };
+      }
+      if (url.startsWith("/me/activity")) {
+        return {
+          currentStreak: 0,
+          longestStreak: 0,
+          activeToday: false,
+          totalSolved: 0,
+          solvedProblemIds: [],
+          month: "2026-12",
+          tz: "UTC",
+          today: "2026-12-26",
+          recentWeek: [],
+          days: [],
+        };
+      }
+      return { rooms: mockRooms, nextCursor: undefined };
     });
 
     render(
@@ -95,19 +111,31 @@ describe("DashboardPage", () => {
       expect(screen.getByText("Two Pointers Drill")).toBeInTheDocument();
     });
 
-    expect(screen.getByText("2/6 participants")).toBeInTheDocument();
-    expect(screen.getByText("4/6 participants")).toBeInTheDocument();
+    expect(screen.getByText("2/6 seats")).toBeInTheDocument();
+    expect(screen.getByText("4/6 seats")).toBeInTheDocument();
     expect(screen.getByText("python")).toBeInTheDocument();
     expect(screen.getByText("javascript")).toBeInTheDocument();
-    expect(screen.getByText("Owner")).toBeInTheDocument();
-    expect(screen.getByText("Participant")).toBeInTheDocument();
   });
 
   it("renders EmptyState when user has no rooms", async () => {
     mockUseAuth("authenticated", mockUser);
-    vi.spyOn(apiClient, "get").mockResolvedValue({
-      rooms: [],
-      nextCursor: undefined,
+    vi.spyOn(apiClient, "get").mockImplementation(async (url: string) => {
+      if (url.startsWith("/problems")) return { items: [], nextCursor: null };
+      if (url.startsWith("/me/activity")) {
+        return {
+          currentStreak: 0,
+          longestStreak: 0,
+          activeToday: false,
+          totalSolved: 0,
+          solvedProblemIds: [],
+          month: "2026-12",
+          tz: "UTC",
+          today: "2026-12-26",
+          recentWeek: [],
+          days: [],
+        };
+      }
+      return { rooms: [], nextCursor: undefined };
     });
 
     render(
@@ -125,19 +153,34 @@ describe("DashboardPage", () => {
 
   it("renders ErrorState with retry button when fetch fails, and retries on click", async () => {
     mockUseAuth("authenticated", mockUser);
-    vi.spyOn(apiClient, "get")
-      .mockRejectedValueOnce(
-        new ApiClientError({
+    let roomCalls = 0;
+    vi.spyOn(apiClient, "get").mockImplementation(async (url: string) => {
+      if (url.startsWith("/problems")) return { items: [], nextCursor: null };
+      if (url.startsWith("/me/activity")) {
+        return {
+          currentStreak: 0,
+          longestStreak: 0,
+          activeToday: false,
+          totalSolved: 0,
+          solvedProblemIds: [],
+          month: "2026-12",
+          tz: "UTC",
+          today: "2026-12-26",
+          recentWeek: [],
+          days: [],
+        };
+      }
+      roomCalls++;
+      if (roomCalls === 1) {
+        throw new ApiClientError({
           message: "Database temporarily down",
           code: "DB_ERROR",
           status: 500,
           requestId: "req-err-456",
-        })
-      )
-      .mockResolvedValueOnce({
-        rooms: mockRooms,
-        nextCursor: undefined,
-      });
+        });
+      }
+      return { rooms: mockRooms, nextCursor: undefined };
+    });
 
     render(
       <MemoryRouter>
@@ -173,15 +216,27 @@ describe("DashboardPage", () => {
       createdAt: "2025-12-31T20:00:00.000Z",
     };
 
-    vi.spyOn(apiClient, "get")
-      .mockResolvedValueOnce({
-        rooms: mockRooms,
-        nextCursor: "cursor_page_2",
-      })
-      .mockResolvedValueOnce({
-        rooms: [moreRoom],
-        nextCursor: undefined,
-      });
+    vi.spyOn(apiClient, "get").mockImplementation(async (url: string) => {
+      if (url.startsWith("/problems")) return { items: [], nextCursor: null };
+      if (url.startsWith("/me/activity")) {
+        return {
+          currentStreak: 0,
+          longestStreak: 0,
+          activeToday: false,
+          totalSolved: 0,
+          solvedProblemIds: [],
+          month: "2026-12",
+          tz: "UTC",
+          today: "2026-12-26",
+          recentWeek: [],
+          days: [],
+        };
+      }
+      if (url.includes("cursor=cursor_page_2")) {
+        return { rooms: [moreRoom], nextCursor: undefined };
+      }
+      return { rooms: mockRooms, nextCursor: "cursor_page_2" };
+    });
 
     render(
       <MemoryRouter>

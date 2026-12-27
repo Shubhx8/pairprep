@@ -74,6 +74,7 @@ describe("RoomPage", () => {
       <MemoryRouter initialEntries={[`/r/${initialSlug}`]}>
         <Routes>
           <Route path="/r/:slug" element={<RoomPage />} />
+          <Route path="/problems" element={<div>Mock Problems</div>} />
           <Route path="/dashboard" element={<div>Mock Dashboard</div>} />
         </Routes>
       </MemoryRouter>
@@ -198,7 +199,7 @@ describe("RoomPage", () => {
       ).toBeInTheDocument();
     });
 
-    expect(screen.getByRole("link", { name: "Back to Dashboard" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Back to Problems" })).toBeInTheDocument();
   });
 
   it("renders Room Closed screen when non-member views ended room", async () => {
@@ -266,7 +267,7 @@ describe("RoomPage", () => {
         )
       ).toBeInTheDocument();
     });
-    expect(screen.getByRole("link", { name: "Back to Dashboard" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Back to Problems" })).toBeInTheDocument();
   });
 
   it("renders 'Room is Full' screen when join fails with 409 ROOM_FULL", async () => {
@@ -797,7 +798,7 @@ describe("RoomPage", () => {
 
       expect(leaveSpy).toHaveBeenCalledWith("dynamic-prog-9876");
       await waitFor(() => {
-        expect(screen.getByText("Mock Dashboard")).toBeInTheDocument();
+        expect(screen.getByText("Mock Problems")).toBeInTheDocument();
       });
     });
 
@@ -927,7 +928,7 @@ describe("RoomPage", () => {
 
       expect(leaveSpy).toHaveBeenCalledWith("dynamic-prog-9876");
       await waitFor(() => {
-        expect(screen.getByText("Mock Dashboard")).toBeInTheDocument();
+        expect(screen.getByText("Mock Problems")).toBeInTheDocument();
       });
     });
 
@@ -1116,7 +1117,7 @@ describe("RoomPage", () => {
 
         expect(deleteSpy).toHaveBeenCalledWith("dynamic-prog-9876");
         await waitFor(() => {
-          expect(screen.getByText("Mock Dashboard")).toBeInTheDocument();
+          expect(screen.getByText("Mock Problems")).toBeInTheDocument();
         });
       });
 

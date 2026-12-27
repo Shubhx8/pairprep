@@ -230,8 +230,10 @@ describe("Marketing Route Rendering", () => {
     u3();
   });
 
-  it("routes.ts configuration: Start a room -> /dashboard, Sign in -> /login, no /rooms/new", () => {
-    expect(routes.start).toBe("/dashboard");
+  it("routes.ts configuration: Start a room -> /problems, Sign in -> /login, no /rooms/new", () => {
+    expect(routes.start).toBe("/problems");
+    expect(routes.problems).toBe("/problems");
+    expect(routes.dashboard).toBe("/dashboard");
     expect(routes.signIn).toBe("/login");
     expect(routes.signUp).toBe("/login");
     expect((routes as Record<string, string>)["roomsNew"]).toBeUndefined();

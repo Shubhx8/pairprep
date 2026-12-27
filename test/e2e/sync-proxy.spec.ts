@@ -257,7 +257,9 @@ test.describe("Browser-to-Vite WebSocket Proxy Integration", () => {
 
       // Navigate to /dashboard and wait for page stabilization
       await page.goto("/dashboard");
-      await expect(page.getByRole("heading", { name: /Practice Rooms/i })).toBeVisible({
+      await expect(
+        page.getByRole("heading", { name: /Sessions|Practice Rooms/i })
+      ).toBeVisible({
         timeout: 10000,
       });
 

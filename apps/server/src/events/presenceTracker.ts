@@ -51,6 +51,20 @@ export class RoomPresenceTracker {
   // memberDocId -> TrackedMemberInfo
   private readonly memberMetadata = new Map<string, TrackedMemberInfo>();
 
+  // Optional synchronous hook invoked when a socket is forcibly removed (kick/ban/room delete)
+  private socketRemovedListener?: (
+    socketId: string,
+    context: { roomId: string; memberId: string }
+  ) => void;
+
+  public setSocketRemovedListener(
+    listener:
+      | ((socketId: string, context: { roomId: string; memberId: string }) => void)
+      | undefined
+  ): void {
+    this.socketRemovedListener = listener;
+  }
+
   /**
    * Assigns a deterministic color from PARTICIPANT_PALETTE based on string hash.
    */
@@ -194,6 +208,40 @@ export class RoomPresenceTracker {
   }
 
   /**
+   * Returns all active sockets belonging to canonical principal `memberId` in `roomId`.
+   */
+  public getSocketsByMemberId(roomId: string, memberId: string): Socket[] {
+    const memberMap = this.roomSockets.get(roomId);
+    if (!memberMap) return [];
+
+    const result: Socket[] = [];
+    for (const [memberDocId, socketSet] of memberMap.entries()) {
+      const info = this.memberMetadata.get(memberDocId);
+      if (!info || info.memberId !== memberId) continue;
+      for (const socketId of socketSet) {
+        const socket = this.socketInstances.get(socketId);
+        if (socket) {
+          result.push(socket);
+        }
+      }
+    }
+    return result;
+  }
+
+  /**
+   * Returns the tracked room and member metadata for a currently registered socket.
+   */
+  public getSocketMember(
+    socketId: string
+  ): { roomId: string; memberInfo: TrackedMemberInfo } | undefined {
+    const entry = this.socketIndex.get(socketId);
+    if (!entry) return undefined;
+    const memberInfo = this.memberMetadata.get(entry.memberDocId);
+    if (!memberInfo) return undefined;
+    return { roomId: entry.roomId, memberInfo };
+  }
+
+  /**
    * Forcefully closes all active sockets belonging to a member in a room
    * (e.g., when member is removed by the room owner).
    */
@@ -204,8 +252,15 @@ export class RoomPresenceTracker {
     const socketSet = memberMap.get(memberDocId);
     if (!socketSet) return;
 
+    const memberInfo = this.memberMetadata.get(memberDocId);
     const socketIds = Array.from(socketSet);
     for (const socketId of socketIds) {
+      if (memberInfo) {
+        this.socketRemovedListener?.(socketId, {
+          roomId,
+          memberId: memberInfo.memberId,
+        });
+      }
       const socket = this.socketInstances.get(socketId);
       if (socket) {
         socket.disconnect(true);
@@ -233,8 +288,15 @@ export class RoomPresenceTracker {
     if (!memberMap) return;
 
     const socketsToClose: Socket[] = [];
-    for (const [, socketSet] of memberMap.entries()) {
+    for (const [memberDocId, socketSet] of memberMap.entries()) {
+      const memberInfo = this.memberMetadata.get(memberDocId);
       for (const socketId of socketSet) {
+        if (memberInfo) {
+          this.socketRemovedListener?.(socketId, {
+            roomId,
+            memberId: memberInfo.memberId,
+          });
+        }
         const socket = this.socketInstances.get(socketId);
         if (socket) {
           socketsToClose.push(socket);
@@ -317,7 +379,14 @@ export class RoomPresenceTracker {
     if (!memberMap) return;
 
     for (const [memberDocId, socketSet] of memberMap.entries()) {
+      const memberInfo = this.memberMetadata.get(memberDocId);
       for (const socketId of socketSet) {
+        if (memberInfo) {
+          this.socketRemovedListener?.(socketId, {
+            roomId,
+            memberId: memberInfo.memberId,
+          });
+        }
         const socket = this.socketInstances.get(socketId);
         if (socket) {
           socket.disconnect(false);

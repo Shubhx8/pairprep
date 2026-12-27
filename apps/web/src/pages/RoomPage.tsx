@@ -70,6 +70,7 @@ import type { SupportedEditorLanguage } from "../components/CodeEditor.js";
 import { useRoomSync } from "../hooks/useRoomSync.js";
 import { useParticipantSync } from "../hooks/useParticipantSync.js";
 import { useRoomSocket } from "../hooks/useRoomSocket.js";
+import { useRoomFollow } from "../hooks/useRoomFollow.js";
 import type { TypingUserInfo } from "../hooks/useLiveChangeIndicators.js";
 import { ChatPanel, ChatUnreadBadge } from "../components/chat/index.js";
 import { MembersPanel } from "../components/workspace/MembersPanel.js";
@@ -861,6 +862,18 @@ export default function RoomPage() {
       });
     },
     syncProvider: sync.provider,
+  });
+
+  // Single Socket.IO owner for Follow Mode (PRD FM-1..FM-3, zero persistence)
+  const roomFollow = useRoomFollow({
+    socketRef: roomSocket.socketRef,
+    connectionStatus: roomSocket.connectionStatus,
+    roomId,
+    onStartFollowOnMobile: () => {
+      if (!isDesktop) {
+        setMobileTab("editor");
+      }
+    },
   });
 
   // Hydrate latest room run once per active membership for late joiners (EX-7)
@@ -2913,6 +2926,11 @@ export default function RoomPage() {
                       editorSettings={settings.editor}
                       onUpdateEditorSettings={updateEditor}
                       isVisible={true}
+                      followingTarget={roomFollow.followingTarget}
+                      followerNames={roomFollow.followerNames}
+                      followNotice={roomFollow.followNotice}
+                      onStopFollow={roomFollow.stopFollow}
+                      onDismissFollowNotice={roomFollow.dismissFollowNotice}
                       user={{
                         name:
                           user?.displayName ||
@@ -2926,7 +2944,7 @@ export default function RoomPage() {
                             guestName ||
                             "Participant"
                         ),
-                        memberId: currentMember?.memberId || currentMember?.id,
+                        memberId: currentMember?.memberId,
                       }}
                     />
                   </Suspense>
@@ -3117,6 +3135,9 @@ export default function RoomPage() {
                         socketStatus={roomSocket.connectionStatus}
                         typingMemberIds={typingMemberIds}
                         typingMemberNames={typingMemberNames}
+                        followingMemberId={roomFollow.followingTarget?.memberId ?? null}
+                        followerMemberIds={roomFollow.followerMemberIds}
+                        onToggleFollow={roomFollow.toggleFollow}
                         className="w-full h-full border-0 shadow-none"
                       />
                     )}
@@ -3255,6 +3276,11 @@ export default function RoomPage() {
                     editorSettings={settings.editor}
                     onUpdateEditorSettings={updateEditor}
                     isVisible={mobileTab === "editor"}
+                    followingTarget={roomFollow.followingTarget}
+                    followerNames={roomFollow.followerNames}
+                    followNotice={roomFollow.followNotice}
+                    onStopFollow={roomFollow.stopFollow}
+                    onDismissFollowNotice={roomFollow.dismissFollowNotice}
                     user={{
                       name:
                         user?.displayName ||
@@ -3268,7 +3294,7 @@ export default function RoomPage() {
                           guestName ||
                           "Participant"
                       ),
-                      memberId: currentMember?.memberId || currentMember?.id,
+                      memberId: currentMember?.memberId,
                     }}
                   />
                 </Suspense>
@@ -3383,6 +3409,9 @@ export default function RoomPage() {
                     socketStatus={roomSocket.connectionStatus}
                     typingMemberIds={typingMemberIds}
                     typingMemberNames={typingMemberNames}
+                    followingMemberId={roomFollow.followingTarget?.memberId ?? null}
+                    followerMemberIds={roomFollow.followerMemberIds}
+                    onToggleFollow={roomFollow.toggleFollow}
                     className="w-full h-full border border-border-subtle rounded-xl shadow-none"
                   />
                 </div>

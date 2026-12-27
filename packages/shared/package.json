@@ -22,6 +22,14 @@
     "./interview": {
       "types": "./dist/interview/index.d.ts",
       "import": "./dist/interview/index.js"
+    },
+    "./follow": {
+      "types": "./dist/follow/index.d.ts",
+      "import": "./dist/follow/index.js"
+    },
+    "./follow/schemas": {
+      "types": "./dist/follow/schemas.d.ts",
+      "import": "./dist/follow/schemas.js"
     }
   },
   "scripts": {

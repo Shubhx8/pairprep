@@ -21,6 +21,9 @@ import {
   useLiveChangeIndicators,
   type TypingUserInfo,
 } from "../hooks/useLiveChangeIndicators.js";
+import { useFollowMode } from "../hooks/useFollowMode.js";
+import type { FollowStopReason } from "../hooks/useRoomFollow.js";
+import type { FollowTarget } from "@pairprep/shared/follow";
 import { OffscreenActivityCue } from "./workspace/OffscreenActivityCue.js";
 import { BulkEditNotice } from "./workspace/BulkEditNotice.js";
 import { EditorStatusBar } from "./workspace/EditorStatusBar.js";
@@ -52,6 +55,11 @@ export interface CollaborativeEditorProps {
   onUpdateEditorSettings?: (patch: Partial<UserEditorSettings>) => void;
   appearanceSettings?: UserAppearanceSettings;
   onFontSizeChange?: (nextFontSize: number) => void;
+  followingTarget?: FollowTarget | null;
+  followerNames?: readonly string[];
+  followNotice?: string | null;
+  onStopFollow?: (reason?: FollowStopReason) => void;
+  onDismissFollowNotice?: () => void;
   isVisible?: boolean;
   className?: string;
 }
@@ -91,6 +99,11 @@ export const CollaborativeEditor: FC<CollaborativeEditorProps> = ({
   onUpdateEditorSettings,
   appearanceSettings,
   onFontSizeChange,
+  followingTarget = null,
+  followerNames = [],
+  followNotice = null,
+  onStopFollow,
+  onDismissFollowNotice,
   isVisible = true,
   className = "",
 }) => {
@@ -196,6 +209,16 @@ export const CollaborativeEditor: FC<CollaborativeEditorProps> = ({
     isSynced,
     fieldName: "code",
     highlightsEnabled,
+  });
+
+  // Follow mode awareness publisher & viewport tracker (PRD FM-1..FM-2)
+  useFollowMode({
+    editor,
+    doc,
+    provider,
+    followingTarget,
+    isVisible,
+    onStopFollow,
   });
 
   useEffect(() => {
@@ -580,6 +603,11 @@ export const CollaborativeEditor: FC<CollaborativeEditorProps> = ({
         editorSettings={effectiveEditorSettings}
         onUpdateEditorSettings={onUpdateEditorSettings}
         interviewAutocompleteEnabled={interviewAutocompleteEnabled}
+        followingTargetName={followingTarget?.displayName ?? null}
+        followerNames={followerNames}
+        followNotice={followNotice}
+        onStopFollowing={onStopFollow ? () => onStopFollow("manual") : undefined}
+        onDismissFollowNotice={onDismissFollowNotice}
         vimStatusBarRef={setVimStatusNode}
       />
     </div>

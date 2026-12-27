@@ -23,10 +23,25 @@ import {
   type ChatReadBatchPayload,
   type ChatReadBatchAckData,
 } from "@pairprep/shared";
+import {
+  FollowClientEventName,
+  FollowServerEventName,
+  type FollowStartAckData,
+  type FollowStartPayload,
+  type FollowStopAckData,
+  type FollowStopPayload,
+  type FollowUpdatedPayload,
+} from "@pairprep/shared/follow";
+import {
+  FollowStartPayloadSchema,
+  FollowStopPayloadSchema,
+} from "@pairprep/shared/follow/schemas";
 import { registerEventHandler, EventError, type TypedSocket } from "./eventDispatcher.js";
 import { resolveHandshakeIp } from "./rateLimiter.js";
 import { chatRateLimiter } from "./chatRateLimiter.js";
 import { receiptRateLimiter } from "./receiptRateLimiter.js";
+import { followRateLimiter, followStopRateLimiter } from "./followRateLimiter.js";
+import { followTracker, type FollowEdgeNotification } from "./followTracker.js";
 import { presenceTracker } from "./presenceTracker.js";
 import { roomRepo } from "../repos/roomRepo.js";
 import { messageRepo } from "../repos/messageRepo.js";
@@ -84,15 +99,80 @@ function emitDirect(socket: TypedSocket, event: string, data: unknown): void {
   ).emit(event, data);
 }
 
+function emitFollowEdge(
+  edge: FollowEdgeNotification,
+  active: boolean,
+  excludeSocketId?: string
+): void {
+  const targetSockets = presenceTracker.getSocketsByMemberId(
+    edge.roomId,
+    edge.targetMemberId
+  );
+  const payload: FollowUpdatedPayload = {
+    roomId: edge.roomId,
+    followerMemberId: edge.followerMemberId,
+    followerName: edge.followerName,
+    active,
+  };
+  for (const targetSocket of targetSockets) {
+    if (excludeSocketId && targetSocket.id === excludeSocketId) continue;
+    targetSocket.emit(FollowServerEventName.UPDATED, payload);
+  }
+}
+
+let followDisconnectHookInstalled = false;
+function ensureFollowDisconnectHook(): void {
+  if (followDisconnectHookInstalled) return;
+  followDisconnectHookInstalled = true;
+  presenceTracker.setSocketRemovedListener((socketId, { roomId, memberId }) => {
+    const stoppedEdges = followTracker.handleSocketDisconnect(socketId);
+    for (const edge of stoppedEdges) {
+      emitFollowEdge(edge, false, socketId);
+    }
+    const remainingTargetSockets = presenceTracker
+      .getSocketsByMemberId(roomId, memberId)
+      .filter((s) => s.id !== socketId);
+    if (remainingTargetSockets.length === 0) {
+      followTracker.handleTargetLeftRoom(roomId, memberId);
+    }
+  });
+}
+
 /**
  * Attaches canonical Room Event handlers to an authenticated Socket.IO connection.
  * Covers:
- * 1. room:join — Join transport channel, register presence, emit presence:snapshot and online status.
- * 2. room:leave — Leave transport channel, unregister presence, emit offline status if last socket.
+ * 1. room:join — Join transport channel, register presence, emit presence:snapshot and online status,
+ *    and re-hydrate active Follow Mode indicators (FM-3).
+ * 2. room:leave — Leave transport channel, clean up follow edges, unregister presence.
  * 3. chat:send — Authoritative persistent chat with sequence allocation, AD-7 rate limiting,
  *    and real-time room broadcast.
+ * 4. follow:start / follow:stop — Notification-only Follow Mode relay (FM-1..FM-3, zero persistence).
  */
 export function attachRoomEventHandlers(socket: TypedSocket): void {
+  ensureFollowDisconnectHook();
+
+  // Single top-level disconnect guard per socket (safe no-op if never joined or already left)
+  if (typeof socket.once === "function") {
+    socket.once("disconnect", () => {
+      const tracked = presenceTracker.getSocketMember(socket.id);
+      const stoppedEdges = followTracker.handleSocketDisconnect(socket.id);
+      for (const edge of stoppedEdges) {
+        emitFollowEdge(edge, false, socket.id);
+      }
+
+      const { isLastSocket, memberInfo } = presenceTracker.unregisterSocket(socket.id);
+      if (tracked && isLastSocket && memberInfo) {
+        followTracker.handleTargetLeftRoom(tracked.roomId, memberInfo.memberId);
+        emitToRoomIncludeSender(socket, `room:${tracked.roomId}`, "presence:status", {
+          roomId: tracked.roomId,
+          memberId: memberInfo.memberId,
+          memberDocId: memberInfo.memberDocId,
+          isOnline: false,
+        });
+      }
+    });
+  }
+
   // 1. room:join — Join room events channel
   registerEventHandler<RoomJoinPayload, RoomJoinAckData>(socket, {
     name: ClientEventName.ROOM_JOIN,
@@ -129,21 +209,20 @@ export function attachRoomEventHandlers(socket: TypedSocket): void {
         members: onlineMembers,
       });
 
-      // Track disconnect once per socket
-      ctx.socket.once("disconnect", () => {
-        const { isLastSocket, memberInfo } = presenceTracker.unregisterSocket(
-          ctx.socket.id
-        );
-        // Multi-tab debouncing: emit offline status strictly on 1-to-0 socket transition
-        if (isLastSocket && memberInfo) {
-          emitToRoomIncludeSender(ctx.socket, roomChannel, "presence:status", {
-            roomId: ctx.payload.roomId,
-            memberId: memberInfo.memberId,
-            memberDocId: memberInfo.memberDocId,
-            isOnline: false,
-          });
-        }
-      });
+      // Re-hydrate active FM-3 followers directly to this socket (e.g. target Tab 2 or page refresh)
+      const activeFollowers = followTracker.getActiveFollowersForTarget(
+        ctx.payload.roomId,
+        ctx.member!.memberId
+      );
+      for (const follower of activeFollowers) {
+        const rehydratePayload: FollowUpdatedPayload = {
+          roomId: ctx.payload.roomId,
+          followerMemberId: follower.followerMemberId,
+          followerName: follower.followerName,
+          active: true,
+        };
+        emitDirect(ctx.socket, FollowServerEventName.UPDATED, rehydratePayload);
+      }
 
       return {
         roomId: ctx.payload.roomId,
@@ -163,10 +242,16 @@ export function attachRoomEventHandlers(socket: TypedSocket): void {
       const roomChannel = `room:${ctx.payload.roomId}`;
       await ctx.socket.leave(roomChannel);
 
+      const stoppedEdges = followTracker.handleSocketDisconnect(ctx.socket.id);
+      for (const edge of stoppedEdges) {
+        emitFollowEdge(edge, false, ctx.socket.id);
+      }
+
       const { isLastSocket, memberInfo } = presenceTracker.unregisterSocket(
         ctx.socket.id
       );
       if (isLastSocket && memberInfo) {
+        followTracker.handleTargetLeftRoom(ctx.payload.roomId, memberInfo.memberId);
         emitToRoomIncludeSender(ctx.socket, roomChannel, "presence:status", {
           roomId: ctx.payload.roomId,
           memberId: memberInfo.memberId,
@@ -493,6 +578,118 @@ export function attachRoomEventHandlers(socket: TypedSocket): void {
       return {
         messageIds: updatedIds,
         readCount: updatedIds.length,
+      };
+    },
+  });
+
+  // 7. follow:start — Notification-only Follow Mode subscription (FM-1, FM-3; allowed in ended rooms)
+  registerEventHandler<FollowStartPayload, FollowStartAckData>(socket, {
+    name: FollowClientEventName.START,
+    schema: FollowStartPayloadSchema,
+    requireAuth: true,
+    requireRoomAuth: true,
+    requireWritable: false,
+    allowedRoles: ["owner", "editor", "viewer", "interviewer", "candidate"],
+    handler: async (ctx) => {
+      const clientIp = resolveHandshakeIp(ctx.socket.handshake);
+      const rateResult = followRateLimiter.consume(ctx.principal.id, clientIp);
+      if (!rateResult.allowed) {
+        throw new EventError(
+          EventErrorCode.RATE_LIMITED,
+          "Too many follow updates. Please slow down.",
+          rateResult.retryAfter
+        );
+      }
+
+      // Caller socket must be actively joined in this room via presenceTracker
+      const callerPresence = presenceTracker.getSocketMember(ctx.socket.id);
+      if (!callerPresence || callerPresence.roomId !== ctx.payload.roomId) {
+        throw new EventError(
+          EventErrorCode.BAD_REQUEST,
+          "Join the room before following a participant"
+        );
+      }
+
+      // Reject self-follow strictly by canonical principal memberId
+      if (ctx.payload.targetMemberId === ctx.member!.memberId) {
+        throw new EventError(EventErrorCode.BAD_REQUEST, "You cannot follow yourself");
+      }
+
+      // Verify target is currently online in the exact same room
+      const targetSockets = presenceTracker.getSocketsByMemberId(
+        ctx.payload.roomId,
+        ctx.payload.targetMemberId
+      );
+      if (targetSockets.length === 0) {
+        throw new EventError(
+          EventErrorCode.BAD_REQUEST,
+          "Participant is not currently online in this room"
+        );
+      }
+
+      const result = followTracker.startFollow({
+        roomId: ctx.payload.roomId,
+        followerSocketId: ctx.socket.id,
+        followerMemberId: ctx.member!.memberId,
+        followerName: ctx.member!.displayName,
+        targetMemberId: ctx.payload.targetMemberId,
+      });
+
+      if (result.prevStop) {
+        emitFollowEdge(result.prevStop, false, ctx.socket.id);
+      }
+
+      if (result.emittedStart) {
+        emitFollowEdge(
+          {
+            roomId: ctx.payload.roomId,
+            targetMemberId: ctx.payload.targetMemberId,
+            followerMemberId: ctx.member!.memberId,
+            followerName: ctx.member!.displayName,
+          },
+          true,
+          ctx.socket.id
+        );
+      }
+
+      return {
+        roomId: ctx.payload.roomId,
+        targetMemberId: ctx.payload.targetMemberId,
+        active: true,
+      };
+    },
+  });
+
+  // 8. follow:stop — Notification-only Follow Mode unsubscribe (strictly socket-owned)
+  registerEventHandler<FollowStopPayload, FollowStopAckData>(socket, {
+    name: FollowClientEventName.STOP,
+    schema: FollowStopPayloadSchema,
+    requireAuth: true,
+    requireRoomAuth: false,
+    handler: async (ctx) => {
+      const clientIp = resolveHandshakeIp(ctx.socket.handshake);
+      const rateResult = followStopRateLimiter.consume(ctx.principal.id, clientIp);
+      if (!rateResult.allowed) {
+        throw new EventError(
+          EventErrorCode.RATE_LIMITED,
+          "Too many follow updates. Please slow down.",
+          rateResult.retryAfter
+        );
+      }
+
+      // Strictly remove ONLY ctx.socket.id's own entry for payload.roomId (ignore targetMemberId)
+      const result = followTracker.stopFollow({
+        roomId: ctx.payload.roomId,
+        followerSocketId: ctx.socket.id,
+      });
+
+      if (result.edge) {
+        emitFollowEdge(result.edge, false, ctx.socket.id);
+      }
+
+      return {
+        roomId: ctx.payload.roomId,
+        stopped: result.stopped,
       };
     },
   });

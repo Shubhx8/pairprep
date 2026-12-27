@@ -207,29 +207,30 @@ export function SampleTestcasePanel({
     <div data-testid="sample-testcase-panel" className="space-y-3 font-sans">
       {/* Scrollable Case pill bar */}
       <div className="flex items-center justify-between gap-2">
-        <div
-          role="tablist"
-          aria-label="Sample test cases"
-          className="flex items-center gap-1.5 overflow-x-auto pb-0.5 min-w-0"
-        >
-          {cases.map((c, pos) => {
-            const isActive = c.caseIndex === activeCase.caseIndex;
-            const isEdited =
-              canonicalSamples[c.caseIndex] !== undefined &&
-              c.input !== canonicalSamples[c.caseIndex];
-            const isAdded = canonicalSamples[c.caseIndex] === undefined;
-            const hasErr = Boolean(caseValidationMap.get(c.caseIndex));
+        <div className="flex items-center gap-1.5 min-w-0">
+          <div
+            role="tablist"
+            aria-label="Sample test cases"
+            className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 min-w-0"
+          >
+            {cases.map((c, pos) => {
+              const isActive = c.caseIndex === activeCase.caseIndex;
+              const isEdited =
+                canonicalSamples[c.caseIndex] !== undefined &&
+                c.input !== canonicalSamples[c.caseIndex];
+              const isAdded = canonicalSamples[c.caseIndex] === undefined;
+              const hasErr = Boolean(caseValidationMap.get(c.caseIndex));
 
-            return (
-              <div key={c.caseIndex} className="inline-flex items-center shrink-0">
+              return (
                 <button
+                  key={c.caseIndex}
                   type="button"
                   role="tab"
                   aria-selected={isActive}
                   data-testid={`testcase-pill-${c.caseIndex}`}
                   onClick={() => onSelectCaseIndex(c.caseIndex)}
                   className={cn(
-                    "inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors motion-reduce:transition-none cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    "inline-flex min-h-[28px] shrink-0 whitespace-nowrap items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors motion-reduce:transition-none cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     isActive
                       ? "border-primary/45 bg-primary/12 text-primary"
                       : "border-border-subtle bg-surface text-text-secondary hover:text-text-primary hover:bg-surface-hover",
@@ -245,9 +246,9 @@ export function SampleTestcasePanel({
                     />
                   )}
                 </button>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
 
           {!readOnly && cases.length < SAMPLE_RUN_MAX_CASES && (
             <button

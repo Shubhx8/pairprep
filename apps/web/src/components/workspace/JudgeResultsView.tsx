@@ -360,7 +360,7 @@ export function JudgeResultsView({
                                 type="button"
                                 onClick={() => void copyText(copyKey, field.val)}
                                 aria-label={`Copy ${field.label}`}
-                                className="inline-flex items-center gap-0.5 text-text-subtle hover:text-text-primary cursor-pointer"
+                                className="inline-flex h-6 w-6 items-center justify-center rounded text-text-subtle hover:text-text-primary hover:bg-surface-hover transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                               >
                                 {copiedField === copyKey ? (
                                   <Check className="h-3 w-3 text-success" />

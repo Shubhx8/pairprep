@@ -222,7 +222,7 @@ export function SampleTestResultView({
         <div
           role="tablist"
           aria-label="Test result cases"
-          className="flex items-center gap-1.5 overflow-x-auto pb-0.5"
+          className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"
         >
           {result.cases.map((c, pos) => {
             const isSelected = activeCase?.caseIndex === c.caseIndex;
@@ -237,7 +237,7 @@ export function SampleTestResultView({
                 data-testid={`result-case-pill-${c.caseIndex}`}
                 onClick={() => setSelectedCaseIndex(c.caseIndex)}
                 className={cn(
-                  "inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium shrink-0 transition-colors motion-reduce:transition-none cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "inline-flex min-h-[28px] whitespace-nowrap items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium shrink-0 transition-colors motion-reduce:transition-none cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   isSelected
                     ? "border-primary/45 bg-surface text-text-primary shadow-xs"
                     : "border-border-subtle bg-surface-subtle text-text-secondary hover:text-text-primary"
@@ -270,7 +270,7 @@ export function SampleTestResultView({
                   void copyValue(`in-${activeCase.caseIndex}`, activeCase.input)
                 }
                 aria-label="Copy case input"
-                className="inline-flex items-center gap-1 text-text-subtle hover:text-text-primary cursor-pointer"
+                className="inline-flex h-6 w-6 items-center justify-center rounded text-text-subtle hover:text-text-primary hover:bg-surface-hover transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {copiedKey === `in-${activeCase.caseIndex}` ? (
                   <Check className="h-3 w-3 text-success" />
@@ -312,7 +312,7 @@ export function SampleTestResultView({
                     void copyValue(`out-${activeCase.caseIndex}`, activeCase.userStdout)
                   }
                   aria-label="Copy stdout"
-                  className="inline-flex items-center gap-1 text-text-subtle hover:text-text-primary cursor-pointer"
+                  className="inline-flex h-6 w-6 items-center justify-center rounded text-text-subtle hover:text-text-primary hover:bg-surface-hover transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   {copiedKey === `out-${activeCase.caseIndex}` ? (
                     <Check className="h-3 w-3 text-success" />
@@ -348,7 +348,7 @@ export function SampleTestResultView({
                     void copyValue(`act-${activeCase.caseIndex}`, activeCase.actual)
                   }
                   aria-label="Copy output"
-                  className="inline-flex items-center gap-1 text-text-subtle hover:text-text-primary cursor-pointer"
+                  className="inline-flex h-6 w-6 items-center justify-center rounded text-text-subtle hover:text-text-primary hover:bg-surface-hover transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   {copiedKey === `act-${activeCase.caseIndex}` ? (
                     <Check className="h-3 w-3 text-success" />
@@ -382,7 +382,7 @@ export function SampleTestResultView({
                     void copyValue(`exp-${activeCase.caseIndex}`, activeCase.expected!)
                   }
                   aria-label="Copy expected output"
-                  className="inline-flex items-center gap-1 text-text-subtle hover:text-text-primary cursor-pointer"
+                  className="inline-flex h-6 w-6 items-center justify-center rounded text-text-subtle hover:text-text-primary hover:bg-surface-hover transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   {copiedKey === `exp-${activeCase.caseIndex}` ? (
                     <Check className="h-3 w-3 text-success" />

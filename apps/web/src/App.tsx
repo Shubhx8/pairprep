@@ -8,6 +8,7 @@ import { Skeleton } from "./components/ui/Skeleton.js";
 const LandingPage = lazy(() => import("./marketing/landing.js"));
 const LoginPage = lazy(() => import("./marketing/login.js"));
 const InterviewPage = lazy(() => import("./marketing/interview.js"));
+const ProblemsPage = lazy(() => import("./pages/ProblemsPage.js"));
 const DashboardPage = lazy(() => import("./pages/DashboardPage.js"));
 const RoomPage = lazy(() => import("./pages/RoomPage.js"));
 const NotFoundPage = lazy(() => import("./pages/NotFoundPage.js"));
@@ -57,7 +58,7 @@ export function RootRoute() {
     return <AppShellSkeleton />;
   }
   if (status === "authenticated") {
-    return <Navigate to="/dashboard" replace />;
+    return <Navigate to="/problems" replace />;
   }
   return <LandingPage />;
 }
@@ -90,6 +91,14 @@ export default function App() {
                 <Route path="/login" element={<LoginPage />} />
                 <Route path="/signup" element={<Navigate to="/login" replace />} />
                 <Route path="/interview" element={<InterviewPage />} />
+                <Route
+                  path="/problems"
+                  element={
+                    <ProtectedRoute>
+                      <ProblemsPage />
+                    </ProtectedRoute>
+                  }
+                />
                 <Route
                   path="/dashboard"
                   element={

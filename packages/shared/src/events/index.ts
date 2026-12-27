@@ -133,6 +133,7 @@ export const ServerEventName = {
   ROOM_MEMBER_LEFT: "room:member_left",
   ROOM_ROLE_CHANGED: "room:role_changed",
   ROOM_STATUS_CHANGED: "room:status_changed",
+  ROOM_PROBLEM_CHANGED: "room:problem_changed",
   ROOM_DELETED: "room:deleted",
   CHAT_MESSAGE: "chat:message",
   CHAT_DELIVERED: "chat:delivered",

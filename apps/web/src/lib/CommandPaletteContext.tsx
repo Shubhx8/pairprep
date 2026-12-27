@@ -149,6 +149,16 @@ export const CommandPaletteProvider: FC<{ children: ReactNode }> = ({ children }
         return;
       }
 
+      if (isMod && !e.shiftKey && !e.altKey && keyLower === "k") {
+        const target = e.target as HTMLElement | null;
+        if (!target?.closest?.(".monaco-editor")) {
+          e.preventDefault();
+          e.stopPropagation();
+          togglePalette();
+        }
+        return;
+      }
+
       if (!isMod && !e.shiftKey && !e.altKey && e.key === "F1") {
         const target = e.target as HTMLElement | null;
         if (!target?.closest?.(".monaco-editor")) {

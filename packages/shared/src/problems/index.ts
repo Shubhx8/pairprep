@@ -12,6 +12,9 @@ export const PROBLEM_MIN_BANK_SAMPLES = 2;
 export const PROBLEM_MIN_BANK_TESTS = 6;
 export const PROBLEM_MIN_BANK_HIDDEN_TESTS = 3;
 export const PROBLEM_MAX_TESTS = 25;
+export const PROBLEM_MAX_CUSTOM_COMBINED_TEST_BYTES = 128 * 1024;
+export const PROBLEM_MAX_CUSTOM_PER_USER = 20;
+export const PROBLEM_MAX_CUSTOM_SAMPLES = 3;
 export const PROBLEM_TEST_TIME_LIMIT_MIN_MS = 250;
 export const PROBLEM_TEST_TIME_LIMIT_DEFAULT_MS = 2000;
 export const PROBLEM_TEST_TIME_LIMIT_MAX_MS = 5000;
@@ -291,6 +294,143 @@ export const ProblemListResponseSchema = z
   .strict();
 
 export type ProblemListResponse = z.infer<typeof ProblemListResponseSchema>;
+
+export const CreateCustomProblemTestSchema = z
+  .object({
+    input: z
+      .string()
+      .max(PROBLEM_TEST_FIELD_MAX_BYTES * 2)
+      .refine(utf8BytesWithin(PROBLEM_TEST_FIELD_MAX_BYTES), {
+        message: `test input exceeds ${PROBLEM_TEST_FIELD_MAX_BYTES} UTF-8 bytes`,
+      }),
+    expected: z
+      .string()
+      .max(PROBLEM_TEST_FIELD_MAX_BYTES * 2)
+      .refine(utf8BytesWithin(PROBLEM_TEST_FIELD_MAX_BYTES), {
+        message: `test expected output exceeds ${PROBLEM_TEST_FIELD_MAX_BYTES} UTF-8 bytes`,
+      }),
+    isHidden: z.boolean(),
+    timeLimitMs: z
+      .number()
+      .int()
+      .min(PROBLEM_TEST_TIME_LIMIT_MIN_MS)
+      .max(PROBLEM_TEST_TIME_LIMIT_MAX_MS)
+      .default(PROBLEM_TEST_TIME_LIMIT_DEFAULT_MS),
+  })
+  .strict();
+
+export type CreateCustomProblemTest = z.infer<typeof CreateCustomProblemTestSchema>;
+
+export const CreateCustomProblemStarterCodeSchema = z
+  .object({
+    python: z
+      .string()
+      .max(PROBLEM_STARTER_CODE_MAX_BYTES * 2)
+      .refine(utf8BytesWithin(PROBLEM_STARTER_CODE_MAX_BYTES), {
+        message: `python starter code exceeds ${PROBLEM_STARTER_CODE_MAX_BYTES} UTF-8 bytes`,
+      })
+      .optional(),
+    cpp: z
+      .string()
+      .max(PROBLEM_STARTER_CODE_MAX_BYTES * 2)
+      .refine(utf8BytesWithin(PROBLEM_STARTER_CODE_MAX_BYTES), {
+        message: `cpp starter code exceeds ${PROBLEM_STARTER_CODE_MAX_BYTES} UTF-8 bytes`,
+      })
+      .optional(),
+    javascript: z
+      .string()
+      .max(PROBLEM_STARTER_CODE_MAX_BYTES * 2)
+      .refine(utf8BytesWithin(PROBLEM_STARTER_CODE_MAX_BYTES), {
+        message: `javascript starter code exceeds ${PROBLEM_STARTER_CODE_MAX_BYTES} UTF-8 bytes`,
+      })
+      .optional(),
+  })
+  .strict();
+
+export const CreateCustomProblemRequestSchema = z
+  .object({
+    title: z.string().trim().min(3).max(PROBLEM_TITLE_MAX_CHARS),
+    statementMd: z
+      .string()
+      .trim()
+      .min(1)
+      .max(PROBLEM_STATEMENT_MAX_BYTES * 2)
+      .refine(utf8BytesWithin(PROBLEM_STATEMENT_MAX_BYTES), {
+        message: `statementMd exceeds ${PROBLEM_STATEMENT_MAX_BYTES} UTF-8 bytes`,
+      }),
+    constraintsMd: z
+      .string()
+      .max(PROBLEM_CONSTRAINTS_MAX_BYTES * 2)
+      .refine(utf8BytesWithin(PROBLEM_CONSTRAINTS_MAX_BYTES), {
+        message: `constraintsMd exceeds ${PROBLEM_CONSTRAINTS_MAX_BYTES} UTF-8 bytes`,
+      })
+      .default(""),
+    difficulty: ProblemDifficultySchema,
+    topics: z
+      .array(ProblemTopicSchema)
+      .min(1)
+      .max(PROBLEM_MAX_TOPICS)
+      .default(["custom"]),
+    starterCode: CreateCustomProblemStarterCodeSchema.optional(),
+    tests: z.array(CreateCustomProblemTestSchema).min(1).max(PROBLEM_MAX_TESTS),
+  })
+  .strict()
+  .superRefine((data, ctx) => {
+    let combinedBytes = 0;
+    let visibleCount = 0;
+    for (let i = 0; i < data.tests.length; i++) {
+      const t = data.tests[i]!;
+      combinedBytes += utf8ByteLength(t.input) + utf8ByteLength(t.expected);
+      if (!t.isHidden) {
+        visibleCount++;
+        if (visibleCount <= PROBLEM_MAX_CUSTOM_SAMPLES) {
+          if (utf8ByteLength(t.input) > PROBLEM_SAMPLE_FIELD_MAX_BYTES) {
+            ctx.addIssue({
+              code: "custom",
+              path: ["tests", i, "input"],
+              message: `visible sample input exceeds ${PROBLEM_SAMPLE_FIELD_MAX_BYTES} UTF-8 bytes`,
+            });
+          }
+          if (utf8ByteLength(t.expected) > PROBLEM_SAMPLE_FIELD_MAX_BYTES) {
+            ctx.addIssue({
+              code: "custom",
+              path: ["tests", i, "expected"],
+              message: `visible sample expected output exceeds ${PROBLEM_SAMPLE_FIELD_MAX_BYTES} UTF-8 bytes`,
+            });
+          }
+        }
+      }
+    }
+
+    if (visibleCount < 1) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["tests"],
+        message: "At least 1 visible sample test (isHidden: false) is required",
+      });
+    }
+
+    if (combinedBytes > PROBLEM_MAX_CUSTOM_COMBINED_TEST_BYTES) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["tests"],
+        message: `Combined test input and expected output exceed ${PROBLEM_MAX_CUSTOM_COMBINED_TEST_BYTES} UTF-8 bytes`,
+      });
+    }
+  });
+
+export type CreateCustomProblemRequest = z.infer<typeof CreateCustomProblemRequestSchema>;
+
+export const UpdateRoomProblemRequestSchema = z
+  .object({
+    problemId: z
+      .string()
+      .regex(/^[0-9a-fA-F]{24}$/, "problemId must be a valid 24-hex ObjectId")
+      .nullable(),
+  })
+  .strict();
+
+export type UpdateRoomProblemRequest = z.infer<typeof UpdateRoomProblemRequestSchema>;
 
 /**
  * Canonical judge output normalization shared by T18 validation and T19 judging.

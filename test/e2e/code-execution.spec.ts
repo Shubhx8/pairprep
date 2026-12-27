@@ -185,7 +185,9 @@ async function setupRoomWithHostAndGuest(
 
   const hostPage = await hostContext.newPage();
   await hostPage.goto("/dashboard");
-  await expect(hostPage.getByRole("heading", { name: /Practice Rooms/i })).toBeVisible({
+  await expect(
+    hostPage.getByRole("heading", { name: /Sessions|Practice Rooms/i })
+  ).toBeVisible({
     timeout: 15000,
   });
 

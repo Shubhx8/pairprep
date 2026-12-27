@@ -8,6 +8,61 @@ import {
   type RunRecordDto,
   type RunRequestBody,
 } from "@pairprep/shared";
+import type {
+  ProblemDetailDto,
+  ProblemListResponse,
+  ProblemSummaryDto,
+} from "@pairprep/shared/problems";
+import type {
+  SubmitEnqueueResponse,
+  SubmitRequestBody,
+  SubmissionCandidateDto,
+  SubmissionInterviewerDto,
+} from "@pairprep/shared/submissions";
+
+export type ActivityDayStatus = "solved" | "practiced" | "none";
+
+export interface MeActivityDay {
+  date: string;
+  solvedCount: number;
+  attemptCount: number;
+  sessionCount: number;
+  status: ActivityDayStatus;
+}
+
+export interface MeActivityResponse {
+  currentStreak: number;
+  longestStreak: number;
+  activeToday: boolean;
+  totalSolved: number;
+  solvedProblemIds: string[];
+  month: string;
+  tz: string;
+  today: string;
+  recentWeek: Array<{ date: string; status: ActivityDayStatus }>;
+  days: MeActivityDay[];
+}
+
+export interface CreateCustomProblemPayload {
+  title: string;
+  statementMd: string;
+  constraintsMd?: string;
+  difficulty: "easy" | "medium" | "hard";
+  topics: string[];
+  starterCode?: {
+    python?: string;
+    cpp?: string;
+    javascript?: string;
+  };
+  tests: Array<{
+    input: string;
+    expected: string;
+    isHidden: boolean;
+    timeLimitMs?: number;
+  }>;
+}
+
+export type SubmissionAnyDto = SubmissionCandidateDto | SubmissionInterviewerDto;
 
 export const CSRF_HEADER_NAME = "X-Requested-With";
 export const CSRF_HEADER_VALUE = "pairprep";
@@ -249,3 +304,95 @@ export const runApi = {
   getRun,
   getLatestRun,
 };
+
+export interface ProblemListParams {
+  visibility?: "bank" | "mine" | "all";
+  difficulty?: "easy" | "medium" | "hard";
+  topic?: string;
+  q?: string;
+  cursor?: string;
+  limit?: number;
+}
+
+export const problemApi = {
+  list: (params: ProblemListParams = {}): Promise<ProblemListResponse> => {
+    const qs = new URLSearchParams();
+    if (params.visibility) qs.set("visibility", params.visibility);
+    if (params.difficulty) qs.set("difficulty", params.difficulty);
+    if (params.topic) qs.set("topic", params.topic);
+    if (params.q && params.q.trim()) qs.set("q", params.q.trim());
+    if (params.cursor) qs.set("cursor", params.cursor);
+    if (params.limit) qs.set("limit", String(params.limit));
+    const suffix = qs.toString();
+    return apiClient.get<ProblemListResponse>(`/problems${suffix ? `?${suffix}` : ""}`);
+  },
+
+  get: (idOrSlug: string): Promise<ProblemDetailDto> => {
+    return apiClient.get<ProblemDetailDto>(`/problems/${encodeURIComponent(idOrSlug)}`);
+  },
+
+  getRoomProblem: (slug: string): Promise<ProblemDetailDto> => {
+    return apiClient.get<ProblemDetailDto>(`/rooms/${encodeURIComponent(slug)}/problem`);
+  },
+
+  attachToRoom: (
+    slug: string,
+    problemId: string | null
+  ): Promise<{ room: unknown; codeSeeded: boolean }> => {
+    return apiClient.patch<{ room: unknown; codeSeeded: boolean }>(
+      `/rooms/${encodeURIComponent(slug)}/problem`,
+      { problemId }
+    );
+  },
+
+  createCustom: (payload: CreateCustomProblemPayload): Promise<ProblemDetailDto> => {
+    return apiClient.post<ProblemDetailDto>("/problems", payload);
+  },
+
+  remove: (id: string): Promise<void> => {
+    return apiClient.delete<void>(`/problems/${encodeURIComponent(id)}`);
+  },
+};
+
+export const submissionApi = {
+  submit: (
+    slug: string,
+    payload: SubmitRequestBody,
+    idempotencyKey?: string
+  ): Promise<SubmitEnqueueResponse> => {
+    return apiClient.post<SubmitEnqueueResponse>(
+      `/rooms/${encodeURIComponent(slug)}/submit`,
+      payload,
+      { idempotencyKey }
+    );
+  },
+
+  listForRoom: (
+    slug: string,
+    params: { cursor?: string; limit?: number } = {}
+  ): Promise<{ items: SubmissionAnyDto[]; nextCursor: string | null }> => {
+    const qs = new URLSearchParams();
+    if (params.cursor) qs.set("cursor", params.cursor);
+    if (params.limit) qs.set("limit", String(params.limit));
+    const suffix = qs.toString();
+    return apiClient.get<{ items: SubmissionAnyDto[]; nextCursor: string | null }>(
+      `/rooms/${encodeURIComponent(slug)}/submissions${suffix ? `?${suffix}` : ""}`
+    );
+  },
+
+  getById: (id: string): Promise<SubmissionAnyDto> => {
+    return apiClient.get<SubmissionAnyDto>(`/submissions/${encodeURIComponent(id)}`);
+  },
+};
+
+export const activityApi = {
+  get: (params: { month?: string; tz?: string } = {}): Promise<MeActivityResponse> => {
+    const qs = new URLSearchParams();
+    if (params.month) qs.set("month", params.month);
+    if (params.tz) qs.set("tz", params.tz);
+    const suffix = qs.toString();
+    return apiClient.get<MeActivityResponse>(`/me/activity${suffix ? `?${suffix}` : ""}`);
+  },
+};
+
+export type { ProblemSummaryDto, ProblemDetailDto };

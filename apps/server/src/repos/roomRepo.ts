@@ -440,6 +440,19 @@ export class RoomRepo {
     ).exec();
   }
 
+  public async updateProblemId(
+    roomId: string,
+    problemId: string | null
+  ): Promise<IRoom | null> {
+    const updateOps: Record<string, unknown> =
+      problemId === null
+        ? { $unset: { problemId: "" }, $set: { lastActivityAt: new Date() } }
+        : { $set: { problemId, lastActivityAt: new Date() } };
+    return RoomModel.findOneAndUpdate({ _id: roomId, status: "open" }, updateOps, {
+      returnDocument: "after",
+    }).exec();
+  }
+
   public async updateInterviewSettings(
     roomId: string,
     patch: { candidateCanEdit?: boolean; autocompleteEnabled?: boolean }

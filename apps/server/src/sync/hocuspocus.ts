@@ -798,6 +798,9 @@ export function createSyncServer(
       }
     },
     async onChange(data) {
+      if (data.transactionOrigin === "server:problem_change") {
+        return;
+      }
       const connContext = (data.connection?.context ?? data.context) as
         SyncConnectionContext | undefined;
       // Always populate doc_updates.authorId strictly from the authenticated connection context,

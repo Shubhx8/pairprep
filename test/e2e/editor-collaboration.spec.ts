@@ -81,7 +81,7 @@ test.describe("Monaco Editor Real Browser Collaboration (T08 Phase 3)", () => {
       await hostPage.goto("/dashboard");
 
       await expect(
-        hostPage.getByRole("heading", { name: /Practice Rooms/i })
+        hostPage.getByRole("heading", { name: /Sessions|Practice Rooms/i })
       ).toBeVisible({ timeout: 15000 });
 
       const createBtn = hostPage.getByRole("button", {
@@ -268,7 +268,9 @@ test.describe("Monaco Editor Real Browser Collaboration (T08 Phase 3)", () => {
       const page = await context.newPage();
       await page.goto("/dashboard");
 
-      await expect(page.getByRole("heading", { name: /Practice Rooms/i })).toBeVisible({
+      await expect(
+        page.getByRole("heading", { name: /Sessions|Practice Rooms/i })
+      ).toBeVisible({
         timeout: 15000,
       });
 
@@ -383,7 +385,7 @@ test.describe("Monaco Editor Real Browser Collaboration (T08 Phase 3)", () => {
       const hostPage = await hostContext.newPage();
       await hostPage.goto("/dashboard");
       await expect(
-        hostPage.getByRole("heading", { name: /Practice Rooms/i })
+        hostPage.getByRole("heading", { name: /Sessions|Practice Rooms/i })
       ).toBeVisible({
         timeout: 10000,
       });
@@ -614,7 +616,7 @@ test.describe("Monaco Editor Real Browser Collaboration (T08 Phase 3)", () => {
       const hostPage = await hostContext.newPage();
       await hostPage.goto("/dashboard");
       await expect(
-        hostPage.getByRole("heading", { name: /Practice Rooms/i })
+        hostPage.getByRole("heading", { name: /Sessions|Practice Rooms/i })
       ).toBeVisible({
         timeout: 10000,
       });
@@ -708,7 +710,9 @@ test.describe("Monaco Editor Real Browser Collaboration (T08 Phase 3)", () => {
     try {
       const page = await context.newPage();
       await page.goto("/dashboard");
-      await expect(page.getByRole("heading", { name: /Practice Rooms/i })).toBeVisible({
+      await expect(
+        page.getByRole("heading", { name: /Sessions|Practice Rooms/i })
+      ).toBeVisible({
         timeout: 15000,
       });
 
@@ -789,7 +793,7 @@ test.describe("Monaco Editor Real Browser Collaboration (T08 Phase 3)", () => {
       const hostPage = await hostContext.newPage();
       await hostPage.goto("/dashboard");
       await expect(
-        hostPage.getByRole("heading", { name: /Practice Rooms/i })
+        hostPage.getByRole("heading", { name: /Sessions|Practice Rooms/i })
       ).toBeVisible({ timeout: 15000 });
 
       const createBtn = hostPage.getByRole("button", {
@@ -913,7 +917,9 @@ test.describe("Monaco Editor Real Browser Collaboration (T08 Phase 3)", () => {
 
       // 1. Visit /dashboard
       await page.goto("/dashboard");
-      await expect(page.getByRole("heading", { name: /Practice Rooms/i })).toBeVisible({
+      await expect(
+        page.getByRole("heading", { name: /Sessions|Practice Rooms/i })
+      ).toBeVisible({
         timeout: 15000,
       });
 
@@ -1037,7 +1043,9 @@ test.describe("Monaco Editor Real Browser Collaboration (T08 Phase 3)", () => {
 
       // 1. Navigate to dashboard and create a room
       await page.goto("/dashboard");
-      await expect(page.getByRole("heading", { name: /Practice Rooms/i })).toBeVisible({
+      await expect(
+        page.getByRole("heading", { name: /Sessions|Practice Rooms/i })
+      ).toBeVisible({
         timeout: 15000,
       });
 

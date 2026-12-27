@@ -95,12 +95,14 @@ app.use(
   })
 );
 
-// Content-Type validation and strict JSON payload size limits (192 KB on /run for 64 KB source + 64 KB stdin, 100 KB elsewhere)
+// Content-Type validation and strict JSON payload size limits
+// (192 KB on /run, 256 KB on POST /problems for PB-4 128 KiB tests + 16 KiB statement, 100 KB elsewhere)
 app.use(validateContentType);
 app.use(
   /^\/api\/v1\/rooms\/[^/]+\/run$/,
   express.json({ limit: "192kb", inflate: false })
 );
+app.post("/api/v1/problems", express.json({ limit: "256kb", inflate: false }));
 app.use(express.json({ limit: "100kb", inflate: false }));
 app.use(cookieParser());
 

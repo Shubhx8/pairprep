@@ -122,6 +122,7 @@ describe("RoomPage Integration — Phase D1 & D2", () => {
       <MemoryRouter initialEntries={[`/r/${slug}`]}>
         <Routes>
           <Route path="/r/:slug" element={<RoomPage />} />
+          <Route path="/problems" element={<div>Mock Problems</div>} />
           <Route path="/dashboard" element={<div>Mock Dashboard</div>} />
         </Routes>
       </MemoryRouter>
@@ -351,7 +352,7 @@ describe("RoomPage Integration — Phase D1 & D2", () => {
       expect(
         screen.getByText("You have been removed from this room by the host.")
       ).toBeInTheDocument();
-      expect(screen.getByRole("link", { name: "Back to Dashboard" })).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "Back to Problems" })).toBeInTheDocument();
     });
 
     it("handles remote member leaving by updating participants list", async () => {
@@ -465,7 +466,7 @@ describe("RoomPage Integration — Phase D1 & D2", () => {
       });
 
       expect(screen.getByText("Room Deleted")).toBeInTheDocument();
-      expect(screen.getByRole("link", { name: "Back to Dashboard" })).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "Back to Problems" })).toBeInTheDocument();
     });
   });
 });

@@ -252,7 +252,7 @@ test.describe("Task 17 — Full Phase 1 Gate End-to-End Suite", () => {
       // 1. Owner creates a Python room (AUTH-4, ROOM-1, PER-2)
       await hostPage.goto("/dashboard");
       await expect(
-        hostPage.getByRole("heading", { name: /Practice Rooms/i })
+        hostPage.getByRole("heading", { name: /Sessions|Practice Rooms/i })
       ).toBeVisible({ timeout: 15_000 });
       await hostPage
         .getByRole("button", { name: /Create Practice Room|New Room/i })
@@ -557,7 +557,7 @@ test.describe("Task 17 — Full Phase 1 Gate End-to-End Suite", () => {
         seventhPage.getByText(/maximum capacity of 6 participants/i)
       ).toBeVisible();
       await expect(
-        seventhPage.getByRole("link", { name: /Back to Dashboard/i })
+        seventhPage.getByRole("link", { name: /Back to Problems|Back to Dashboard/i })
       ).toBeVisible();
 
       const directJoinRes = await seventhCtx.request.post(

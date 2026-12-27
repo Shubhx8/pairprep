@@ -44,7 +44,9 @@ async function createRoomAsSeededUser(
 
   const page = await context.newPage();
   await page.goto("/dashboard");
-  await expect(page.getByRole("heading", { name: /Practice Rooms/i })).toBeVisible({
+  await expect(
+    page.getByRole("heading", { name: /Sessions|Practice Rooms/i })
+  ).toBeVisible({
     timeout: 15000,
   });
   await page.getByRole("button", { name: /Create Practice Room|New Room/i }).click();
@@ -85,7 +87,7 @@ test.describe("Task 14 — Resizable Layout, Editor Options, Export & Responsive
       );
       await page.getByTestId("problem-toggle-button").click();
       await expandProblemPut;
-      await expect(page.getByText("Problem panel, coming in Phase 2")).toBeVisible();
+      await expect(page.getByText("No problem attached")).toBeVisible();
 
       // 2. Drag right resize handle and persist width
       const rightPanel = page.getByTestId("right-dock-panel");
@@ -200,7 +202,7 @@ test.describe("Task 14 — Resizable Layout, Editor Options, Export & Responsive
       });
       await expect(page.getByRole("status")).toContainText("Synced", { timeout: 15000 });
 
-      await expect(page.getByText("Problem panel, coming in Phase 2")).toBeVisible();
+      await expect(page.getByText("No problem attached")).toBeVisible();
       await expect(page.getByTestId("right-dock-panel")).toHaveCount(0);
       await expect(page.getByTestId("status-bar-minimap")).toHaveAttribute(
         "aria-pressed",
@@ -380,7 +382,7 @@ test.describe("Task 14 — Resizable Layout, Editor Options, Export & Responsive
       await expect(freshPageA.getByTestId("collaborative-editor")).toBeVisible({
         timeout: 25000,
       });
-      await expect(freshPageA.getByText("Problem panel, coming in Phase 2")).toBeVisible({
+      await expect(freshPageA.getByText("No problem attached")).toBeVisible({
         timeout: 10000,
       });
       await expect(freshPageA.getByTestId("status-bar-minimap")).toHaveAttribute(
@@ -454,7 +456,7 @@ test.describe("Task 14 — Resizable Layout, Editor Options, Export & Responsive
       });
 
       await guestPage.getByTestId("problem-toggle-button").click();
-      await expect(guestPage.getByText("Problem panel, coming in Phase 2")).toBeVisible();
+      await expect(guestPage.getByText("No problem attached")).toBeVisible();
       await guestPage.getByTestId("status-bar-minimap").click();
       await expect(guestPage.getByTestId("status-bar-minimap")).toHaveAttribute(
         "aria-pressed",
@@ -465,7 +467,7 @@ test.describe("Task 14 — Resizable Layout, Editor Options, Export & Responsive
       await expect(guestPage.getByTestId("collaborative-editor")).toBeVisible({
         timeout: 15000,
       });
-      await expect(guestPage.getByText("Problem panel, coming in Phase 2")).toBeVisible();
+      await expect(guestPage.getByText("No problem attached")).toBeVisible();
       await expect(guestPage.getByTestId("status-bar-minimap")).toHaveAttribute(
         "aria-pressed",
         "true"
@@ -639,7 +641,7 @@ test.describe("Task 14 — Resizable Layout, Editor Options, Export & Responsive
       await page.keyboard.type("x = 42");
 
       await page.getByTestId("mobile-tab-problem").click();
-      await expect(page.getByText("Problem panel, coming in Phase 2")).toBeVisible();
+      await expect(page.getByText("No problem attached")).toBeVisible();
 
       await page.getByTestId("mobile-tab-console").click();
       await expect(page.getByTestId("terminal-console")).toBeVisible();
@@ -662,7 +664,7 @@ test.describe("Task 14 — Resizable Layout, Editor Options, Export & Responsive
       await expect(page.locator(".monaco-editor").first()).toContainText("42");
 
       await page.getByTestId("mobile-tab-problem").click();
-      await expect(page.getByText("Problem panel, coming in Phase 2")).toBeVisible();
+      await expect(page.getByText("No problem attached")).toBeVisible();
       await page.getByTestId("mobile-tab-editor").click();
       await expect(page.getByTestId("collaborative-editor")).toBeVisible();
     } finally {

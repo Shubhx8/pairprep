@@ -258,21 +258,38 @@ function getAdvancingClients(tx: Y.Transaction): number[] {
   return result;
 }
 
+const LIGHT_THEME_SELECTORS = [
+  '[data-theme="light"]',
+  '[data-theme="high-contrast-light"]',
+  '[data-theme="github-light"]',
+  '[data-theme="catppuccin-latte"]',
+  '[data-theme="solarized-light"]',
+];
+
 /**
  * Generates CSS rules for each distinct remote author color/initial currently displayed.
+ * Uses 0.13 alpha on dark polarity so Python comments (#858592) retain >= 4.5:1 WCAG contrast,
+ * and 0.24 alpha on light themes.
  */
 function buildLiveIndicatorCss(authors: Map<string, AuthorMeta>): string {
   const rules: string[] = [];
   authors.forEach((author, key) => {
-    const bgTint = hexToRgba(author.color, 0.24);
+    const darkBgTint = hexToRgba(author.color, 0.13);
+    const lightBgTint = hexToRgba(author.color, 0.24);
     const borderCol = author.color;
     const fgCol = getReadableForeground(author.color);
     const escapedInitial = escapeCssContent(author.initial);
+    const lightSelectors = LIGHT_THEME_SELECTORS.map(
+      (sel) => `${sel} .pairprep-edit-${key}`
+    ).join(",\n");
 
     rules.push(`
 .pairprep-edit-${key} {
-  background-color: ${bgTint};
+  background-color: ${darkBgTint};
   border-bottom: 1.5px solid ${borderCol};
+}
+${lightSelectors} {
+  background-color: ${lightBgTint};
 }
 .pairprep-gutter-${key} {
   background-color: ${author.color};

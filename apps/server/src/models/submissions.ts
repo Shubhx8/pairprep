@@ -168,9 +168,10 @@ const SubmissionSchema = new Schema<ISubmission>(
   { collection: "submissions" }
 );
 
-// PRD §12: timeline listing & _id-based cursor pagination
+// PRD §12: timeline listing, _id-based cursor pagination & user activity/streak lookup
 SubmissionSchema.index({ roomId: 1, ts: -1 });
 SubmissionSchema.index({ roomId: 1, _id: -1 });
+SubmissionSchema.index({ userId: 1, ts: -1 });
 
 // Lease-scoped uniqueness prevents duplicate writes inside one idempotency lease without
 // colliding when a UUID key is reused after idempotency_keys' 24-hour TTL expires.

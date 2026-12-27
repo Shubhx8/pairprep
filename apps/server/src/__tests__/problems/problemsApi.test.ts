@@ -350,4 +350,231 @@ describe("Problem Bank API & Hidden-Test Isolation (/api/v1/problems)", () => {
     expect(normalizeJudgeOutput("0 1\r\n")).toBe(normalizeJudgeOutput("0 1\n"));
     expect(normalizeJudgeOutput("0 2\n")).not.toBe(normalizeJudgeOutput("0 1\n"));
   });
+
+  it("PB-4: supports 128 KiB custom tests, enforces UTF-8 byte caps, visible test requirement, and collision-safe slugs", async () => {
+    const { agent: aliceAgent, user: alice } = await createAuthenticatedAgent("AlicePB4");
+    const { agent: bobAgent } = await createAuthenticatedAgent("BobPB4");
+
+    // 1. Rejects custom problem with zero visible tests
+    const noVisible = await aliceAgent
+      .post("/api/v1/problems")
+      .set("X-Requested-With", "pairprep")
+      .send({
+        title: "Hidden Only",
+        statementMd: "Solve it.",
+        difficulty: "easy",
+        topics: ["arrays"],
+        tests: [{ input: "1", expected: "1", isHidden: true }],
+      })
+      .expect(400);
+    expect(noVisible.body.error.code).toBe("VALIDATION_ERROR");
+
+    // 2. Rejects multi-byte UTF-8 input > 16 KiB even when JS string .length <= 16 KiB
+    const multiByteOver = "🚀".repeat(4200); // 4200 chars, 16800 UTF-8 bytes
+    expect(multiByteOver.length).toBeLessThan(16 * 1024);
+    expect(Buffer.byteLength(multiByteOver, "utf8")).toBeGreaterThan(16 * 1024);
+    await aliceAgent
+      .post("/api/v1/problems")
+      .set("X-Requested-With", "pairprep")
+      .send({
+        title: "Emoji Overflow",
+        statementMd: "Test UTF-8 bytes.",
+        difficulty: "medium",
+        topics: ["strings"],
+        tests: [
+          { input: "1", expected: "1", isHidden: false },
+          { input: multiByteOver, expected: "ok", isHidden: true },
+        ],
+      })
+      .expect(400);
+
+    // 3. Accepts ~128 KiB combined tests + ~15 KiB statement via route-scoped 256kb parser
+    const bigChunk = "a".repeat(15 * 1024);
+    const bigTests = [
+      { input: "1", expected: "1", isHidden: false },
+      ...Array.from({ length: 7 }, () => ({
+        input: bigChunk,
+        expected: "ok",
+        isHidden: true,
+      })),
+    ];
+    const bigRes = await aliceAgent
+      .post("/api/v1/problems")
+      .set("X-Requested-With", "pairprep")
+      .send({
+        title: "Large Custom Problem",
+        statementMd: "s".repeat(15 * 1024),
+        difficulty: "hard",
+        topics: ["arrays"],
+        tests: bigTests,
+      })
+      .expect(201);
+    expect(bigRes.body.visibility).toBe("private");
+    expect(bigRes.body.testCount).toBe(8);
+    expect(bigRes.body.hiddenTestCount).toBe(7);
+
+    // 4. Duplicate titles both succeed with collision-safe unique slugs
+    const dup1 = await aliceAgent
+      .post("/api/v1/problems")
+      .set("X-Requested-With", "pairprep")
+      .send({
+        title: "Matrix Spiral Walk",
+        statementMd: "Print spiral.",
+        difficulty: "medium",
+        topics: ["arrays"],
+        tests: [
+          { input: "1", expected: "1", isHidden: false },
+          { input: `${HIDDEN_CANARY}_SECRET`, expected: "42", isHidden: true },
+        ],
+      })
+      .expect(201);
+
+    const dup2 = await aliceAgent
+      .post("/api/v1/problems")
+      .set("X-Requested-With", "pairprep")
+      .send({
+        title: "Matrix Spiral Walk",
+        statementMd: "Print spiral v2.",
+        difficulty: "medium",
+        topics: ["arrays"],
+        tests: [{ input: "2", expected: "2", isHidden: false }],
+      })
+      .expect(201);
+    expect(dup1.body.slug).not.toBe(dup2.body.slug);
+
+    // 5. Cross-user DELETE returns 404 (zero existence leak)
+    await bobAgent
+      .delete(`/api/v1/problems/${dup1.body.id}`)
+      .set("X-Requested-With", "pairprep")
+      .expect(404);
+
+    // 6. Owner DELETE succeeds with 204 and removes problem_tests
+    await aliceAgent
+      .delete(`/api/v1/problems/${dup2.body.id}`)
+      .set("X-Requested-With", "pairprep")
+      .expect(204);
+    expect(await ProblemModel.findById(dup2.body.id)).toBeNull();
+    expect(await ProblemTestModel.countDocuments({ problemId: dup2.body.id })).toBe(0);
+
+    // 7. GET /api/v1/rooms/:slug/problem serves attached private problem to guest candidate (no-store, zero hidden canary)
+    const createRoomRes = await aliceAgent
+      .post("/api/v1/rooms")
+      .set("X-Requested-With", "pairprep")
+      .send({
+        title: "Private Problem Interview",
+        type: "interview",
+        language: "python",
+        problemId: dup1.body.id,
+      })
+      .expect(201);
+    const slug = createRoomRes.body.room.slug as string;
+
+    const guestRes = await request(app)
+      .post(`/api/v1/rooms/${slug}/join`)
+      .set("X-Requested-With", "pairprep")
+      .send({ displayName: "Candidate Guest" })
+      .expect(200);
+    const guestCookie = guestRes.headers["set-cookie"] as string[] | undefined;
+    expect(guestCookie).toBeDefined();
+
+    const roomProbRes = await request(app)
+      .get(`/api/v1/rooms/${slug}/problem`)
+      .set("Cookie", guestCookie!)
+      .expect(200);
+    expect(roomProbRes.headers["cache-control"]).toContain("no-store");
+    expect(roomProbRes.body.id).toBe(dup1.body.id);
+    expect(JSON.stringify(roomProbRes.body)).not.toContain(HIDDEN_CANARY);
+
+    // Non-member Bob gets 403
+    await bobAgent.get(`/api/v1/rooms/${slug}/problem`).expect(403);
+
+    // 8. PATCH /api/v1/rooms/:slug/problem swaps starterCode cleanly on cold unmodified room
+    const bankProb = await seedCanaryBankProblem();
+    const patchRes = await aliceAgent
+      .patch(`/api/v1/rooms/${slug}/problem`)
+      .set("X-Requested-With", "pairprep")
+      .send({ problemId: String(bankProb._id) })
+      .expect(200);
+    expect(patchRes.body.codeSeeded).toBe(true);
+    expect(patchRes.body.room.problemId).toBe(String(bankProb._id));
+
+    // Suppress unused variable warning
+    expect(alice.id).toBeTruthy();
+  });
+
+  it("PATCH /api/v1/rooms/:slug/problem updates hot in-RAM Y.Doc when unmodified and preserves edited code", async () => {
+    const Y = await import("yjs");
+    const { registerLoadedDocument, unregisterLoadedDocument, extractCanonicalDocText } =
+      await import("../../sync/persistence.js");
+
+    const { agent: aliceAgent } = await createAuthenticatedAgent("AliceHotDoc");
+    const p1 = await problemRepo.upsertBankProblem({
+      slug: "hot-swap-p1",
+      title: "Hot Swap 1",
+      statementMd: "S1",
+      constraintsMd: "",
+      difficulty: "easy",
+      topics: ["arrays"],
+      samples: [{ input: "1", expected: "1" }],
+      starterCode: { python: "print('p1')", cpp: "int main(){}", javascript: "1;" },
+      source: "pairprep-original-mit",
+      license: "MIT",
+      testCount: 1,
+      hiddenTestCount: 0,
+    });
+    const p2 = await problemRepo.upsertBankProblem({
+      slug: "hot-swap-p2",
+      title: "Hot Swap 2",
+      statementMd: "S2",
+      constraintsMd: "",
+      difficulty: "easy",
+      topics: ["arrays"],
+      samples: [{ input: "2", expected: "2" }],
+      starterCode: { python: "print('p2')", cpp: "int main(){}", javascript: "2;" },
+      source: "pairprep-original-mit",
+      license: "MIT",
+      testCount: 1,
+      hiddenTestCount: 0,
+    });
+
+    const createRes = await aliceAgent
+      .post("/api/v1/rooms")
+      .set("X-Requested-With", "pairprep")
+      .send({
+        title: "Hot Swap Room",
+        type: "practice",
+        language: "python",
+        problemId: String(p1._id),
+      })
+      .expect(201);
+    const roomId = createRes.body.room.id as string;
+    const slug = createRes.body.room.slug as string;
+
+    const liveDoc = new Y.Doc();
+    liveDoc.getText("code").insert(0, "print('p1')");
+    registerLoadedDocument(roomId, liveDoc);
+
+    try {
+      const swap1 = await aliceAgent
+        .patch(`/api/v1/rooms/${slug}/problem`)
+        .set("X-Requested-With", "pairprep")
+        .send({ problemId: String(p2._id) })
+        .expect(200);
+      expect(swap1.body.codeSeeded).toBe(true);
+      expect(extractCanonicalDocText(liveDoc)).toBe("print('p2')");
+
+      // Simulate user editing the document — next swap must preserve their code
+      liveDoc.getText("code").insert(liveDoc.getText("code").length, "\n# user edit");
+      const swap2 = await aliceAgent
+        .patch(`/api/v1/rooms/${slug}/problem`)
+        .set("X-Requested-With", "pairprep")
+        .send({ problemId: String(p1._id) })
+        .expect(200);
+      expect(swap2.body.codeSeeded).toBe(false);
+      expect(extractCanonicalDocText(liveDoc)).toContain("# user edit");
+    } finally {
+      unregisterLoadedDocument(roomId);
+      liveDoc.destroy();
+    }
+  });
 });

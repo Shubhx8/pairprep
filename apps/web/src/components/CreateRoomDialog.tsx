@@ -48,30 +48,49 @@ export interface CreateRoomDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onCreated?: (room: RoomDto) => void;
+  initialRoomType?: RoomType;
+  initialProblemId?: string;
+  initialTimeLimitMin?: number;
+  problemsVersion?: number;
 }
 
 export function CreateRoomDialog({
   open,
   onOpenChange,
   onCreated,
+  initialRoomType = "practice",
+  initialProblemId = "",
+  initialTimeLimitMin = 45,
+  problemsVersion = 0,
 }: CreateRoomDialogProps) {
   const navigate = useNavigate();
   const [title, setTitle] = useState("");
-  const [roomType, setRoomType] = useState<RoomType>("practice");
+  const [roomType, setRoomType] = useState<RoomType>(initialRoomType);
   const [language, setLanguage] = useState<SupportedLanguage>("python");
-  const [timeLimitInput, setTimeLimitInput] = useState<string>("45");
-  const [selectedProblemId, setSelectedProblemId] = useState<string>("");
+  const [timeLimitInput, setTimeLimitInput] = useState<string>(
+    String(initialTimeLimitMin)
+  );
+  const [selectedProblemId, setSelectedProblemId] = useState<string>(initialProblemId);
   const [problems, setProblems] = useState<ProblemOption[]>([]);
   const [isLoadingProblems, setIsLoadingProblems] = useState(false);
-  const [problemsLoaded, setProblemsLoaded] = useState(false);
+  const [loadedVersion, setLoadedVersion] = useState<number>(-1);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const selectedProblem = problems.find((p) => p.id === selectedProblemId) ?? null;
 
-  // Lazily fetch problem bank only when Interview mode is selected (preserves perf:budget)
+  // Apply initial launch presets whenever the dialog opens
   useEffect(() => {
-    if (!open || roomType !== "interview" || problemsLoaded) return;
+    if (!open) return;
+    setRoomType(initialRoomType);
+    setSelectedProblemId(initialProblemId);
+    setTimeLimitInput(String(initialTimeLimitMin));
+    setError(null);
+  }, [open, initialRoomType, initialProblemId, initialTimeLimitMin]);
+
+  // Fetch problem bank for BOTH Practice & Interview rooms when opened
+  useEffect(() => {
+    if (!open || loadedVersion === problemsVersion) return;
     let cancelled = false;
     setIsLoadingProblems(true);
     apiClient
@@ -79,11 +98,11 @@ export function CreateRoomDialog({
       .then((res) => {
         if (!cancelled && Array.isArray(res.items)) {
           setProblems(res.items);
-          setProblemsLoaded(true);
+          setLoadedVersion(problemsVersion);
         }
       })
       .catch(() => {
-        // Non-fatal: user can still create an interview room without a problem attached
+        // Non-fatal: user can still create a room without a problem attached
       })
       .finally(() => {
         if (!cancelled) setIsLoadingProblems(false);
@@ -91,7 +110,7 @@ export function CreateRoomDialog({
     return () => {
       cancelled = true;
     };
-  }, [open, roomType, problemsLoaded]);
+  }, [open, loadedVersion, problemsVersion]);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -110,11 +129,11 @@ export function CreateRoomDialog({
         language,
         type: roomType,
       };
+      if (selectedProblemId) {
+        payload.problemId = selectedProblemId;
+      }
       if (roomType === "interview") {
         payload.timeLimitSec = clampedMin * 60;
-        if (selectedProblemId) {
-          payload.problemId = selectedProblemId;
-        }
       }
 
       const res = await apiClient.post<{ room: RoomDto; currentMember: unknown }>(
@@ -299,6 +318,71 @@ export function CreateRoomDialog({
               </div>
             </div>
 
+            {/* Problem Picker (available for BOTH Practice & Interview rooms) */}
+            <div className="rounded-xl border border-border-subtle bg-surface-subtle/60 p-3.5">
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <label
+                  htmlFor="interview-problem-select"
+                  className="block text-xs font-medium text-text-secondary"
+                >
+                  Problem bank (optional)
+                </label>
+                {selectedProblem && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedProblemId("")}
+                    className="inline-flex items-center gap-0.5 text-[11px] text-text-subtle hover:text-text-primary transition-colors cursor-pointer"
+                  >
+                    <X className="h-3 w-3" aria-hidden="true" />
+                    Clear
+                  </button>
+                )}
+              </div>
+              <select
+                id="interview-problem-select"
+                data-testid="interview-problem-select"
+                value={selectedProblemId}
+                onChange={(e) => setSelectedProblemId(e.target.value)}
+                disabled={isSubmitting || isLoadingProblems}
+                className="w-full rounded-lg border border-border-input bg-surface px-3 py-2 text-xs text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <option value="">
+                  {isLoadingProblems
+                    ? "Loading problems..."
+                    : "Blank workspace (no problem attached)"}
+                </option>
+                {problems.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.title} · {p.difficulty.toUpperCase()}
+                  </option>
+                ))}
+              </select>
+
+              {selectedProblem && (
+                <div className="mt-2 flex flex-wrap items-center gap-1.5 rounded-lg border border-border-subtle bg-surface px-2.5 py-2">
+                  <span
+                    className={`inline-flex items-center rounded-md border px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
+                      DIFFICULTY_STYLES[selectedProblem.difficulty]
+                    }`}
+                  >
+                    {selectedProblem.difficulty}
+                  </span>
+                  <span className="text-xs font-medium text-text-primary truncate">
+                    {selectedProblem.title}
+                  </span>
+                  {(selectedProblem.topics ?? []).slice(0, 3).map((topic) => (
+                    <span
+                      key={topic}
+                      className="inline-flex items-center gap-1 rounded-md border border-border-subtle bg-surface-subtle px-1.5 py-0.5 text-[10px] text-text-secondary"
+                    >
+                      <Tag className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                      {topic}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+
             {/* Interview-only Controls */}
             {roomType === "interview" && (
               <div className="space-y-4 rounded-xl border border-border-subtle bg-surface-subtle/60 p-3.5">
@@ -351,71 +435,6 @@ export function CreateRoomDialog({
                       <span className="text-[11px] text-text-subtle">min</span>
                     </div>
                   </div>
-                </div>
-
-                {/* Scannable Problem Picker */}
-                <div>
-                  <div className="flex items-center justify-between gap-2 mb-1.5">
-                    <label
-                      htmlFor="interview-problem-select"
-                      className="block text-xs font-medium text-text-secondary"
-                    >
-                      Problem bank (optional)
-                    </label>
-                    {selectedProblem && (
-                      <button
-                        type="button"
-                        onClick={() => setSelectedProblemId("")}
-                        className="inline-flex items-center gap-0.5 text-[11px] text-text-subtle hover:text-text-primary transition-colors cursor-pointer"
-                      >
-                        <X className="h-3 w-3" aria-hidden="true" />
-                        Clear
-                      </button>
-                    )}
-                  </div>
-                  <select
-                    id="interview-problem-select"
-                    data-testid="interview-problem-select"
-                    value={selectedProblemId}
-                    onChange={(e) => setSelectedProblemId(e.target.value)}
-                    disabled={isSubmitting || isLoadingProblems}
-                    className="w-full rounded-lg border border-border-input bg-surface px-3 py-2 text-xs text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <option value="">
-                      {isLoadingProblems
-                        ? "Loading curated problems..."
-                        : "Blank workspace (no problem attached)"}
-                    </option>
-                    {problems.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.title} · {p.difficulty.toUpperCase()}
-                      </option>
-                    ))}
-                  </select>
-
-                  {selectedProblem && (
-                    <div className="mt-2 flex flex-wrap items-center gap-1.5 rounded-lg border border-border-subtle bg-surface px-2.5 py-2">
-                      <span
-                        className={`inline-flex items-center rounded-md border px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
-                          DIFFICULTY_STYLES[selectedProblem.difficulty]
-                        }`}
-                      >
-                        {selectedProblem.difficulty}
-                      </span>
-                      <span className="text-xs font-medium text-text-primary truncate">
-                        {selectedProblem.title}
-                      </span>
-                      {(selectedProblem.topics ?? []).slice(0, 3).map((topic) => (
-                        <span
-                          key={topic}
-                          className="inline-flex items-center gap-1 rounded-md border border-border-subtle bg-surface-subtle px-1.5 py-0.5 text-[10px] text-text-secondary"
-                        >
-                          <Tag className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
-                          {topic}
-                        </span>
-                      ))}
-                    </div>
-                  )}
                 </div>
 
                 <p className="text-[11px] leading-relaxed text-text-subtle">

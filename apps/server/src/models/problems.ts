@@ -32,8 +32,8 @@ export interface IProblem extends Document {
 
 const SampleSubSchema = new Schema<ProblemSample>(
   {
-    input: { type: String, required: true },
-    expected: { type: String, required: true },
+    input: { type: String, default: "" },
+    expected: { type: String, default: "" },
     explanation: { type: String },
   },
   { _id: false }
@@ -53,7 +53,7 @@ const ProblemSchema = new Schema<IProblem>(
     slug: { type: String, required: true, trim: true },
     title: { type: String, required: true, trim: true },
     statementMd: { type: String, required: true },
-    constraintsMd: { type: String, required: true },
+    constraintsMd: { type: String, default: "" },
     difficulty: {
       type: String,
       enum: ["easy", "medium", "hard"],

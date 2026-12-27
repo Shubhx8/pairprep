@@ -45,12 +45,12 @@ export const NotFoundPage: FC = () => {
           </p>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
             <Link
-              to="/dashboard"
+              to="/problems"
               data-testid="not-found-dashboard-link"
               className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-lg bg-primary text-primary-fg hover:bg-primary-hover px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-              Back to Dashboard
+              Back to Problems
             </Link>
             <Link
               to="/"

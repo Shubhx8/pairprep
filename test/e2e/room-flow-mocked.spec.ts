@@ -156,9 +156,7 @@ test.describe("Mocked Multi-Context Room Creation & Guest Join Flow", () => {
     try {
       // 1. Host opens dashboard and clicks "Start a Room"
       await hostPage.goto("/dashboard");
-      await expect(
-        hostPage.getByRole("heading", { name: "Practice Rooms" })
-      ).toBeVisible();
+      await expect(hostPage.getByRole("heading", { name: "Sessions" })).toBeVisible();
 
       await hostPage
         .getByRole("button", { name: /Start a Room|New Room/i })

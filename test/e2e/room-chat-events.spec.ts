@@ -83,7 +83,9 @@ test.describe("Real Multi-Browser Acceptance: Room Events & Chat (T09 Phase D3)"
    */
   async function createRoomViaHost(hostPage: Page, title: string) {
     await hostPage.goto("/dashboard");
-    await expect(hostPage.getByRole("heading", { name: /Practice Rooms/i })).toBeVisible({
+    await expect(
+      hostPage.getByRole("heading", { name: /Sessions|Practice Rooms/i })
+    ).toBeVisible({
       timeout: 15000,
     });
     const createBtn = hostPage.getByRole("button", {
@@ -861,7 +863,7 @@ test.describe("Real Multi-Browser Acceptance: Room Events & Chat (T09 Phase D3)"
       });
       await expect(guestPage.getByText("Removed from Room")).toBeVisible();
       await expect(
-        guestPage.getByRole("link", { name: "Back to Dashboard" })
+        guestPage.getByRole("link", { name: "Back to Problems" })
       ).toBeVisible();
 
       // Alice's participant list removes Bob

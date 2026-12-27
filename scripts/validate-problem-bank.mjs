@@ -37,13 +37,19 @@ const LANGUAGES = [
   { key: "javascript", ext: ".js" },
 ];
 
-// Representative smoke set covering stdio + function modes (int[], bool/stack, TreeNode)
+// Representative 9-problem smoke set covering every judge type & compare mode:
+// stdio, int[], unordered_array, bool, TreeNode, string[][], unordered_nested_array,
+// ListNode, char[][], void+mutateParamIndex, and double/float_1e5.
 const DEFAULT_SAMPLE_SLUGS = [
   "two-target-sum",
   "longest-unique-window",
   "pilot-two-sum",
   "pilot-valid-parentheses",
   "pilot-invert-binary-tree",
+  "group-anagrams",
+  "reverse-linked-list",
+  "surrounded-regions",
+  "median-of-two-sorted-arrays",
 ];
 
 /**
@@ -219,6 +225,35 @@ function validateBankIntegrity(problems) {
         errors.push(`${p.slug}: missing ${lang.key} reference file ${refPath}`);
       }
     }
+  }
+
+  const pairprep150 = problems.filter((p) => p.tracks?.includes("pairprep-150"));
+  const blind75 = problems.filter((p) => p.tracks?.includes("blind-75"));
+  if (pairprep150.length !== 150) {
+    errors.push(`Expected exact pairprep-150 count 150, got ${pairprep150.length}`);
+  }
+  if (blind75.length !== 75) {
+    errors.push(`Expected exact blind-75 count 75, got ${blind75.length}`);
+  }
+  const seenOrders = new Set();
+  for (const p of pairprep150) {
+    if (
+      typeof p.roadmapOrder !== "number" ||
+      !Number.isInteger(p.roadmapOrder) ||
+      p.roadmapOrder < 1 ||
+      p.roadmapOrder > 150
+    ) {
+      errors.push(`${p.slug}: invalid pairprep-150 roadmapOrder=${p.roadmapOrder}`);
+    } else if (seenOrders.has(p.roadmapOrder)) {
+      errors.push(`${p.slug}: duplicate pairprep-150 roadmapOrder=${p.roadmapOrder}`);
+    } else {
+      seenOrders.add(p.roadmapOrder);
+    }
+  }
+  if (seenOrders.size !== 150) {
+    errors.push(
+      `Expected unique pairprep-150 roadmapOrder 1..150, got ${seenOrders.size}`
+    );
   }
 
   return { errors, warnings, totalTests };

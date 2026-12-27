@@ -1,0 +1,13 @@
+class Solution:
+    def addTwoNumbers(self, l1: Optional[ListNode], l2: Optional[ListNode]) -> Optional[ListNode]:
+        dummy = ListNode(0)
+        tail = dummy
+        carry = 0
+        while l1 or l2 or carry:
+            v = carry
+            if l1: v += l1.val; l1 = l1.next
+            if l2: v += l2.val; l2 = l2.next
+            carry, d = divmod(v, 10)
+            tail.next = ListNode(d)
+            tail = tail.next
+        return dummy.next

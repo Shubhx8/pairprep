@@ -1,0 +1,452 @@
+{
+  "slug": "multiply-strings",
+  "title": "Multiply Strings",
+  "difficulty": "medium",
+  "topics": ["strings", "math"],
+  "category": "Math & Geometry",
+  "tracks": ["pairprep-150"],
+  "roadmapOrder": 141,
+  "source": "pairprep-curated",
+  "license": "MIT",
+  "statementMd": "Given two non-negative integers `num1` and `num2` represented as decimal strings, return their product as a string without converting directly to big integers.",
+  "constraintsMd": "- `1 <= num1.length, num2.length <= 200`\n- No leading zeros except `'0'` itself.",
+  "executionMode": "function",
+  "entrypoint": "multiply",
+  "paramMeta": [
+    {
+      "name": "num1",
+      "type": "string"
+    },
+    {
+      "name": "num2",
+      "type": "string"
+    }
+  ],
+  "returnType": "string",
+  "compareMode": "exact",
+  "samples": [
+    {
+      "input": "[\"2\",\"3\"]",
+      "expected": "\"6\"",
+      "explanation": "\"6\"."
+    },
+    {
+      "input": "[\"123\",\"456\"]",
+      "expected": "\"56088\"",
+      "explanation": "\"56088\"."
+    }
+  ],
+  "starterCode": {
+    "python": "class Solution:\n    def multiply(self, num1: str, num2: str) -> str:\n        # Write your solution here\n        return \"\"\n",
+    "cpp": "class Solution {\npublic:\n    string multiply(string& num1, string& num2) {\n        // Write your solution here\n        return \"\";\n    }\n};\n",
+    "javascript": "/**\n * @param {string} num1\n * @param {string} num2\n * @return {string}\n */\nvar multiply = function(num1, num2) {\n  // Write your solution here\n  return \"\";\n};\n"
+  },
+  "tests": [
+    {
+      "order": 0,
+      "input": "[\"2\",\"3\"]",
+      "expected": "\"6\"",
+      "isHidden": false,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 1,
+      "input": "[\"123\",\"456\"]",
+      "expected": "\"56088\"",
+      "isHidden": false,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 2,
+      "input": "[\"0\",\"0\"]",
+      "expected": "\"0\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 3,
+      "input": "[\"0\",\"999999\"]",
+      "expected": "\"0\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 4,
+      "input": "[\"999\",\"999\"]",
+      "expected": "\"998001\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 5,
+      "input": "[\"1\",\"12345\"]",
+      "expected": "\"12345\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 6,
+      "input": "[\"999999999\",\"999999999\"]",
+      "expected": "\"999999998000000001\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 7,
+      "input": "[\"506325691797759320\",\"509869035852307224\"]",
+      "expected": "\"258159792304176004466684015449327680\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 8,
+      "input": "[\"701109220142417687\",\"96700217838106984\"]",
+      "expected": "\"67797414316077095185691817119826008\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 9,
+      "input": "[\"465477507331931809\",\"76386473487063379\"]",
+      "expected": "\"35556185272634958735607638489122611\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 10,
+      "input": "[\"312198565795957834\",\"19042256218518991\"]",
+      "expected": "\"5944965080940788429613321764225494\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 11,
+      "input": "[\"495849172201930288\",\"456034072615506650\"]",
+      "expected": "\"226124117402273938384055971100415200\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 12,
+      "input": "[\"742979293445671684\",\"134675703850841544\"]",
+      "expected": "\"100061259291396775545238227731640096\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 13,
+      "input": "[\"691033365986542231\",\"752301143341472127\"]",
+      "expected": "\"519865191318781676310464061994895337\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 14,
+      "input": "[\"619783641350853365\",\"561822287595823018\"]",
+      "expected": "\"348208263198205566622640803809755570\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 15,
+      "input": "[\"219158086386846897\",\"95519653794020713\"]",
+      "expected": "\"20933904537831699378166507977777561\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 16,
+      "input": "[\"317968333506676858\",\"158477499750204812\"]",
+      "expected": "\"50390826493877422117347955000640696\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 17,
+      "input": "[\"660337985161405647\",\"636460096093289454\"]",
+      "expected": "\"420278777489877383675729746681146738\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 18,
+      "input": "[\"506098911769181186\",\"475802605964936467\"]",
+      "expected": "\"240803181095794862890887943101709862\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 19,
+      "input": "[\"118370240706795737\",\"256551389980864248\"]",
+      "expected": "\"30368049785697925203078882062110776\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 20,
+      "input": "[\"319335716199908594\",\"677223154652941485\"]",
+      "expected": "\"216261541118258529289492350230622090\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 21,
+      "input": "[\"30954597029277623\",\"839862137036958527\"]",
+      "expected": "\"25997594012126992329141027820141321\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 22,
+      "input": "[\"152127695740851801\",\"981509215080735332\"]",
+      "expected": "\"149314735238644374652878871116532932\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 23,
+      "input": "[\"77339164157436650\",\"566961780115193196\"]",
+      "expected": "\"43848350183321428816500774881033400\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 24,
+      "input": "[\"935964758782759272\",\"581895521622112947\"]",
+      "expected": "\"544633701531808826772507215495494584\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 25,
+      "input": "[\"615009117610392000\",\"669678352336994555\"]",
+      "expected": "\"411858292553556216544040715415560000\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 26,
+      "input": "[\"504797661833998793\",\"280376134887874629\"]",
+      "expected": "\"141533217325452968062935399921322797\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 27,
+      "input": "[\"818681402532024943\",\"53711955875652628\"]",
+      "expected": "\"43972979369017531419187060499500204\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 28,
+      "input": "[\"555632696828189671\",\"124484757747541855\"]",
+      "expected": "\"69167801661270558829942469951179705\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 29,
+      "input": "[\"553850076543526921\",\"632886672471529343\"]",
+      "expected": "\"350524331991734578887165871961942903\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 30,
+      "input": "[\"760964315418992689\",\"118365375062671711\"]",
+      "expected": "\"90071826603878287412995328716120879\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 31,
+      "input": "[\"881739052325865484\",\"126753671756583401\"]",
+      "expected": "\"111763662413473669352412032153231084\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 32,
+      "input": "[\"726289495627861493\",\"41735923152904819\"]",
+      "expected": "\"30312362576286427797092491944234767\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 33,
+      "input": "[\"254431577868444085\",\"702419412327859585\"]",
+      "expected": "\"178717679404002539071421282303804725\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 34,
+      "input": "[\"585431730745204153\",\"892096546173848026\"]",
+      "expected": "\"522261625018374781703972788966051978\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 35,
+      "input": "[\"962826681763978576\",\"126252312142493977\"]",
+      "expected": "\"121559094765187536584730394637036752\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 36,
+      "input": "[\"606303261250394531\",\"424265217144846086\"]",
+      "expected": "\"257233384790026981351483340771155666\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 37,
+      "input": "[\"34702236890260471\",\"570175835616044525\"]",
+      "expected": "\"19786376916650190461416273983471275\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 38,
+      "input": "[\"30997206792636103\",\"502234847670709014\"]",
+      "expected": "\"15567877431717059921524304103932442\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 39,
+      "input": "[\"123548472851351700\",\"168315207251310362\"]",
+      "expected": "\"20795086813558153052122267916315400\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 40,
+      "input": "[\"905514220587461456\",\"441912290660010443\"]",
+      "expected": "\"400157863445019079180424395819985008\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 41,
+      "input": "[\"261677152555658086\",\"844286916422187619\"]",
+      "expected": "\"220930596229354937763575828306437234\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 42,
+      "input": "[\"936186994270315488\",\"497381803630525447\"]",
+      "expected": "\"465642375745609909838141975902223136\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 43,
+      "input": "[\"960205645901407356\",\"440224542606604020\"]",
+      "expected": "\"422706091275225835281021177807171120\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 44,
+      "input": "[\"231496037063234309\",\"933590207620679436\"]",
+      "expected": "\"216122433305229420349455330245969724\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 45,
+      "input": "[\"15775597574036272\",\"863193551942477059\"]",
+      "expected": "\"13617394103947493836027112393884048\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 46,
+      "input": "[\"844479096997015312\",\"823296450490068887\"]",
+      "expected": "\"695256643070701298125334736273797744\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 47,
+      "input": "[\"437574455406214678\",\"631062565527186870\"]",
+      "expected": "\"276136858437807459176885964642877860\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 48,
+      "input": "[\"607121361187800940\",\"918826283697901263\"]",
+      "expected": "\"557839064053798367411351476218587220\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 49,
+      "input": "[\"655713091855333412\",\"164337040980171619\"]",
+      "expected": "\"107757949247464963984518344224834028\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 50,
+      "input": "[\"470902627359532779\",\"457557691274781594\"]",
+      "expected": "\"215465118989856619762693717108869726\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 51,
+      "input": "[\"945234052131852301\",\"578572355538233736\"]",
+      "expected": "\"546886292076875411575084483567426536\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 52,
+      "input": "[\"759973936233421391\",\"769249111397314476\"]",
+      "expected": "\"584609275132678739763372634652356116\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 53,
+      "input": "[\"309598251023579393\",\"490576940553517835\"]",
+      "expected": "\"151881762787867600091355619563974155\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 54,
+      "input": "[\"714600375889885245\",\"484367298568746904\"]",
+      "expected": "\"346129053625994813035326488009031480\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 55,
+      "input": "[\"332668549765029881\",\"750946895429614395\"]",
+      "expected": "\"249816414653121366462000199482736995\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 56,
+      "input": "[\"171962648497994459\",\"408236906010371610\"]",
+      "expected": "\"70201499572170334672092138310908990\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 57,
+      "input": "[\"826420601671940225\",\"935580565283561514\"]",
+      "expected": "\"773183053674214857362613426518500650\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    }
+  ]
+}

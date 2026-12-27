@@ -1,0 +1,474 @@
+{
+  "slug": "baseball-game",
+  "title": "Baseball Game",
+  "difficulty": "easy",
+  "topics": ["arrays", "stack", "simulation"],
+  "category": "Stack",
+  "tracks": ["pairprep-150"],
+  "roadmapOrder": 20,
+  "source": "pairprep-curated",
+  "license": "MIT",
+  "statementMd": "Maintain a score record while processing string operations:\n\n- An integer `x`: record score `x`.\n- `'+'`: record the sum of the previous two scores.\n- `'D'`: record double the previous score.\n- `'C'`: invalidate and remove the previous score.\n\nReturn the sum of all remaining scores.",
+  "constraintsMd": "- `1 <= operations.length <= 1000`\n- Every operation is valid and scores fit in a 32-bit signed integer.",
+  "executionMode": "function",
+  "entrypoint": "calPoints",
+  "paramMeta": [
+    {
+      "name": "operations",
+      "type": "string[]"
+    }
+  ],
+  "returnType": "int",
+  "compareMode": "exact",
+  "samples": [
+    {
+      "input": "[[\"5\",\"2\",\"C\",\"D\",\"+\"]]",
+      "expected": "30",
+      "explanation": "Remaining scores are [5, 10, 15], sum = 30."
+    },
+    {
+      "input": "[[\"5\",\"-2\",\"4\",\"C\",\"D\",\"9\",\"+\",\"+\"]]",
+      "expected": "27",
+      "explanation": "Remaining scores sum to 27."
+    },
+    {
+      "input": "[[\"1\",\"C\"]]",
+      "expected": "0",
+      "explanation": "Record becomes empty, sum = 0."
+    }
+  ],
+  "starterCode": {
+    "python": "class Solution:\n    def calPoints(self, operations: List[str]) -> int:\n        # Write your solution here\n        return 0\n",
+    "cpp": "class Solution {\npublic:\n    int calPoints(vector<string>& operations) {\n        // Write your solution here\n        return 0;\n    }\n};\n",
+    "javascript": "/**\n * @param {string[]} operations\n * @return {number}\n */\nvar calPoints = function(operations) {\n  // Write your solution here\n  return 0;\n};\n"
+  },
+  "tests": [
+    {
+      "order": 0,
+      "input": "[[\"5\",\"2\",\"C\",\"D\",\"+\"]]",
+      "expected": "30",
+      "isHidden": false,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 1,
+      "input": "[[\"5\",\"-2\",\"4\",\"C\",\"D\",\"9\",\"+\",\"+\"]]",
+      "expected": "27",
+      "isHidden": false,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 2,
+      "input": "[[\"1\",\"C\"]]",
+      "expected": "0",
+      "isHidden": false,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 3,
+      "input": "[[\"1\"]]",
+      "expected": "1",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 4,
+      "input": "[[\"-5\",\"D\",\"+\"]]",
+      "expected": "-30",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 5,
+      "input": "[[\"10\",\"C\"]]",
+      "expected": "0",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 6,
+      "input": "[[\"5\",\"2\",\"C\",\"D\",\"D\",\"+\",\"+\"]]",
+      "expected": "115",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 7,
+      "input": "[[\"0\",\"D\",\"+\"]]",
+      "expected": "0",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 8,
+      "input": "[[\"100\",\"-100\",\"+\"]]",
+      "expected": "0",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 9,
+      "input": "[[\"-57\",\"D\",\"C\",\"C\",\"58\",\"C\",\"85\",\"D\",\"C\",\"D\"]]",
+      "expected": "255",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 10,
+      "input": "[[\"-42\",\"D\",\"C\",\"-87\",\"C\",\"D\",\"+\",\"C\",\"C\",\"C\",\"61\",\"C\",\"-37\",\"D\",\"-15\",\"+\",\"C\",\"+\",\"+\",\"+\",\"C\",\"C\",\"D\",\"C\",\"50\"]]",
+      "expected": "-165",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 11,
+      "input": "[[\"10\",\"42\",\"+\",\"D\",\"D\",\"+\",\"+\",\"C\",\"+\",\"C\",\"C\",\"C\",\"D\",\"1\",\"21\",\"C\"]]",
+      "expected": "417",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 12,
+      "input": "[[\"99\",\"D\",\"+\",\"D\",\"+\",\"C\",\"C\",\"D\",\"+\",\"C\",\"C\",\"C\",\"+\",\"C\",\"C\",\"D\",\"+\",\"C\",\"-80\",\"C\"]]",
+      "expected": "297",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 13,
+      "input": "[[\"-62\",\"-70\",\"C\",\"6\",\"D\",\"D\",\"D\",\"+\",\"+\",\"C\",\"+\",\"C\",\"D\",\"C\",\"19\",\"C\",\"+\",\"C\",\"C\",\"D\",\"-57\",\"+\",\"+\",\"C\",\"-35\"]]",
+      "expected": "71",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 14,
+      "input": "[[\"-44\",\"66\",\"+\",\"C\",\"C\",\"63\",\"21\",\"-60\",\"D\",\"C\",\"C\",\"77\",\"C\",\"C\",\"C\",\"C\",\"23\",\"D\"]]",
+      "expected": "69",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 15,
+      "input": "[[\"39\",\"19\",\"+\",\"C\",\"C\"]]",
+      "expected": "39",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 16,
+      "input": "[[\"49\"]]",
+      "expected": "49",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 17,
+      "input": "[[\"23\",\"-83\",\"94\",\"C\",\"+\",\"-35\",\"+\",\"C\",\"+\",\"D\",\"D\",\"77\",\"C\",\"D\",\"77\",\"-69\",\"C\",\"C\"]]",
+      "expected": "-1580",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 18,
+      "input": "[[\"1\",\"63\",\"+\",\"C\",\"D\"]]",
+      "expected": "190",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 19,
+      "input": "[[\"-9\",\"C\",\"-39\",\"23\",\"C\",\"C\",\"-90\",\"D\",\"D\",\"D\",\"+\",\"52\",\"97\",\"+\",\"C\",\"15\",\"-72\",\"D\",\"-86\",\"+\",\"+\",\"12\",\"C\",\"+\",\"+\",\"C\",\"D\",\"D\",\"C\",\"D\",\"C\"]]",
+      "expected": "-4752",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 20,
+      "input": "[[\"-28\",\"D\",\"-71\",\"D\",\"D\",\"C\",\"C\",\"-94\"]]",
+      "expected": "-249",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 21,
+      "input": "[[\"-40\",\"D\",\"D\",\"-48\",\"+\",\"+\",\"C\",\"C\",\"+\",\"+\",\"37\",\"11\"]]",
+      "expected": "-744",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 22,
+      "input": "[[\"33\",\"-15\",\"+\",\"100\",\"+\",\"8\",\"27\",\"+\",\"C\",\"D\",\"76\",\"-25\",\"-17\",\"+\",\"85\",\"C\",\"C\",\"C\",\"+\"]]",
+      "expected": "445",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 23,
+      "input": "[[\"-15\",\"D\",\"C\",\"D\",\"-79\",\"D\",\"27\",\"+\",\"D\",\"+\",\"-93\",\"+\",\"D\",\"D\",\"D\",\"D\"]]",
+      "expected": "-16200",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 24,
+      "input": "[[\"-31\",\"C\",\"-60\",\"C\",\"-1\",\"-3\",\"D\"]]",
+      "expected": "-10",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 25,
+      "input": "[[\"7\",\"D\",\"D\",\"C\",\"D\",\"D\",\"+\",\"+\",\"D\",\"C\",\"-17\",\"D\"]]",
+      "expected": "278",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 26,
+      "input": "[[\"-70\",\"D\",\"C\",\"95\",\"6\",\"+\",\"C\",\"C\",\"56\",\"C\",\"+\",\"D\"]]",
+      "expected": "100",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 27,
+      "input": "[[\"52\",\"-47\",\"C\",\"C\",\"84\",\"78\",\"C\",\"C\",\"-5\",\"92\",\"D\",\"+\",\"C\",\"C\",\"91\",\"-87\",\"D\",\"+\",\"D\",\"53\",\"D\",\"C\",\"C\",\"D\",\"D\",\"C\",\"+\",\"+\",\"D\",\"C\",\"C\"]]",
+      "expected": "-3476",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 28,
+      "input": "[[\"0\",\"C\",\"-13\",\"D\",\"D\",\"D\",\"+\",\"C\",\"+\",\"-1\",\"-94\",\"+\",\"D\",\"+\",\"-71\",\"C\",\"C\",\"C\",\"+\"]]",
+      "expected": "-730",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 29,
+      "input": "[[\"96\",\"81\",\"+\",\"+\",\"+\",\"-89\",\"D\",\"+\",\"-47\",\"16\",\"+\"]]",
+      "expected": "451",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 30,
+      "input": "[[\"-83\",\"C\",\"-16\",\"D\",\"97\",\"C\",\"C\",\"D\",\"+\",\"C\",\"+\",\"50\",\"+\",\"C\",\"D\",\"+\",\"80\",\"+\",\"C\",\"C\",\"C\",\"C\",\"D\",\"94\",\"+\",\"68\",\"C\",\"-41\",\"C\"]]",
+      "expected": "342",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 31,
+      "input": "[[\"34\",\"C\",\"51\",\"D\",\"D\",\"+\",\"D\",\"-37\",\"C\",\"C\",\"28\",\"+\",\"C\",\"68\",\"2\",\"+\",\"C\",\"10\",\"C\",\"C\",\"+\",\"C\"]]",
+      "expected": "759",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 32,
+      "input": "[[\"-72\",\"D\",\"D\",\"C\"]]",
+      "expected": "-216",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 33,
+      "input": "[[\"2\",\"D\"]]",
+      "expected": "6",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 34,
+      "input": "[[\"8\",\"91\",\"-38\",\"62\",\"D\",\"D\",\"C\",\"C\",\"+\",\"D\",\"D\"]]",
+      "expected": "291",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 35,
+      "input": "[[\"-44\",\"C\",\"-51\",\"D\",\"+\",\"D\",\"+\",\"33\",\"+\",\"+\",\"+\",\"C\",\"-38\",\"D\",\"+\",\"25\",\"+\",\"C\",\"C\",\"D\",\"+\",\"+\",\"+\"]]",
+      "expected": "-4137",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 36,
+      "input": "[[\"-46\",\"D\",\"+\",\"C\",\"D\",\"-14\",\"D\",\"D\",\"-31\",\"+\",\"C\",\"C\",\"D\",\"68\"]]",
+      "expected": "-464",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 37,
+      "input": "[[\"-27\",\"49\",\"D\",\"D\",\"+\",\"+\",\"+\",\"-8\",\"81\",\"46\",\"+\",\"C\",\"+\",\"D\",\"C\",\"1\",\"+\",\"30\",\"+\",\"+\",\"+\"]]",
+      "expected": "2981",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 38,
+      "input": "[[\"0\",\"C\",\"-40\",\"D\",\"+\",\"+\",\"D\"]]",
+      "expected": "-840",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 39,
+      "input": "[[\"25\",\"D\",\"C\",\"-50\",\"D\",\"D\",\"D\",\"D\",\"+\",\"C\",\"+\",\"C\",\"C\",\"+\",\"C\",\"88\",\"D\",\"-9\",\"D\",\"-77\",\"D\",\"+\"]]",
+      "expected": "-950",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 40,
+      "input": "[[\"44\"]]",
+      "expected": "44",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 41,
+      "input": "[[\"89\",\"-24\",\"D\",\"C\",\"-5\",\"C\",\"D\",\"C\",\"C\",\"C\",\"78\",\"13\",\"C\",\"-65\",\"D\",\"-38\",\"D\",\"77\",\"-60\",\"+\",\"C\",\"26\",\"C\",\"+\"]]",
+      "expected": "-197",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 42,
+      "input": "[[\"-74\",\"D\",\"C\",\"D\",\"+\",\"C\",\"+\",\"-9\",\"+\",\"C\",\"71\",\"D\",\"D\",\"D\",\"C\",\"C\",\"D\",\"C\",\"C\",\"C\",\"D\",\"0\",\"D\",\"C\",\"D\",\"+\"]]",
+      "expected": "-471",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 43,
+      "input": "[[\"43\",\"D\",\"+\",\"+\",\"D\",\"D\",\"35\"]]",
+      "expected": "1798",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 44,
+      "input": "[[\"-86\",\"C\",\"-4\"]]",
+      "expected": "-4",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 45,
+      "input": "[[\"66\",\"C\",\"-90\",\"22\",\"C\",\"D\",\"0\",\"+\",\"C\",\"-89\",\"-25\",\"-66\",\"13\",\"-85\",\"D\",\"+\",\"+\",\"+\",\"+\",\"+\"]]",
+      "expected": "-4942",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 46,
+      "input": "[[\"40\",\"14\",\"+\",\"C\"]]",
+      "expected": "54",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 47,
+      "input": "[[\"-53\",\"-74\",\"+\",\"26\",\"14\",\"C\",\"+\"]]",
+      "expected": "-329",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 48,
+      "input": "[[\"-84\",\"-72\",\"D\",\"+\",\"64\",\"+\",\"+\",\"100\",\"C\",\"D\",\"C\",\"+\",\"D\",\"D\",\"D\",\"C\",\"4\",\"C\",\"C\",\"+\",\"32\",\"C\",\"73\",\"C\",\"C\",\"D\",\"+\",\"44\",\"C\",\"D\",\"D\",\"+\",\"D\",\"C\",\"+\"]]",
+      "expected": "-35492",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 49,
+      "input": "[[\"40\",\"C\",\"-92\",\"35\",\"+\",\"D\",\"+\",\"24\",\"+\",\"D\",\"D\",\"C\",\"C\",\"D\",\"D\",\"D\",\"55\",\"+\",\"68\",\"D\",\"+\",\"D\",\"D\",\"D\",\"D\",\"+\",\"D\",\"+\",\"+\",\"+\",\"57\",\"+\",\"C\",\"+\",\"D\"]]",
+      "expected": "213638",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 50,
+      "input": "[[\"-21\",\"D\"]]",
+      "expected": "-63",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 51,
+      "input": "[[\"65\",\"C\",\"53\",\"D\"]]",
+      "expected": "159",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 52,
+      "input": "[[\"-48\"]]",
+      "expected": "-48",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 53,
+      "input": "[[\"92\",\"25\"]]",
+      "expected": "117",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 54,
+      "input": "[[\"-71\",\"C\",\"-98\",\"C\",\"-93\",\"52\"]]",
+      "expected": "-41",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 55,
+      "input": "[[\"-91\",\"D\",\"C\",\"C\",\"-58\",\"-95\",\"D\",\"+\",\"C\",\"C\"]]",
+      "expected": "-153",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 56,
+      "input": "[[\"-97\",\"D\",\"C\",\"C\",\"11\",\"C\",\"-88\",\"-75\",\"+\",\"15\",\"+\",\"+\",\"+\",\"D\",\"D\",\"50\",\"+\",\"-50\",\"C\",\"C\",\"C\",\"C\"]]",
+      "expected": "-1435",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 57,
+      "input": "[[\"31\",\"-73\",\"C\",\"-83\",\"D\",\"+\",\"+\",\"D\"]]",
+      "expected": "-1712",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 58,
+      "input": "[[\"-51\",\"C\",\"-33\",\"D\",\"D\",\"-47\",\"D\",\"D\",\"-96\",\"+\",\"95\",\"D\",\"+\",\"C\",\"C\",\"D\",\"13\",\"C\",\"D\",\"36\",\"C\",\"-73\",\"+\",\"C\",\"D\",\"C\",\"D\",\"D\",\"+\",\"D\",\"+\",\"-85\",\"+\",\"+\",\"+\"]]",
+      "expected": "-9265",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 59,
+      "input": "[[\"1\",\"1\",\"1\",\"1\",\"1\",\"1\",\"1\",\"1\",\"1\",\"1\",\"1\",\"1\",\"1\",\"1\",\"1\",\"1\",\"1\",\"1\",\"1\",\"1\",\"1\",\"1\",\"1\",\"1\",\"1\",\"1\",\"1\",\"1\",\"1\",\"1\",\"1\",\"1\",\"1\",\"1\",\"1\",\"1\",\"1\",\"1\",\"1\",\"1\",\"1\",\"1\",\"1\",\"1\",\"1\",\"1\",\"1\",\"1\",\"1\",\"1\",\"D\",\"D\",\"D\",\"D\",\"D\",\"D\",\"D\",\"D\",\"D\",\"D\",\"+\",\"+\",\"+\",\"+\",\"+\",\"+\",\"+\",\"+\",\"+\",\"+\"]]",
+      "expected": "311856",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 60,
+      "input": "[[\"3\",\"-4\",\"+\",\"D\",\"C\",\"3\",\"-4\",\"+\",\"D\",\"C\",\"3\",\"-4\",\"+\",\"D\",\"C\",\"3\",\"-4\",\"+\",\"D\",\"C\",\"3\",\"-4\",\"+\",\"D\",\"C\",\"3\",\"-4\",\"+\",\"D\",\"C\",\"3\",\"-4\",\"+\",\"D\",\"C\",\"3\",\"-4\",\"+\",\"D\",\"C\",\"3\",\"-4\",\"+\",\"D\",\"C\",\"3\",\"-4\",\"+\",\"D\",\"C\",\"3\",\"-4\",\"+\",\"D\",\"C\",\"3\",\"-4\",\"+\",\"D\",\"C\",\"3\",\"-4\",\"+\",\"D\",\"C\",\"3\",\"-4\",\"+\",\"D\",\"C\",\"3\",\"-4\",\"+\",\"D\",\"C\"]]",
+      "expected": "-30",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    }
+  ]
+}

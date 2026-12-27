@@ -1,0 +1,452 @@
+{
+  "slug": "distinct-subsequences",
+  "title": "Distinct Subsequences",
+  "difficulty": "hard",
+  "topics": ["strings", "dp"],
+  "category": "2-D DP",
+  "tracks": ["pairprep-150"],
+  "roadmapOrder": 117,
+  "source": "pairprep-curated",
+  "license": "MIT",
+  "statementMd": "Given strings `s` and `t`, return the number of distinct subsequences of `s` that equal `t`.",
+  "constraintsMd": "- `1 <= s.length, t.length <= 1000`\n- Answer fits in a 32-bit signed integer.",
+  "executionMode": "function",
+  "entrypoint": "numDistinct",
+  "paramMeta": [
+    {
+      "name": "s",
+      "type": "string"
+    },
+    {
+      "name": "t",
+      "type": "string"
+    }
+  ],
+  "returnType": "int",
+  "compareMode": "exact",
+  "samples": [
+    {
+      "input": "[\"rabbbit\",\"rabbit\"]",
+      "expected": "3",
+      "explanation": "3 ways to choose two 'b's."
+    },
+    {
+      "input": "[\"babgbag\",\"bag\"]",
+      "expected": "5",
+      "explanation": "5 distinct subsequences equal 'bag'."
+    }
+  ],
+  "starterCode": {
+    "python": "class Solution:\n    def numDistinct(self, s: str, t: str) -> int:\n        # Write your solution here\n        return 0\n",
+    "cpp": "class Solution {\npublic:\n    int numDistinct(string& s, string& t) {\n        // Write your solution here\n        return 0;\n    }\n};\n",
+    "javascript": "/**\n * @param {string} s\n * @param {string} t\n * @return {number}\n */\nvar numDistinct = function(s, t) {\n  // Write your solution here\n  return 0;\n};\n"
+  },
+  "tests": [
+    {
+      "order": 0,
+      "input": "[\"rabbbit\",\"rabbit\"]",
+      "expected": "3",
+      "isHidden": false,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 1,
+      "input": "[\"babgbag\",\"bag\"]",
+      "expected": "5",
+      "isHidden": false,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 2,
+      "input": "[\"a\",\"a\"]",
+      "expected": "1",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 3,
+      "input": "[\"a\",\"b\"]",
+      "expected": "0",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 4,
+      "input": "[\"ab\",\"abc\"]",
+      "expected": "0",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 5,
+      "input": "[\"aaa\",\"aa\"]",
+      "expected": "3",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 6,
+      "input": "[\"babgbag\",\"bag\"]",
+      "expected": "5",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 7,
+      "input": "[\"caaabbaaab\",\"abcc\"]",
+      "expected": "0",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 8,
+      "input": "[\"cccbbaaaaab\",\"bcbcc\"]",
+      "expected": "0",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 9,
+      "input": "[\"bbbab\",\"aaabb\"]",
+      "expected": "0",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 10,
+      "input": "[\"bbbaaa\",\"aaaba\"]",
+      "expected": "0",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 11,
+      "input": "[\"aabbababababbaaaa\",\"bbaaaa\"]",
+      "expected": "216",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 12,
+      "input": "[\"bbaaaa\",\"aa\"]",
+      "expected": "6",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 13,
+      "input": "[\"baacbbca\",\"acca\"]",
+      "expected": "2",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 14,
+      "input": "[\"bcaaaccacccbaabccb\",\"b\"]",
+      "expected": "4",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 15,
+      "input": "[\"bccccabbbbcaccbbb\",\"ca\"]",
+      "expected": "9",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 16,
+      "input": "[\"acbaaccbabaccc\",\"bacc\"]",
+      "expected": "35",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 17,
+      "input": "[\"babababababbb\",\"abaaaa\"]",
+      "expected": "1",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 18,
+      "input": "[\"bcbbabcbbac\",\"b\"]",
+      "expected": "6",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 19,
+      "input": "[\"aabbaaa\",\"baabba\"]",
+      "expected": "0",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 20,
+      "input": "[\"bccbcbbba\",\"ccca\"]",
+      "expected": "1",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 21,
+      "input": "[\"abaabbbbbbbaaa\",\"aba\"]",
+      "expected": "68",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 22,
+      "input": "[\"bbbaabaaabbbaa\",\"baabba\"]",
+      "expected": "216",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 23,
+      "input": "[\"bbbcbcccacccabcaa\",\"a\"]",
+      "expected": "4",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 24,
+      "input": "[\"cbabbaacacbaabccba\",\"ccbbcb\"]",
+      "expected": "6",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 25,
+      "input": "[\"abccbbbcabaaabb\",\"acabcb\"]",
+      "expected": "0",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 26,
+      "input": "[\"acbcbbba\",\"bc\"]",
+      "expected": "1",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 27,
+      "input": "[\"cccccbbbb\",\"aa\"]",
+      "expected": "0",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 28,
+      "input": "[\"aababaabaabbbb\",\"bababb\"]",
+      "expected": "92",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 29,
+      "input": "[\"aabbabbbbaaba\",\"bbbbbb\"]",
+      "expected": "7",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 30,
+      "input": "[\"abbbbabaaabaaa\",\"aaaa\"]",
+      "expected": "70",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 31,
+      "input": "[\"ccacbcacccaacabab\",\"abbaa\"]",
+      "expected": "0",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 32,
+      "input": "[\"bccbc\",\"caaba\"]",
+      "expected": "0",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 33,
+      "input": "[\"baaa\",\"ab\"]",
+      "expected": "0",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 34,
+      "input": "[\"baabbbaabaaba\",\"bbabbb\"]",
+      "expected": "0",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 35,
+      "input": "[\"ccbaccacaacc\",\"abcabb\"]",
+      "expected": "0",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 36,
+      "input": "[\"ccaacaaabbbaacbb\",\"ba\"]",
+      "expected": "6",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 37,
+      "input": "[\"bbaabaaaababbba\",\"bbbb\"]",
+      "expected": "35",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 38,
+      "input": "[\"aabaaaa\",\"bbabaa\"]",
+      "expected": "0",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 39,
+      "input": "[\"babcaaacaaaba\",\"bbc\"]",
+      "expected": "2",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 40,
+      "input": "[\"abaabaabb\",\"bb\"]",
+      "expected": "6",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 41,
+      "input": "[\"bbabbaaaaabab\",\"aaabbb\"]",
+      "expected": "0",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 42,
+      "input": "[\"aaccc\",\"ba\"]",
+      "expected": "0",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 43,
+      "input": "[\"bacabbabbcacabc\",\"aba\"]",
+      "expected": "24",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 44,
+      "input": "[\"abbbbaaaaabbb\",\"babbaa\"]",
+      "expected": "0",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 45,
+      "input": "[\"accccbcbcbb\",\"aaabc\"]",
+      "expected": "0",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 46,
+      "input": "[\"abaabbbbaaabaaabab\",\"aab\"]",
+      "expected": "108",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 47,
+      "input": "[\"acaaaacac\",\"c\"]",
+      "expected": "3",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 48,
+      "input": "[\"abbbb\",\"bcb\"]",
+      "expected": "0",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 49,
+      "input": "[\"bab\",\"abb\"]",
+      "expected": "0",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 50,
+      "input": "[\"cbbacbbcbcbbcaa\",\"aabab\"]",
+      "expected": "0",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 51,
+      "input": "[\"aabbbaa\",\"bbb\"]",
+      "expected": "1",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 52,
+      "input": "[\"cbbbacbb\",\"a\"]",
+      "expected": "1",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 53,
+      "input": "[\"cbbbcb\",\"cbc\"]",
+      "expected": "3",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 54,
+      "input": "[\"cacbbbbcab\",\"abbac\"]",
+      "expected": "0",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 55,
+      "input": "[\"baaabbb\",\"baabbb\"]",
+      "expected": "3",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 56,
+      "input": "[\"abbaaabbabb\",\"aba\"]",
+      "expected": "16",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 57,
+      "input": "[\"bab\",\"bb\"]",
+      "expected": "1",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    }
+  ]
+}

@@ -344,6 +344,7 @@ test.describe("T21 3-Column Problem Hub, Streak Calendar, PB-4, INT-5 UI & Mobil
       // Return to /problems & launch Interview room with custom PB-4 problem
       await hostPage.getByTestId("nav-problems").click();
       await hostPage.waitForURL(/\/problems/);
+      await hostPage.getByTestId("track-pill-custom").click();
       await hostPage.getByTestId(`launch-interview-${createdProbBody.slug}`).click();
       await expect(hostPage.getByTestId("create-room-submit")).toBeVisible();
       await hostPage.getByTestId("create-room-submit").click();

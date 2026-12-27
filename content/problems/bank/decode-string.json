@@ -1,0 +1,474 @@
+{
+  "slug": "decode-string",
+  "title": "Decode String",
+  "difficulty": "medium",
+  "topics": ["strings", "stack"],
+  "category": "Stack",
+  "tracks": ["pairprep-150"],
+  "roadmapOrder": 25,
+  "source": "pairprep-curated",
+  "license": "MIT",
+  "statementMd": "Given an encoded string following the rule `k[encoded_string]` (where `encoded_string` repeats `k` times, and brackets may be nested), return the decoded string.",
+  "constraintsMd": "- `1 <= s.length <= 30`\n- Input is always well-formed with positive integer repeat counts.\n- Decoded length stays well within `10^4` characters.",
+  "executionMode": "function",
+  "entrypoint": "decodeString",
+  "paramMeta": [
+    {
+      "name": "s",
+      "type": "string"
+    }
+  ],
+  "returnType": "string",
+  "compareMode": "exact",
+  "samples": [
+    {
+      "input": "[\"3[a]2[bc]\"]",
+      "expected": "\"aaabcbc\"",
+      "explanation": "\"aaa\" + \"bcbc\" = \"aaabcbc\"."
+    },
+    {
+      "input": "[\"3[a2[c]]\"]",
+      "expected": "\"accaccacc\"",
+      "explanation": "\"a2[c]\" decodes to \"acc\", repeated 3 times."
+    },
+    {
+      "input": "[\"2[abc]3[cd]ef\"]",
+      "expected": "\"abcabccdcdcdef\"",
+      "explanation": "Decodes to \"abcabccdcdcdef\"."
+    }
+  ],
+  "starterCode": {
+    "python": "class Solution:\n    def decodeString(self, s: str) -> str:\n        # Write your solution here\n        return \"\"\n",
+    "cpp": "class Solution {\npublic:\n    string decodeString(string& s) {\n        // Write your solution here\n        return \"\";\n    }\n};\n",
+    "javascript": "/**\n * @param {string} s\n * @return {string}\n */\nvar decodeString = function(s) {\n  // Write your solution here\n  return \"\";\n};\n"
+  },
+  "tests": [
+    {
+      "order": 0,
+      "input": "[\"3[a]2[bc]\"]",
+      "expected": "\"aaabcbc\"",
+      "isHidden": false,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 1,
+      "input": "[\"3[a2[c]]\"]",
+      "expected": "\"accaccacc\"",
+      "isHidden": false,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 2,
+      "input": "[\"2[abc]3[cd]ef\"]",
+      "expected": "\"abcabccdcdcdef\"",
+      "isHidden": false,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 3,
+      "input": "[\"abc\"]",
+      "expected": "\"abc\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 4,
+      "input": "[\"1[a]\"]",
+      "expected": "\"a\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 5,
+      "input": "[\"10[a]\"]",
+      "expected": "\"aaaaaaaaaa\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 6,
+      "input": "[\"2[ab3[cd]]\"]",
+      "expected": "\"abcdcdcdabcdcdcd\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 7,
+      "input": "[\"3[a2[b]]ef\"]",
+      "expected": "\"abbabbabbef\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 8,
+      "input": "[\"2[2[2[a]]]\"]",
+      "expected": "\"aaaaaaaa\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 9,
+      "input": "[\"12[x]\"]",
+      "expected": "\"xxxxxxxxxxxx\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 10,
+      "input": "[\"1[2[3[z]]]\"]",
+      "expected": "\"zzzzzz\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 11,
+      "input": "[\"ab2[c]de3[f]\"]",
+      "expected": "\"abccdefff\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 12,
+      "input": "[\"add\"]",
+      "expected": "\"add\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 13,
+      "input": "[\"y\"]",
+      "expected": "\"y\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 14,
+      "input": "[\"be\"]",
+      "expected": "\"be\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 15,
+      "input": "[\"3[3[xy2[ebe]]y]\"]",
+      "expected": "\"xyebeebexyebeebexyebeebeyxyebeebexyebeebexyebeebeyxyebeebexyebeebexyebeebey\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 16,
+      "input": "[\"b\"]",
+      "expected": "\"b\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 17,
+      "input": "[\"3[3[b]3[dee]]\"]",
+      "expected": "\"bbbdeedeedeebbbdeedeedeebbbdeedeedee\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 18,
+      "input": "[\"yx\"]",
+      "expected": "\"yx\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 19,
+      "input": "[\"1[z2[yy]]\"]",
+      "expected": "\"zyyyy\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 20,
+      "input": "[\"dcd\"]",
+      "expected": "\"dcd\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 21,
+      "input": "[\"zy3[daa]\"]",
+      "expected": "\"zydaadaadaa\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 22,
+      "input": "[\"ac\"]",
+      "expected": "\"ac\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 23,
+      "input": "[\"xyzz\"]",
+      "expected": "\"xyzz\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 24,
+      "input": "[\"1[cae]\"]",
+      "expected": "\"cae\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 25,
+      "input": "[\"2[2[b]2[bdd]]2[cdd]\"]",
+      "expected": "\"bbbddbddbbbddbddcddcdd\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 26,
+      "input": "[\"2[ee]\"]",
+      "expected": "\"eeee\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 27,
+      "input": "[\"3[ee]\"]",
+      "expected": "\"eeeeee\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 28,
+      "input": "[\"zyy\"]",
+      "expected": "\"zyy\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 29,
+      "input": "[\"2[2[1[bec]]yx]xy\"]",
+      "expected": "\"becbecyxbecbecyxxy\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 30,
+      "input": "[\"bab\"]",
+      "expected": "\"bab\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 31,
+      "input": "[\"d\"]",
+      "expected": "\"d\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 32,
+      "input": "[\"3[yx]\"]",
+      "expected": "\"yxyxyx\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 33,
+      "input": "[\"x\"]",
+      "expected": "\"x\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 34,
+      "input": "[\"1[a]1[ac]\"]",
+      "expected": "\"aac\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 35,
+      "input": "[\"1[aa]\"]",
+      "expected": "\"aa\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 36,
+      "input": "[\"ca\"]",
+      "expected": "\"ca\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 37,
+      "input": "[\"ac\"]",
+      "expected": "\"ac\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 38,
+      "input": "[\"x2[e]\"]",
+      "expected": "\"xee\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 39,
+      "input": "[\"bee\"]",
+      "expected": "\"bee\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 40,
+      "input": "[\"xyy\"]",
+      "expected": "\"xyy\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 41,
+      "input": "[\"2[2[c]]\"]",
+      "expected": "\"cccc\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 42,
+      "input": "[\"2[2[3[ae]]2[3[d]3[e]]]x\"]",
+      "expected": "\"aeaeaeaeaeaedddeeedddeeeaeaeaeaeaeaedddeeedddeeex\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 43,
+      "input": "[\"1[b]1[cea]\"]",
+      "expected": "\"bcea\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 44,
+      "input": "[\"yy3[3[adb]xy]\"]",
+      "expected": "\"yyadbadbadbxyadbadbadbxyadbadbadbxy\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 45,
+      "input": "[\"bde\"]",
+      "expected": "\"bde\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 46,
+      "input": "[\"bb\"]",
+      "expected": "\"bb\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 47,
+      "input": "[\"zyz\"]",
+      "expected": "\"zyz\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 48,
+      "input": "[\"ea\"]",
+      "expected": "\"ea\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 49,
+      "input": "[\"yx2[eb]\"]",
+      "expected": "\"yxebeb\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 50,
+      "input": "[\"1[ac]\"]",
+      "expected": "\"ac\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 51,
+      "input": "[\"2[y]\"]",
+      "expected": "\"yy\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 52,
+      "input": "[\"x\"]",
+      "expected": "\"x\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 53,
+      "input": "[\"2[bec]2[z]\"]",
+      "expected": "\"becbeczz\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 54,
+      "input": "[\"bec\"]",
+      "expected": "\"bec\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 55,
+      "input": "[\"dc\"]",
+      "expected": "\"dc\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 56,
+      "input": "[\"baa\"]",
+      "expected": "\"baa\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 57,
+      "input": "[\"zz\"]",
+      "expected": "\"zz\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 58,
+      "input": "[\"x\"]",
+      "expected": "\"x\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 59,
+      "input": "[\"2[2[2[2[ab]]]]\"]",
+      "expected": "\"abababababababababababababababab\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 60,
+      "input": "[\"20[pair]3[prep]\"]",
+      "expected": "\"pairpairpairpairpairpairpairpairpairpairpairpairpairpairpairpairpairpairpairpairprepprepprep\"",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    }
+  ]
+}

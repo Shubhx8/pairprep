@@ -1,0 +1,448 @@
+{
+  "slug": "reverse-bits",
+  "title": "Reverse Bits",
+  "difficulty": "easy",
+  "topics": ["bit-manipulation"],
+  "category": "Bit Manipulation",
+  "tracks": ["pairprep-150", "blind-75"],
+  "roadmapOrder": 146,
+  "source": "pairprep-curated",
+  "license": "MIT",
+  "statementMd": "Given an unsigned 32-bit integer `n` (`0 <= n <= 2^32 - 1`), reverse all 32 of its bits and return the resulting unsigned 32-bit integer value.",
+  "constraintsMd": "- `0 <= n <= 4294967295`",
+  "executionMode": "function",
+  "entrypoint": "reverseBits",
+  "paramMeta": [
+    {
+      "name": "n",
+      "type": "long"
+    }
+  ],
+  "returnType": "long",
+  "compareMode": "exact",
+  "samples": [
+    {
+      "input": "[43261596]",
+      "expected": "964176192",
+      "explanation": "Reversing 32-bit binary yields 964176192."
+    },
+    {
+      "input": "[4294967293]",
+      "expected": "3221225471",
+      "explanation": "Reversing 32-bit binary yields 3221225471."
+    }
+  ],
+  "starterCode": {
+    "python": "class Solution:\n    def reverseBits(self, n: int) -> int:\n        # Write your solution here\n        return 0\n",
+    "cpp": "class Solution {\npublic:\n    long long reverseBits(long long n) {\n        // Write your solution here\n        return 0;\n    }\n};\n",
+    "javascript": "/**\n * @param {number} n\n * @return {number}\n */\nvar reverseBits = function(n) {\n  // Write your solution here\n  return 0;\n};\n"
+  },
+  "tests": [
+    {
+      "order": 0,
+      "input": "[43261596]",
+      "expected": "964176192",
+      "isHidden": false,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 1,
+      "input": "[4294967293]",
+      "expected": "3221225471",
+      "isHidden": false,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 2,
+      "input": "[0]",
+      "expected": "0",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 3,
+      "input": "[1]",
+      "expected": "2147483648",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 4,
+      "input": "[2]",
+      "expected": "1073741824",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 5,
+      "input": "[4]",
+      "expected": "536870912",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 6,
+      "input": "[8]",
+      "expected": "268435456",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 7,
+      "input": "[255]",
+      "expected": "4278190080",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 8,
+      "input": "[65535]",
+      "expected": "4294901760",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 9,
+      "input": "[2147483647]",
+      "expected": "4294967294",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 10,
+      "input": "[4294967294]",
+      "expected": "2147483647",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 11,
+      "input": "[4294967295]",
+      "expected": "4294967295",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 12,
+      "input": "[1431655765]",
+      "expected": "2863311530",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 13,
+      "input": "[2863311530]",
+      "expected": "1431655765",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 14,
+      "input": "[1291347476]",
+      "expected": "677781298",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 15,
+      "input": "[1752791531]",
+      "expected": "3617496598",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 16,
+      "input": "[1873878511]",
+      "expected": "4156067318",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 17,
+      "input": "[4022273814]",
+      "expected": "1759575543",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 18,
+      "input": "[2298576246]",
+      "expected": "1857978513",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 19,
+      "input": "[2858104952]",
+      "expected": "505207381",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 20,
+      "input": "[1065473704]",
+      "expected": "359367164",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 21,
+      "input": "[4147827132]",
+      "expected": "1032543471",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 22,
+      "input": "[2358698354]",
+      "expected": "1317497137",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 23,
+      "input": "[1075968127]",
+      "expected": "4263478274",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 24,
+      "input": "[675761456]",
+      "expected": "213049876",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 25,
+      "input": "[2341352304]",
+      "expected": "248279505",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 26,
+      "input": "[4132277961]",
+      "expected": "2473701999",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 27,
+      "input": "[1785445779]",
+      "expected": "3384661590",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 28,
+      "input": "[3245632551]",
+      "expected": "3828756099",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 29,
+      "input": "[1138647488]",
+      "expected": "59145154",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 30,
+      "input": "[3203421763]",
+      "expected": "3261730685",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 31,
+      "input": "[2400102208]",
+      "expected": "48591089",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 32,
+      "input": "[1960367224]",
+      "expected": "506141486",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 33,
+      "input": "[1225462191]",
+      "expected": "4119384210",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 34,
+      "input": "[591378364]",
+      "expected": "1039006916",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 35,
+      "input": "[3183541953]",
+      "expected": "2206139325",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 36,
+      "input": "[753125484]",
+      "expected": "907265844",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 37,
+      "input": "[1140369487]",
+      "expected": "4061470658",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 38,
+      "input": "[3800503465]",
+      "expected": "2502484295",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 39,
+      "input": "[1698428484]",
+      "expected": "577756326",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 40,
+      "input": "[890497667]",
+      "expected": "3243755692",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 41,
+      "input": "[3037119667]",
+      "expected": "3441647789",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 42,
+      "input": "[1111877338]",
+      "expected": "1533518402",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 43,
+      "input": "[1599195218]",
+      "expected": "1242794746",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 44,
+      "input": "[1559475190]",
+      "expected": "1875758906",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 45,
+      "input": "[1711723]",
+      "expected": "3598211072",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 46,
+      "input": "[1216505307]",
+      "expected": "3685105938",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 47,
+      "input": "[3984435487]",
+      "expected": "4170563255",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 48,
+      "input": "[145193160]",
+      "expected": "320791824",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 49,
+      "input": "[432801018]",
+      "expected": "1595945880",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 50,
+      "input": "[2855440846]",
+      "expected": "1938377813",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 51,
+      "input": "[510161777]",
+      "expected": "2395870840",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 52,
+      "input": "[4112135688]",
+      "expected": "275536047",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 53,
+      "input": "[408123723]",
+      "expected": "3533621784",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 54,
+      "input": "[2866871567]",
+      "expected": "4039051093",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 55,
+      "input": "[3883578549]",
+      "expected": "2905431783",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 56,
+      "input": "[3163309403]",
+      "expected": "3668062525",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 57,
+      "input": "[4220929309]",
+      "expected": "3097651679",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    }
+  ]
+}

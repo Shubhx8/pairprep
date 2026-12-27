@@ -1,0 +1,11 @@
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+var findMin = function (nums) {
+  let l = 0,
+    r = nums.length - 1;
+  while (l < r) {
+    const m = l + ((r - l) >> 1);
+    if (nums[m] > nums[r]) l = m + 1;
+    else r = m;
+  }
+  return nums[l];
+};

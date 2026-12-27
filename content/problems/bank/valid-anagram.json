@@ -1,0 +1,473 @@
+{
+  "slug": "valid-anagram",
+  "title": "Valid Anagram",
+  "difficulty": "easy",
+  "topics": ["strings", "hash-map"],
+  "category": "Arrays & Hashing",
+  "tracks": ["pairprep-150", "blind-75"],
+  "roadmapOrder": 2,
+  "source": "pairprep-curated",
+  "license": "MIT",
+  "statementMd": "Given two lowercase English strings `s` and `t`, return `true` if `t` is an anagram of `s` (contains the exact same characters with identical frequencies), and `false` otherwise.",
+  "constraintsMd": "- `0 <= s.length, t.length <= 5 * 10^4`\n- `s` and `t` consist of lowercase English letters.",
+  "executionMode": "function",
+  "entrypoint": "isAnagram",
+  "paramMeta": [
+    {
+      "name": "s",
+      "type": "string"
+    },
+    {
+      "name": "t",
+      "type": "string"
+    }
+  ],
+  "returnType": "bool",
+  "compareMode": "exact",
+  "samples": [
+    {
+      "input": "[\"anagram\",\"nagaram\"]",
+      "expected": "true",
+      "explanation": "Both strings share the same character counts."
+    },
+    {
+      "input": "[\"rat\",\"car\"]",
+      "expected": "false",
+      "explanation": "'t' and 'c' differ in frequency."
+    }
+  ],
+  "starterCode": {
+    "python": "class Solution:\n    def isAnagram(self, s: str, t: str) -> bool:\n        # Write your solution here\n        return False\n",
+    "cpp": "class Solution {\npublic:\n    bool isAnagram(string& s, string& t) {\n        // Write your solution here\n        return false;\n    }\n};\n",
+    "javascript": "/**\n * @param {string} s\n * @param {string} t\n * @return {boolean}\n */\nvar isAnagram = function(s, t) {\n  // Write your solution here\n  return false;\n};\n"
+  },
+  "tests": [
+    {
+      "order": 0,
+      "input": "[\"anagram\",\"nagaram\"]",
+      "expected": "true",
+      "isHidden": false,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 1,
+      "input": "[\"rat\",\"car\"]",
+      "expected": "false",
+      "isHidden": false,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 2,
+      "input": "[\"\",\"\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 3,
+      "input": "[\"a\",\"a\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 4,
+      "input": "[\"a\",\"b\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 5,
+      "input": "[\"ab\",\"ba\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 6,
+      "input": "[\"ab\",\"a\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 7,
+      "input": "[\"aabb\",\"abab\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 8,
+      "input": "[\"aa\",\"bb\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 9,
+      "input": "[\"abc\",\"abcd\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 10,
+      "input": "[\"zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz\",\"zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 11,
+      "input": "[\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab\",\"baaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 12,
+      "input": "[\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaac\",\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaad\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 13,
+      "input": "[\"abcdefghijklmnopqrstuvwxyz\",\"zyxwvutsrqponmlkjihgfedcba\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 14,
+      "input": "[\"ssvhrsxwcgebrgpdteppjfeffpnpzbflzc\",\"cfrzgfvnehfpdepzppbxfpgsjwcrselsbt\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 15,
+      "input": "[\"m\",\"m\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 16,
+      "input": "[\"qnyfigo\",\"oyqgnif\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 17,
+      "input": "[\"vzmyajfteqtxmbwtltcvfgzrvjz\",\"fjveqbwctytrvzmztatgflxmzjv\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 18,
+      "input": "[\"pbzcllskcbczomjhizgfrge\",\"fozbckjglsmzprhzlcgcbei\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 19,
+      "input": "[\"bajlghykzfcvjcjrielaxhhwbqaj\",\"rvhhbweyikzagafbchajqlcjjjlx\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 20,
+      "input": "[\"cqzfqsjg\",\"qzsqcfgj\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 21,
+      "input": "[\"cygvutxwibx\",\"uwxvybixctg\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 22,
+      "input": "[\"gegpcxmenfmqtkzqcydqaneruovvvfvxiqs\",\"vtginvysdprvkuqomvfcgqaceqexxznmqef\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 23,
+      "input": "[\"hkjfb\",\"jkhfb\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 24,
+      "input": "[\"zabdw\",\"badwz\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 25,
+      "input": "[\"ubuzybweurdpnuiyzdy\",\"buziwypuubznreudydy\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 26,
+      "input": "[\"gzzbfopkrrjdzoi\",\"zkrgzrzjidbpofo\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 27,
+      "input": "[\"hdnytqwysqpfuzkihyqba\",\"dyqpiqabuthynqksyhzwf\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 28,
+      "input": "[\"wesrxafpchaliyizwpc\",\"awwipecalfhcxrsyizp\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 29,
+      "input": "[\"lmqozdainpklwtsp\",\"lasotinzmpklqpwd\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 30,
+      "input": "[\"jqdrbpbhlktxhyoii\",\"biydrqkbihjhlxpot\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 31,
+      "input": "[\"umpkpqyytwxqmcwdacdhphkzgbaxzhbhu\",\"hamqxhpkuxwagyycbkdzuhpmqpwbdzthc\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 32,
+      "input": "[\"rgzjnuhfcnhtptuepolkyjrfuxiliupqi\",\"lckfnpuuifqlnjihrtrjuzyxgtheouppi\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 33,
+      "input": "[\"qlpxzygvtffeblbqlkl\",\"lllqvyqbgbtkpffezlx\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 34,
+      "input": "[\"xmzqqstnogowoxxddsfowxl\",\"tqzfwnxdxlxwsgdooxqoosm\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 35,
+      "input": "[\"hcwdl\",\"lhwdc\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 36,
+      "input": "[\"krwwkxn\",\"kwwxnkr\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 37,
+      "input": "[\"wfynuaruzwhjjlxdythvdtmmalihegcrx\",\"fvlhairmahmcrwuxjhdygduzlxnttjywe\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 38,
+      "input": "[\"k\",\"k\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 39,
+      "input": "[\"irthlgmrydkkqsalvzur\",\"irthlgmrydkkqoalvzur\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 40,
+      "input": "[\"kkajwjovuwedkmrm\",\"kkajwjovuoedkmrm\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 41,
+      "input": "[\"eoapdcqcabllhlyafeqxd\",\"eoapdcqcabllalyafeqxd\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 42,
+      "input": "[\"ogydwbikhdhhqj\",\"ogydwbikhahhqj\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 43,
+      "input": "[\"nwwczbejzrkmbofnkw\",\"nwwczbejzrkmbofncw\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 44,
+      "input": "[\"qtxoqqdwkeazdhozjpx\",\"qtxoqqdwkeazdhozhpx\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 45,
+      "input": "[\"qlxlyipzzzvzhslvhwympbphfkqny\",\"qlxxyipzzzvzhslvhwympbphfkqny\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 46,
+      "input": "[\"cnfari\",\"cnfarh\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 47,
+      "input": "[\"vbcxiedgphcguxtpxrckbloqqpw\",\"vbcxiedgphcguxtpxrckbwoqqpw\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 48,
+      "input": "[\"nrcpivl\",\"nrcpibl\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 49,
+      "input": "[\"xdmabtoxfgrta\",\"xdmpbtoxfgrta\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 50,
+      "input": "[\"ivbhrnkaoyqyclcnlkrefqqxzmrtjkp\",\"ivbhrnkaoyqyclcnlkrefcqxzmrtjkp\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 51,
+      "input": "[\"xd\",\"xf\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 52,
+      "input": "[\"tyjehipxvtdkbyyxomvpfjdcmybld\",\"tyjehipxvtdkbyyxomvpfjdcoybld\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 53,
+      "input": "[\"usrndyzmaru\",\"usrntyzmaru\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 54,
+      "input": "[\"hiphpisbsi\",\"hipopisbsi\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 55,
+      "input": "[\"crzrxbqzkgidryhljtqbzzfvamto\",\"crzrxbqzkgidryhljtqbzzsvamto\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 56,
+      "input": "[\"amvgzhdywjokhjhlonp\",\"amvgzhdywjokfjhlonp\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 57,
+      "input": "[\"bprfxmydpkdotkhinigfcamk\",\"bprfxmydpkhotkhinigfcamk\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 58,
+      "input": "[\"yjnzhvdhkwetcwwpikfnqkjhjza\",\"yjnzhvdhkeetcwwpikfnqkjhjza\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 59,
+      "input": "[\"qlduqfwlsiistskvuamydcuhtsftuxbpqssrjhdcnfnvdhsmgawjldqvxtwupbkysuzwqytnbngopgqwlnvykjdmlfmpestdogijsckvsbmswqhdfwzshjmubengmphnfipoidmxznssooauiyxnoqgeftfwcctxddxujnxrmevqxvqaieolxshnamyvkhmjfoenmjcb\",\"hzqzpurhxkrbsluvwexljchqlcpahubsllzpgjnkugxhoygoahuidlnezmofeymcmihgihbecmezeosoibncmlaqppwyjmfnwrwezcgbayfrdyyuvpodejohdexuhpmolyewvnkrgtxnrzpmlwnvcagfvhqpenlczdaborplszededynuyrnxumwaroibezenisnvuuk\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 60,
+      "input": "[\"jmbfoznnlzutuzpnvmrglqeaitcksfdgljlrgwwiawdvutykydmtmhzyckawvcxywjetcrssghitudavhchvcspdegmnrfpgaolecuobogllrwfdcnkekhijahgrygcsvgpbwvmmsxheyhbkcfuduvkvxpyqkpybxlzzammnenybscmunkjnukbwwankkabjegjgxemgtlbvzxlzpevhizzojvzjojaerydfxoqzokisyrbjhmomnqzhextfrzkyavktjixemeiwiypxjmkhpoiwrbporaghlkahibctfwzb\",\"bvlzotpdtmwhsywsawrgxcndlhkogjmtavkvvagscjliwbiabgyrieoxcurxxmjymyzvyizmeevlyqgtclzokucbvzfbveehftznhygwrleprzkdznetikpuwxpdaktxzauyojhpyvjuhuhqkyfbgtcjonmeomjlwhlaccyhnusdkkgjpjdaeosdyniawzwgjdirnzphplouzgfbmirzxkkqvcoakngatezkwkrobcmiwhjaylmqbresgulbcsffetnkhsnbwvckhmvexkpmaifrgeirmjnbjmvxbfmpzxgh\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    }
+  ]
+}

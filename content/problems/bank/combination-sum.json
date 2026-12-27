@@ -1,0 +1,464 @@
+{
+  "slug": "combination-sum",
+  "title": "Combination Sum",
+  "difficulty": "medium",
+  "topics": ["arrays", "backtracking"],
+  "category": "Backtracking",
+  "tracks": ["pairprep-150", "blind-75"],
+  "roadmapOrder": 76,
+  "source": "pairprep-curated",
+  "license": "MIT",
+  "statementMd": "Given an array of **distinct** positive integers `candidates` and a `target`, return all unique combinations whose values sum to `target`. Each candidate may be chosen any number of times.",
+  "constraintsMd": "- `1 <= candidates.length <= 30`\n- `2 <= candidates[i] <= 40`\n- `1 <= target <= 40`",
+  "executionMode": "function",
+  "entrypoint": "combinationSum",
+  "paramMeta": [
+    {
+      "name": "candidates",
+      "type": "int[]"
+    },
+    {
+      "name": "target",
+      "type": "int"
+    }
+  ],
+  "returnType": "int[][]",
+  "compareMode": "unordered_nested_array",
+  "samples": [
+    {
+      "input": "[[2,3,6,7],7]",
+      "expected": "[[2,2,3],[7]]",
+      "explanation": "Valid combinations are [2,2,3] and [7]."
+    },
+    {
+      "input": "[[2,3,5],8]",
+      "expected": "[[2,2,2,2],[2,3,3],[3,5]]",
+      "explanation": "Valid combinations are [2,2,2,2], [2,3,3], and [3,5]."
+    },
+    {
+      "input": "[[2],1]",
+      "expected": "[]",
+      "explanation": "No combination sums to 1."
+    }
+  ],
+  "starterCode": {
+    "python": "class Solution:\n    def combinationSum(self, candidates: List[int], target: int) -> List[List[int]]:\n        # Write your solution here\n        return []\n",
+    "cpp": "class Solution {\npublic:\n    vector<vector<int>> combinationSum(vector<int>& candidates, int target) {\n        // Write your solution here\n        return {};\n    }\n};\n",
+    "javascript": "/**\n * @param {number[]} candidates\n * @param {number} target\n * @return {number[][]}\n */\nvar combinationSum = function(candidates, target) {\n  // Write your solution here\n  return [];\n};\n"
+  },
+  "tests": [
+    {
+      "order": 0,
+      "input": "[[2,3,6,7],7]",
+      "expected": "[[2,2,3],[7]]",
+      "isHidden": false,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 1,
+      "input": "[[2,3,5],8]",
+      "expected": "[[2,2,2,2],[2,3,3],[3,5]]",
+      "isHidden": false,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 2,
+      "input": "[[2],1]",
+      "expected": "[]",
+      "isHidden": false,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 3,
+      "input": "[[2],1]",
+      "expected": "[]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 4,
+      "input": "[[2],2]",
+      "expected": "[[2]]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 5,
+      "input": "[[2],4]",
+      "expected": "[[2,2]]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 6,
+      "input": "[[2,3,5],1]",
+      "expected": "[]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 7,
+      "input": "[[3,5,7],14]",
+      "expected": "[[3,3,3,5],[7,7]]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 8,
+      "input": "[[7],18]",
+      "expected": "[]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 9,
+      "input": "[[5,7,13],13]",
+      "expected": "[[13]]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 10,
+      "input": "[[3,6,12],7]",
+      "expected": "[]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 11,
+      "input": "[[10],17]",
+      "expected": "[]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 12,
+      "input": "[[5,6,12],14]",
+      "expected": "[]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 13,
+      "input": "[[2,3,4,8],12]",
+      "expected": "[[2,2,2,2,2,2],[2,2,2,2,4],[2,2,2,3,3],[2,2,4,4],[2,2,8],[2,3,3,4],[3,3,3,3],[4,4,4],[4,8]]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 14,
+      "input": "[[4,6,10,11],3]",
+      "expected": "[]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 15,
+      "input": "[[2,4,6,10,13,15],6]",
+      "expected": "[[2,2,2],[2,4],[6]]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 16,
+      "input": "[[4,11],14]",
+      "expected": "[]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 17,
+      "input": "[[5,10,11,13],18]",
+      "expected": "[[5,13]]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 18,
+      "input": "[[5,9],16]",
+      "expected": "[]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 19,
+      "input": "[[7,9,11],4]",
+      "expected": "[]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 20,
+      "input": "[[6,15],2]",
+      "expected": "[]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 21,
+      "input": "[[3,5,6,9,12],6]",
+      "expected": "[[3,3],[6]]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 22,
+      "input": "[[2,5,6,7,8,11],3]",
+      "expected": "[]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 23,
+      "input": "[[2,3,6,7,11,12],9]",
+      "expected": "[[2,2,2,3],[2,7],[3,3,3],[3,6]]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 24,
+      "input": "[[3,6,11],6]",
+      "expected": "[[3,3],[6]]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 25,
+      "input": "[[2,4,9,10,11,14],6]",
+      "expected": "[[2,2,2],[2,4]]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 26,
+      "input": "[[2,4,6,12],14]",
+      "expected": "[[2,2,2,2,2,2,2],[2,2,2,2,2,4],[2,2,2,2,6],[2,2,2,4,4],[2,2,4,6],[2,4,4,4],[2,6,6],[2,12],[4,4,6]]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 27,
+      "input": "[[5,15],2]",
+      "expected": "[]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 28,
+      "input": "[[2,4,8,9,13,14],8]",
+      "expected": "[[2,2,2,2],[2,2,4],[4,4],[8]]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 29,
+      "input": "[[2,3,4,5,8,9],8]",
+      "expected": "[[2,2,2,2],[2,2,4],[2,3,3],[3,5],[4,4],[8]]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 30,
+      "input": "[[3,4,6,7,12,14],7]",
+      "expected": "[[3,4],[7]]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 31,
+      "input": "[[4,6,8,9,15],11]",
+      "expected": "[]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 32,
+      "input": "[[4,5,10,12,13],18]",
+      "expected": "[[4,4,5,5],[4,4,10],[5,13]]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 33,
+      "input": "[[15],3]",
+      "expected": "[]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 34,
+      "input": "[[12,15],17]",
+      "expected": "[]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 35,
+      "input": "[[6,14],2]",
+      "expected": "[]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 36,
+      "input": "[[2,5,7],2]",
+      "expected": "[[2]]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 37,
+      "input": "[[12],18]",
+      "expected": "[]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 38,
+      "input": "[[4,7,11,13],18]",
+      "expected": "[[4,7,7],[7,11]]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 39,
+      "input": "[[6,7,10,13,14],15]",
+      "expected": "[]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 40,
+      "input": "[[2,8,9],15]",
+      "expected": "[[2,2,2,9]]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 41,
+      "input": "[[4,5,9,11,13,15],16]",
+      "expected": "[[4,4,4,4],[5,11]]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 42,
+      "input": "[[7,10,11,13,14,15],4]",
+      "expected": "[]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 43,
+      "input": "[[5,9,10],8]",
+      "expected": "[]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 44,
+      "input": "[[6,8,9,11,14,15],7]",
+      "expected": "[]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 45,
+      "input": "[[2,3,4,6,10,15],5]",
+      "expected": "[[2,3]]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 46,
+      "input": "[[6],18]",
+      "expected": "[[6,6,6]]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 47,
+      "input": "[[10,11],11]",
+      "expected": "[[11]]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 48,
+      "input": "[[3,5,6,11,13],2]",
+      "expected": "[]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 49,
+      "input": "[[3,8,9,10,12,15],9]",
+      "expected": "[[3,3,3],[9]]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 50,
+      "input": "[[5,6,7,15],13]",
+      "expected": "[[6,7]]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 51,
+      "input": "[[2,10,14,15],7]",
+      "expected": "[]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 52,
+      "input": "[[7,8],13]",
+      "expected": "[]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 53,
+      "input": "[[2,4,5,6,9,13],16]",
+      "expected": "[[2,2,2,2,2,2,2,2],[2,2,2,2,2,2,4],[2,2,2,2,2,6],[2,2,2,2,4,4],[2,2,2,4,6],[2,2,2,5,5],[2,2,4,4,4],[2,2,6,6],[2,4,4,6],[2,4,5,5],[2,5,9],[4,4,4,4],[4,6,6],[5,5,6]]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 54,
+      "input": "[[4,5,9,15],8]",
+      "expected": "[[4,4]]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 55,
+      "input": "[[5,9,13],4]",
+      "expected": "[]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 56,
+      "input": "[[2,4,7,9,10,11],5]",
+      "expected": "[]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 57,
+      "input": "[[4],7]",
+      "expected": "[]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 58,
+      "input": "[[3,4,9,12],18]",
+      "expected": "[[3,3,3,3,3,3],[3,3,3,9],[3,3,4,4,4],[3,3,12],[9,9]]",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    }
+  ]
+}

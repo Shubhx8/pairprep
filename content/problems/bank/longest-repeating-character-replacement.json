@@ -1,0 +1,466 @@
+{
+  "slug": "longest-repeating-character-replacement",
+  "title": "Longest Repeating Character Replacement",
+  "difficulty": "medium",
+  "topics": ["strings", "sliding-window"],
+  "category": "Sliding Window",
+  "tracks": ["pairprep-150", "blind-75"],
+  "roadmapOrder": 30,
+  "source": "pairprep-curated",
+  "license": "MIT",
+  "statementMd": "Given an uppercase English string `s` and an integer `k`, you may replace at most `k` characters with any uppercase letter. Return the length of the longest substring containing only a single repeating letter.",
+  "constraintsMd": "- `1 <= s.length <= 10^5`\n- `0 <= k <= s.length`\n- `s` consists of uppercase English letters `'A'`–`'Z'`.",
+  "executionMode": "function",
+  "entrypoint": "characterReplacement",
+  "paramMeta": [
+    {
+      "name": "s",
+      "type": "string"
+    },
+    {
+      "name": "k",
+      "type": "int"
+    }
+  ],
+  "returnType": "int",
+  "compareMode": "exact",
+  "samples": [
+    {
+      "input": "[\"ABAB\",2]",
+      "expected": "4",
+      "explanation": "Replace two 'A's or two 'B's to get length 4."
+    },
+    {
+      "input": "[\"AABABBA\",1]",
+      "expected": "4",
+      "explanation": "Replace the middle 'A' to form 'BBBB' of length 4."
+    }
+  ],
+  "starterCode": {
+    "python": "class Solution:\n    def characterReplacement(self, s: str, k: int) -> int:\n        # Write your solution here\n        return 0\n",
+    "cpp": "class Solution {\npublic:\n    int characterReplacement(string& s, int k) {\n        // Write your solution here\n        return 0;\n    }\n};\n",
+    "javascript": "/**\n * @param {string} s\n * @param {number} k\n * @return {number}\n */\nvar characterReplacement = function(s, k) {\n  // Write your solution here\n  return 0;\n};\n"
+  },
+  "tests": [
+    {
+      "order": 0,
+      "input": "[\"ABAB\",2]",
+      "expected": "4",
+      "isHidden": false,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 1,
+      "input": "[\"AABABBA\",1]",
+      "expected": "4",
+      "isHidden": false,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 2,
+      "input": "[\"A\",0]",
+      "expected": "1",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 3,
+      "input": "[\"A\",1]",
+      "expected": "1",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 4,
+      "input": "[\"ABAB\",0]",
+      "expected": "1",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 5,
+      "input": "[\"AAAA\",2]",
+      "expected": "4",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 6,
+      "input": "[\"ABBB\",2]",
+      "expected": "4",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 7,
+      "input": "[\"BAAAB\",2]",
+      "expected": "5",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 8,
+      "input": "[\"ABCDE\",1]",
+      "expected": "2",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 9,
+      "input": "[\"ABCDE\",4]",
+      "expected": "5",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 10,
+      "input": "[\"AAABABBBAAABABAAAAABAABABBBBABBBBBBAB\",3]",
+      "expected": "15",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 11,
+      "input": "[\"BACAACCABBBAACCABBCAACBCBBBCCBCACACACBBBB\",2]",
+      "expected": "6",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 12,
+      "input": "[\"BAABCCCAABBCBBCCACCBAB\",8]",
+      "expected": "16",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 13,
+      "input": "[\"ABCBBBCACBAABAA\",10]",
+      "expected": "15",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 14,
+      "input": "[\"DBGDBDCHBDHHEBADCEHCGDCBABDC\",15]",
+      "expected": "20",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 15,
+      "input": "[\"AACCAAAAAABBBBCACBBACACAABBCABABABCABCACCBABCACABCABAABBAB\",11]",
+      "expected": "22",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 16,
+      "input": "[\"CAACACACACC\",9]",
+      "expected": "11",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 17,
+      "input": "[\"CCCABABACBCCAAAACBBACBCBCABBACAABCC\",5]",
+      "expected": "11",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 18,
+      "input": "[\"BBBBBBABBBAABAAABABBBAABBAABABBABAAABBABAABAAAAABBABB\",2]",
+      "expected": "11",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 19,
+      "input": "[\"CEABGHH\",2]",
+      "expected": "4",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 20,
+      "input": "[\"BBBABABBABAB\",6]",
+      "expected": "12",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 21,
+      "input": "[\"FDDHDCHEGGDCCCADHDFFEHGCDEGAFAHEF\",13]",
+      "expected": "19",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 22,
+      "input": "[\"HDHHDHEBECABBEAAEBAGHBEGGGABDEF\",10]",
+      "expected": "15",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 23,
+      "input": "[\"HFFGHGEABEEGHADBGAGFGADG\",10]",
+      "expected": "15",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 24,
+      "input": "[\"AAABABBAAAABBBA\",9]",
+      "expected": "15",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 25,
+      "input": "[\"DB\",1]",
+      "expected": "2",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 26,
+      "input": "[\"BBABBAABAAAAAAABBBAAAAA\",3]",
+      "expected": "15",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 27,
+      "input": "[\"AAAABABBAAABABAABBBBBBBABABBBAAAAAAABBBA\",0]",
+      "expected": "7",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 28,
+      "input": "[\"BBBBABABAABBB\",4]",
+      "expected": "13",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 29,
+      "input": "[\"CCADAAACB\",4]",
+      "expected": "8",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 30,
+      "input": "[\"AABBBA\",1]",
+      "expected": "4",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 31,
+      "input": "[\"HHAEBDEDABBFHFDCE\",8]",
+      "expected": "11",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 32,
+      "input": "[\"HGCFFEFHCAFDHDA\",12]",
+      "expected": "15",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 33,
+      "input": "[\"ADGGDGBG\",3]",
+      "expected": "7",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 34,
+      "input": "[\"BAAAAAABBBBBAAABAAABAAABABABAAAABABBBBAAABAAA\",5]",
+      "expected": "20",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 35,
+      "input": "[\"CHCCDCECEFHHABEFBABEBCAHAHEGEDEEDFFCCGFEACGFFG\",15]",
+      "expected": "21",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 36,
+      "input": "[\"EGBCDFFABEHFDCAADGCBFEBBBFEFCGCDDGGBFGDCFGDDGFCGDAADEGD\",13]",
+      "expected": "20",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 37,
+      "input": "[\"CBCBCABCCAACCCBBBCCABCACABCBBAAAACCCABACC\",12]",
+      "expected": "24",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 38,
+      "input": "[\"HACFECABCBAFABFGBEAFECDEGCEACEBBEGAADECGGBGCEHEA\",14]",
+      "expected": "21",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 39,
+      "input": "[\"ACDEECEBAEBCCEACABBDBABD\",14]",
+      "expected": "20",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 40,
+      "input": "[\"HEDGCF\",3]",
+      "expected": "4",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 41,
+      "input": "[\"EHGFHBAACBAEEHFBCAAAAGBBHFDGGFDAAEDFBBEEEGGAD\",11]",
+      "expected": "18",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 42,
+      "input": "[\"CDECDDAAEDEACDACBBB\",0]",
+      "expected": "3",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 43,
+      "input": "[\"BBAABBAAAABAAABAABBABABBBAAABAAAAABBAAABB\",3]",
+      "expected": "14",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 44,
+      "input": "[\"AABBBCACCBCCBCACBAAC\",2]",
+      "expected": "7",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 45,
+      "input": "[\"ABBCCAACCAACBCCBBCABCBBBCAAAACABCAABBBB\",6]",
+      "expected": "13",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 46,
+      "input": "[\"DDACBDCCBBEECCECDCCCD\",1]",
+      "expected": "5",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 47,
+      "input": "[\"ABBBABBABBBABBABBABABABAABABBBAABBBBBAAABBAABBBBBB\",14]",
+      "expected": "38",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 48,
+      "input": "[\"CACBACCACCCAACCCBCCBBBCCACCBCCCAACACACC\",0]",
+      "expected": "3",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 49,
+      "input": "[\"BEADCDCECCBBDBECACAADBBEDBCEA\",0]",
+      "expected": "2",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 50,
+      "input": "[\"BAACBAABAAACBBCABCBA\",6]",
+      "expected": "13",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 51,
+      "input": "[\"BACAECCCBDBBDEEDBBAACEEBBEDBDEEDADBDEBBDEACDADEBDDBDABDCB\",15]",
+      "expected": "26",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 52,
+      "input": "[\"BAAABBBABAABBAAAABABABAAABBABBAAAABAAAAAB\",7]",
+      "expected": "22",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 53,
+      "input": "[\"CAAACCAABBACCBBCACACABCBACCAABACBBBBACABBCCABBBAC\",9]",
+      "expected": "19",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 54,
+      "input": "[\"BBAABBAAABBBB\",11]",
+      "expected": "13",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 55,
+      "input": "[\"CCBACCCBACCBCBBABCCAABBABBA\",15]",
+      "expected": "25",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 56,
+      "input": "[\"ABBAABAABBABABBAABBAA\",14]",
+      "expected": "21",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 57,
+      "input": "[\"ABCGDHCEEGBADBBGBCCCFDAFHHBBBFFDFFECEGF\",15]",
+      "expected": "22",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 58,
+      "input": "[\"DEECCEACCADCEAADCDCEBCECAEACDACEADACCECEDBBECEBBBBABABAEDBADABADEAEDEBDDBCEECDACEEBCECCECECEBABAABCAABDEDBDBBEBCCAEBCDADACDADEDECBADDAEACCCCBEBDDCCDCCCBDDDEBAAAADCCAAEDCCBDBDAABDCEEEBCABCCCCCCEBECBCDDBEDDCCACBDBABBCEEBDBEACCDCDDABEBBBAEDEDCCCEABEEECADBDDECEBDDEEACDAEBAEBCDBABCBBBEDAEEAEBCDEEBBCDBDCBDEECAEAACBDACECBEDCBBCABEDEEDBEDEBDDECBCCCACABBBEEDBEBAABCEBBDCADCEDACEADDBDECDADBCEDACDCBCDAAACCEEB\",10]",
+      "expected": "20",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 59,
+      "input": "[\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\",50]",
+      "expected": "250",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    }
+  ]
+}

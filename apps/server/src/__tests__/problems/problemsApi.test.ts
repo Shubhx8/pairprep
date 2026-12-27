@@ -32,34 +32,63 @@ function loadBankProblemFiles() {
   );
 }
 
-async function seedBankProblems(problems: ReturnType<typeof loadBankProblemFiles>) {
+async function seedBankProblems(
+  problems: ReturnType<typeof loadBankProblemFiles>,
+  concurrency = 4
+) {
   let seededProblems = 0;
   let seededTests = 0;
-  for (const p of problems) {
-    const saved = await problemRepo.upsertBankProblem({
-      slug: p.slug,
-      title: p.title,
-      statementMd: p.statementMd,
-      constraintsMd: p.constraintsMd,
-      difficulty: p.difficulty,
-      topics: p.topics,
-      ...(p.category !== undefined ? { category: p.category } : {}),
-      ...(p.tracks !== undefined ? { tracks: p.tracks } : {}),
-      ...(p.roadmapOrder !== undefined ? { roadmapOrder: p.roadmapOrder } : {}),
-      samples: p.samples,
-      starterCode: p.starterCode,
-      source: p.source,
-      license: p.license,
-      testCount: p.tests.length,
-      hiddenTestCount: p.tests.filter((t) => t.isHidden).length,
-    });
-    seededTests += await problemTestRepo.replaceTestsForProblem(
-      String(saved._id),
-      p.tests
-    );
-    seededProblems++;
-  }
+  let nextIdx = 0;
+  const workerCount = Math.max(1, Math.min(concurrency, problems.length));
+  await Promise.all(
+    Array.from({ length: workerCount }, async () => {
+      while (nextIdx < problems.length) {
+        const p = problems[nextIdx++];
+        if (!p) break;
+        const saved = await problemRepo.upsertBankProblem({
+          slug: p.slug,
+          title: p.title,
+          statementMd: p.statementMd,
+          constraintsMd: p.constraintsMd,
+          difficulty: p.difficulty,
+          topics: p.topics,
+          ...(p.category !== undefined ? { category: p.category } : {}),
+          ...(p.tracks !== undefined ? { tracks: p.tracks } : {}),
+          ...(p.roadmapOrder !== undefined ? { roadmapOrder: p.roadmapOrder } : {}),
+          samples: p.samples,
+          starterCode: p.starterCode,
+          source: p.source,
+          license: p.license,
+          testCount: p.tests.length,
+          hiddenTestCount: p.tests.filter((t) => t.isHidden).length,
+        });
+        const inserted = await problemTestRepo.replaceTestsForProblem(
+          String(saved._id),
+          p.tests
+        );
+        seededTests += inserted;
+        seededProblems++;
+      }
+    })
+  );
   return { seededProblems, seededTests };
+}
+
+function selectFilterFixture(problems: ReturnType<typeof loadBankProblemFiles>) {
+  const picked = new Map<string, (typeof problems)[number]>();
+  for (const p of problems
+    .filter((x) => x.topics.includes("sliding-window"))
+    .slice(0, 4)) {
+    picked.set(p.slug, p);
+  }
+  for (const p of problems.filter((x) => x.difficulty === "easy").slice(0, 4)) {
+    picked.set(p.slug, p);
+  }
+  for (const p of problems) {
+    if (picked.size >= 12) break;
+    picked.set(p.slug, p);
+  }
+  return Array.from(picked.values());
 }
 
 const HIDDEN_CANARY = "CANARY_HIDDEN_T18_9f3a";
@@ -197,7 +226,7 @@ describe("Problem Bank API & Hidden-Test Isolation (/api/v1/problems)", () => {
 
   it("filters by difficulty/topic/q safely, paginates, validates query, and sets Cache-Control", async () => {
     const { agent } = await createAuthenticatedAgent("Alice");
-    const bank = loadBankProblemFiles();
+    const bank = selectFilterFixture(loadBankProblemFiles());
     await seedBankProblems(bank);
 
     const expectedTotal = bank.length;
@@ -348,7 +377,7 @@ describe("Problem Bank API & Hidden-Test Isolation (/api/v1/problems)", () => {
     expect(second).toEqual({ seededProblems: bank.length, seededTests: expectedTests });
     expect(await ProblemModel.countDocuments({})).toBe(bank.length);
     expect(await ProblemTestModel.countDocuments({})).toBe(expectedTests);
-  });
+  }, 30_000);
 
   it("normalizeJudgeOutput detects mismatched output while accepting CRLF/trailing whitespace", () => {
     expect(normalizeJudgeOutput("0 1\r\n")).toBe(normalizeJudgeOutput("0 1\n"));

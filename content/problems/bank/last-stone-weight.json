@@ -1,0 +1,455 @@
+{
+  "slug": "last-stone-weight",
+  "title": "Last Stone Weight",
+  "difficulty": "easy",
+  "topics": ["arrays", "heap", "simulation"],
+  "category": "Heap / Priority Queue",
+  "tracks": ["pairprep-150"],
+  "roadmapOrder": 69,
+  "source": "pairprep-curated",
+  "license": "MIT",
+  "statementMd": "Repeatedly smash the two heaviest stones `y >= x`. If `x == y`, both are destroyed; otherwise a stone of weight `y - x` remains. Return the weight of the last remaining stone (or `0` if none remain).",
+  "constraintsMd": "- `1 <= stones.length <= 200`\n- `1 <= stones[i] <= 1000`",
+  "executionMode": "function",
+  "entrypoint": "lastStoneWeight",
+  "paramMeta": [
+    {
+      "name": "stones",
+      "type": "int[]"
+    }
+  ],
+  "returnType": "int",
+  "compareMode": "exact",
+  "samples": [
+    {
+      "input": "[[2,7,4,1,8,1]]",
+      "expected": "1",
+      "explanation": "Smash (8,7)→1, (4,2)→2, (2,1)→1, (1,1)→0 leaves 1."
+    },
+    {
+      "input": "[[1]]",
+      "expected": "1",
+      "explanation": "Single stone remains."
+    }
+  ],
+  "starterCode": {
+    "python": "class Solution:\n    def lastStoneWeight(self, stones: List[int]) -> int:\n        # Write your solution here\n        return 0\n",
+    "cpp": "class Solution {\npublic:\n    int lastStoneWeight(vector<int>& stones) {\n        // Write your solution here\n        return 0;\n    }\n};\n",
+    "javascript": "/**\n * @param {number[]} stones\n * @return {number}\n */\nvar lastStoneWeight = function(stones) {\n  // Write your solution here\n  return 0;\n};\n"
+  },
+  "tests": [
+    {
+      "order": 0,
+      "input": "[[2,7,4,1,8,1]]",
+      "expected": "1",
+      "isHidden": false,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 1,
+      "input": "[[1]]",
+      "expected": "1",
+      "isHidden": false,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 2,
+      "input": "[[1]]",
+      "expected": "1",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 3,
+      "input": "[[2,2]]",
+      "expected": "0",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 4,
+      "input": "[[10,4,2,10]]",
+      "expected": "2",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 5,
+      "input": "[[7,6,7,6,9]]",
+      "expected": "3",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 6,
+      "input": "[[1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000]]",
+      "expected": "0",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 7,
+      "input": "[[620,620,158,497,15,354,626,839,152,208,97,824,523,951,43,904,876,362,799,521,3,499,486,187,60,329,249,940,93]]",
+      "expected": "1",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 8,
+      "input": "[[776,928,290,616,326,841,281,833,180,533,812,263,736,733,143,57,155,615,337,280,957,369,983,239,822,362]]",
+      "expected": "1",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 9,
+      "input": "[[506,345,356,812,793,296,299,97,643,82,338,682,558,964,486,314,406,705,737,377,385,862]]",
+      "expected": "1",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 10,
+      "input": "[[38,430,282]]",
+      "expected": "110",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 11,
+      "input": "[[658,797,600,702,965,889,870,186,718,641,776,298,794,514,587,633,495,266,708,420,635,749,423,612,844,381,568,868]]",
+      "expected": "1",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 12,
+      "input": "[[869,605,395,752,390,419,369,950,294,725,531,599,366,633,165,421,38,204,311,548,976,42]]",
+      "expected": "0",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 13,
+      "input": "[[191,563]]",
+      "expected": "372",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 14,
+      "input": "[[264,580,329,576,289]]",
+      "expected": "220",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 15,
+      "input": "[[875,600,340,854,238,7,494,652,734,93,784,161,922,987,892,156,463,776,742,790,632,216,418,294,278,148]]",
+      "expected": "0",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 16,
+      "input": "[[519,290,421,393,789,463,602,722,366,824]]",
+      "expected": "5",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 17,
+      "input": "[[251]]",
+      "expected": "251",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 18,
+      "input": "[[496,649,387,293,543,576,832,178,385,315,542,231,558,827,209,815,451,72,652,541,876,69,537,686,896,305,36,928]]",
+      "expected": "1",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 19,
+      "input": "[[588,818,144,650,322,719,458,897,751,888,795,510]]",
+      "expected": "0",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 20,
+      "input": "[[554,776,935,593,328,810,369,689,944,860,148]]",
+      "expected": "0",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 21,
+      "input": "[[674,921,603,99,284,962,818,191]]",
+      "expected": "42",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 22,
+      "input": "[[776,532,753,193,915,6,333,299,495,424]]",
+      "expected": "0",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 23,
+      "input": "[[558,908,400,966,113,502,824,951,888,486,100,146,778,384,90,948,989]]",
+      "expected": "1",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 24,
+      "input": "[[52,998,719,746,659,92,386,280,626,406,743,760,177,760,362,121,526,67,604,315,426,153,797,761]]",
+      "expected": "0",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 25,
+      "input": "[[733,305,265,725,57,423,288,230,392,751,64,107,556,337,5,444,439,421,3,713]]",
+      "expected": "0",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 26,
+      "input": "[[529,108,610,808]]",
+      "expected": "223",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 27,
+      "input": "[[198,962,909,657,813,327]]",
+      "expected": "26",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 28,
+      "input": "[[291,625,291,79,179]]",
+      "expected": "57",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 29,
+      "input": "[[757,179,82,436,688,121,312,698,413,817,122]]",
+      "expected": "1",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 30,
+      "input": "[[838,701,934,589,975,697,311,168,562,303,144,145,279,187,479,208]]",
+      "expected": "2",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 31,
+      "input": "[[422,294,629,161,862,492,424,213,932]]",
+      "expected": "11",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 32,
+      "input": "[[404,158,841,610,427,709,357]]",
+      "expected": "60",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 33,
+      "input": "[[809,782,874,565,887,217,992,91,711,850,43,966,813,936,305,523,937,636,975,874,154,911,579,707,299,27,398,110]]",
+      "expected": "1",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 34,
+      "input": "[[130,234,692,235,697,476,510,344,955,877,456,216,303,290,940,985,464,124,849,112,14,859,626]]",
+      "expected": "0",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 35,
+      "input": "[[348,766,94,329,598,355,646,381,890,525,504,55,601,624,481,148,447,719,15,273,798,211,281,838,917,995,628,596,873,146]]",
+      "expected": "0",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 36,
+      "input": "[[122,851,472,581,624,52,984,992,820,992,60,600,738,826,821,889,44,893,541,347,352,779,105,186,211,498,440]]",
+      "expected": "0",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 37,
+      "input": "[[179,975,415,484,327,258,975,523,432,585]]",
+      "expected": "1",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 38,
+      "input": "[[343,188,984,948,913,868,645]]",
+      "expected": "33",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 39,
+      "input": "[[145,863,924,331,440,490,756,149,441,815,424,66,931,285,304,447,717,94]]",
+      "expected": "0",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 40,
+      "input": "[[830,645,654,258,898,194,44,831,687,244,217,272,970,363,109,919,156,968,215,302,699,673,409,310,965,810,561,116,749,6]]",
+      "expected": "0",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 41,
+      "input": "[[263,730,373,225,860,609,915,490,201,63,11,815,480,960,790,210,253,767,630]]",
+      "expected": "3",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 42,
+      "input": "[[848,52,583,504,267,600,81,275,13,770,196,80,670,510,772,814,583,828,681,187,885,124,623,347,100,504,745,417,266,605]]",
+      "expected": "0",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 43,
+      "input": "[[976,385,400,671,135,787,383,923,950]]",
+      "expected": "24",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 44,
+      "input": "[[719,289,994,972,379,736,594,595,565,801,844,307,871]]",
+      "expected": "4",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 45,
+      "input": "[[972,626,808,392,298,478,283,311,944,399,971,128,708,542,869,502]]",
+      "expected": "1",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 46,
+      "input": "[[431,272,976,484,652,438,16,113]]",
+      "expected": "10",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 47,
+      "input": "[[619,954,449,336,947,732,888,981,863,308,577,443,210]]",
+      "expected": "1",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 48,
+      "input": "[[529,465,702,996,489,626,551,684,763,923,131,249,7,399,324,7,327,270,990,992,937,391]]",
+      "expected": "0",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 49,
+      "input": "[[861,905,416,489,384,559,571,959,435,377,956,657,533,44,116,587,507,325,469,387]]",
+      "expected": "1",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 50,
+      "input": "[[851,247,720,161,869,395,657,476,990,685,714]]",
+      "expected": "55",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 51,
+      "input": "[[500,416,113,401,849,879,451,432,957,637,393,770]]",
+      "expected": "10",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 52,
+      "input": "[[31,661,72,604,39,738,122,822,85,418,400,283,248,726,265,452,370,870,247,684,577,271,946,193,122,799,497,26,628,20]]",
+      "expected": "0",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 53,
+      "input": "[[296,838,870]]",
+      "expected": "264",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 54,
+      "input": "[[370,728,943,780,166,508,243,730]]",
+      "expected": "50",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 55,
+      "input": "[[38,914,609,131,396,482,874,659,263,682,672,835,657,965,406,660,521,13,142,121,721,549,390,896,53,562,169,405,934,519]]",
+      "expected": "0",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 56,
+      "input": "[[918,485,466,931]]",
+      "expected": "6",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 57,
+      "input": "[[104,639,115,22,6,124,637,979,739,420,483,236,735,912,571,82,169,452]]",
+      "expected": "1",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 58,
+      "input": "[[695,175,139,388,799,575,879,723,656,277,38,284,666,687,933,127,946,664,798,956,265,160,913,23,226,746,877,180,777,590,112,721,433,14,308,370,634,295,216,139,619,4,525,815,6,278,228,522,110,221,1000,448,230,524,295,965,563,663,644,564,686,274,178,316,292,762,554,444,517,529,993,895,576,158,107,18,85,368,40,43,891,482,975,6,637,80,911,970,862,561,303,870,429,763,21,1,86,40,77,286,176,342,244,936,341,283,870,856,705,446,254,145,327,969,591,158,64,406,319,317,165,335,23,684,790,542,967,402,894,332,137,17,327,199,253,394,667,318,631,38,497,727,691,680,768,765,584,49,680,765,438,398,606,459,396,916,236,612,215,504,89,292,307,423,807,47,993,615,850,222,891,137,634,767,324,186,298,530,708,754,356,463,447,546,646,663,534,840,131,81,290,136,54,972,5,657,992,212,55,550]]",
+      "expected": "0",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    }
+  ]
+}

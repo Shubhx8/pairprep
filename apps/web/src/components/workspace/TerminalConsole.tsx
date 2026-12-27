@@ -24,6 +24,11 @@ import {
   type RunByDto,
   type RunVerdict,
 } from "@pairprep/shared";
+import type {
+  ProblemParamMeta,
+  SampleRunCaseInput,
+  SampleRunRecordDto,
+} from "@pairprep/shared/judge";
 import type { SubmissionAnyDto } from "../../lib/apiClient.js";
 import { Button } from "../ui/Button.js";
 import { cn } from "../../lib/utils.js";
@@ -31,6 +36,12 @@ import type { SupportedEditorLanguage } from "../CodeEditor.js";
 
 const JudgeResultsView = lazy(() =>
   import("./JudgeResultsView.js").then((m) => ({ default: m.JudgeResultsView }))
+);
+const SampleTestcasePanel = lazy(() =>
+  import("./SampleTestcasePanel.js").then((m) => ({ default: m.SampleTestcasePanel }))
+);
+const SampleTestResultView = lazy(() =>
+  import("./SampleTestResultView.js").then((m) => ({ default: m.SampleTestResultView }))
 );
 
 export const INITIAL_RENDER_CAP_CHARS = 100 * 1024;
@@ -150,7 +161,8 @@ function renderVerdictIcon(verdict: RunVerdict) {
   }
 }
 
-export type ConsoleTabType = "output" | "errors" | "input" | "results";
+export type ConsoleTabType =
+  "output" | "errors" | "input" | "results" | "testcase" | "test_result";
 
 export interface TerminalConsoleProps {
   language?: SupportedEditorLanguage;
@@ -164,6 +176,18 @@ export interface TerminalConsoleProps {
   onRun?: (stdin: string) => void;
   onClear?: () => void;
   hasProblem?: boolean;
+  isFunctionMode?: boolean;
+  paramMeta?: readonly ProblemParamMeta[];
+  canonicalSamples?: readonly string[];
+  sampleCases?: readonly SampleRunCaseInput[];
+  selectedSampleCaseIndex?: number;
+  onSelectSampleCaseIndex?: (idx: number) => void;
+  onChangeSampleCases?: (next: SampleRunCaseInput[]) => void;
+  sampleRunStatus?: "idle" | "queued" | "running" | "finished" | "failed";
+  sampleRunQueuePosition?: number | null;
+  sampleRunErrorMessage?: string | null;
+  sampleRunResult?: SampleRunRecordDto | null;
+  onRunSamples?: () => void;
   isSubmittingJudge?: boolean;
   judgeStatus?: "idle" | "queued" | "running" | "finished" | "failed";
   judgeQueuePosition?: number | null;
@@ -193,6 +217,18 @@ export function TerminalConsole({
   onRun,
   onClear,
   hasProblem = false,
+  isFunctionMode = false,
+  paramMeta = [],
+  canonicalSamples = [],
+  sampleCases = [],
+  selectedSampleCaseIndex = 0,
+  onSelectSampleCaseIndex,
+  onChangeSampleCases,
+  sampleRunStatus = "idle",
+  sampleRunQueuePosition = null,
+  sampleRunErrorMessage = null,
+  sampleRunResult = null,
+  onRunSamples,
   isSubmittingJudge = false,
   judgeStatus = "idle",
   judgeQueuePosition = null,
@@ -226,6 +262,7 @@ export function TerminalConsole({
   const [showFullOutput, setShowFullOutput] = useState(false);
   const [copied, setCopied] = useState(false);
   const [retryRemainingSec, setRetryRemainingSec] = useState<number>(0);
+  const [sampleHasInvalidInput, setSampleHasInvalidInput] = useState(false);
 
   const outputScrollRef = useRef<HTMLDivElement | null>(null);
   const isScrolledUpRef = useRef(false);
@@ -282,7 +319,12 @@ export function TerminalConsole({
     if (lastFinishedKeyRef.current === key) return;
     lastFinishedKeyRef.current = key;
 
-    if (activeTab === "results") return;
+    if (
+      activeTab === "results" ||
+      activeTab === "testcase" ||
+      activeTab === "test_result"
+    )
+      return;
     if (
       runState.stderr.length > 0 &&
       runState.stdout.length === 0 &&
@@ -340,9 +382,14 @@ export function TerminalConsole({
   }, [activeTab, activeStreamText, stdinValue]);
 
   const handleRunClick = useCallback(() => {
+    if (isFunctionMode && onRunSamples) {
+      onRunSamples();
+      return;
+    }
     onRun?.(stdinValue);
-  }, [onRun, stdinValue]);
+  }, [isFunctionMode, onRunSamples, onRun, stdinValue]);
 
+  const isSamplePending = sampleRunStatus === "queued" || sampleRunStatus === "running";
   const isJudgePending =
     isSubmittingJudge || judgeStatus === "queued" || judgeStatus === "running";
   const showResultsTab = hasProblem || Boolean(submission) || judgeStatus !== "idle";
@@ -350,10 +397,12 @@ export function TerminalConsole({
     isPendingForUser ||
     runState.status === "queued" ||
     runState.status === "running" ||
+    isSamplePending ||
     isJudgePending;
   const isRateLimited = retryRemainingSec > 0;
   const isDisabled =
     isViewer || isRoomEnded || readOnly || isQueuePending || isRateLimited;
+  const isRunButtonDisabled = isDisabled || (isFunctionMode && sampleHasInvalidInput);
 
   let disabledReason: string | null = null;
   if (isViewer) {
@@ -379,6 +428,8 @@ export function TerminalConsole({
     liveAnnouncement = `Run finished: ${runState.verdict}${
       runState.runBy ? ` by ${runState.runBy.displayName}` : ""
     }`;
+  } else if (sampleRunStatus === "finished" && sampleRunResult?.verdictSummary) {
+    liveAnnouncement = `Sample run finished: ${sampleRunResult.verdictSummary}`;
   } else if (runState.status === "failed" && runState.errorMessage) {
     liveAnnouncement =
       runState.errorKind === "unavailable"
@@ -414,62 +465,112 @@ export function TerminalConsole({
 
           <span className="h-3 w-px bg-border-subtle hidden md:block" />
 
-          {/* Output / Errors / Input Tabs */}
+          {/* Console Tabs: Testcase/Test Result/Results (function mode) vs Output/Errors/Input (stdio/freeform) */}
           <div
             role="tablist"
             aria-label="Execution console tabs"
             className="flex items-center gap-1"
           >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === "output"}
-              onClick={() => setActiveTab("output")}
-              className={cn(
-                "px-2 py-0.5 rounded text-xs font-mono transition-colors motion-reduce:transition-none cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                activeTab === "output"
-                  ? "bg-surface text-primary border border-border-subtle font-medium"
-                  : "text-text-secondary hover:text-text-primary hover:bg-surface/60"
-              )}
-            >
-              Output
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === "errors"}
-              onClick={() => setActiveTab("errors")}
-              className={cn(
-                "px-2 py-0.5 rounded text-xs font-mono transition-colors motion-reduce:transition-none cursor-pointer flex items-center gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                activeTab === "errors"
-                  ? "bg-surface text-primary border border-border-subtle font-medium"
-                  : "text-text-secondary hover:text-text-primary hover:bg-surface/60"
-              )}
-            >
-              <span>Errors</span>
-              {cleanStderr.length > 0 && (
-                <span
-                  data-testid="errors-indicator"
-                  className="px-1 rounded-full bg-destructive/20 text-destructive-text text-[11px]"
+            {isFunctionMode ? (
+              <>
+                <button
+                  type="button"
+                  role="tab"
+                  data-testid="sample-testcase-tab"
+                  aria-selected={activeTab === "testcase"}
+                  onClick={() => setActiveTab("testcase")}
+                  className={cn(
+                    "px-2 py-0.5 rounded text-xs font-mono transition-colors motion-reduce:transition-none cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    activeTab === "testcase"
+                      ? "bg-surface text-primary border border-border-subtle font-medium"
+                      : "text-text-secondary hover:text-text-primary hover:bg-surface/60"
+                  )}
                 >
-                  !
-                </span>
-              )}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === "input"}
-              onClick={() => setActiveTab("input")}
-              className={cn(
-                "px-2 py-0.5 rounded text-xs font-mono transition-colors motion-reduce:transition-none cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                activeTab === "input"
-                  ? "bg-surface text-primary border border-border-subtle font-medium"
-                  : "text-text-secondary hover:text-text-primary hover:bg-surface/60"
-              )}
-            >
-              Input
-            </button>
+                  Testcase
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  data-testid="sample-result-tab"
+                  aria-selected={activeTab === "test_result"}
+                  onClick={() => setActiveTab("test_result")}
+                  className={cn(
+                    "px-2 py-0.5 rounded text-xs font-mono transition-colors motion-reduce:transition-none cursor-pointer flex items-center gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    activeTab === "test_result"
+                      ? "bg-surface text-primary border border-border-subtle font-medium"
+                      : "text-text-secondary hover:text-text-primary hover:bg-surface/60"
+                  )}
+                >
+                  <span>Test Result</span>
+                  {sampleRunResult?.verdictSummary && (
+                    <span
+                      className={cn(
+                        "h-1.5 w-1.5 rounded-full shrink-0",
+                        sampleRunResult.verdictSummary === "Accepted"
+                          ? "bg-success"
+                          : sampleRunResult.verdictSummary === "Executed"
+                            ? "bg-primary"
+                            : "bg-destructive"
+                      )}
+                      aria-hidden="true"
+                    />
+                  )}
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === "output"}
+                  onClick={() => setActiveTab("output")}
+                  className={cn(
+                    "px-2 py-0.5 rounded text-xs font-mono transition-colors motion-reduce:transition-none cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    activeTab === "output"
+                      ? "bg-surface text-primary border border-border-subtle font-medium"
+                      : "text-text-secondary hover:text-text-primary hover:bg-surface/60"
+                  )}
+                >
+                  Output
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === "errors"}
+                  onClick={() => setActiveTab("errors")}
+                  className={cn(
+                    "px-2 py-0.5 rounded text-xs font-mono transition-colors motion-reduce:transition-none cursor-pointer flex items-center gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    activeTab === "errors"
+                      ? "bg-surface text-primary border border-border-subtle font-medium"
+                      : "text-text-secondary hover:text-text-primary hover:bg-surface/60"
+                  )}
+                >
+                  <span>Errors</span>
+                  {cleanStderr.length > 0 && (
+                    <span
+                      data-testid="errors-indicator"
+                      className="px-1 rounded-full bg-destructive/20 text-destructive-text text-[11px]"
+                    >
+                      !
+                    </span>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === "input"}
+                  onClick={() => setActiveTab("input")}
+                  className={cn(
+                    "px-2 py-0.5 rounded text-xs font-mono transition-colors motion-reduce:transition-none cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    activeTab === "input"
+                      ? "bg-surface text-primary border border-border-subtle font-medium"
+                      : "text-text-secondary hover:text-text-primary hover:bg-surface/60"
+                  )}
+                >
+                  Input
+                </button>
+              </>
+            )}
             {showResultsTab && (
               <button
                 type="button"
@@ -573,7 +674,7 @@ export function TerminalConsole({
             variant={hasProblem && onSubmit ? "secondary" : "primary"}
             size="sm"
             onClick={handleRunClick}
-            disabled={isDisabled}
+            disabled={isRunButtonDisabled}
             aria-label="Run Code in Sandbox"
             title={disabledReason ?? "Execute Code (Ctrl/Cmd + Enter)"}
             className="h-7 px-2.5 text-xs gap-1 shadow-xs focus-visible:ring-2 focus-visible:ring-ring"
@@ -717,7 +818,43 @@ export function TerminalConsole({
         data-testid="terminal-output-scroll"
         className="flex-1 p-3 font-mono text-xs text-text-secondary bg-canvas overflow-y-auto overscroll-contain select-text"
       >
-        {activeTab === "results" ? (
+        {activeTab === "testcase" && isFunctionMode ? (
+          <Suspense
+            fallback={
+              <p className="text-xs text-text-subtle py-4 text-center font-sans">
+                Loading test cases...
+              </p>
+            }
+          >
+            <SampleTestcasePanel
+              paramMeta={paramMeta}
+              canonicalSamples={canonicalSamples}
+              cases={sampleCases}
+              selectedCaseIndex={selectedSampleCaseIndex}
+              readOnly={isViewer || isRoomEnded || readOnly}
+              onSelectCaseIndex={(idx) => onSelectSampleCaseIndex?.(idx)}
+              onChangeCases={(next) => onChangeSampleCases?.(next)}
+              onValidationChange={setSampleHasInvalidInput}
+            />
+          </Suspense>
+        ) : activeTab === "test_result" && isFunctionMode ? (
+          <Suspense
+            fallback={
+              <p className="text-xs text-text-subtle py-4 text-center font-sans">
+                Loading test results...
+              </p>
+            }
+          >
+            <SampleTestResultView
+              result={sampleRunResult}
+              status={sampleRunStatus}
+              queuePosition={sampleRunQueuePosition}
+              errorMessage={sampleRunErrorMessage}
+              paramMeta={paramMeta}
+              onRetryRun={onRunSamples}
+            />
+          </Suspense>
+        ) : activeTab === "results" ? (
           <Suspense
             fallback={
               <p className="text-xs text-text-subtle py-4 text-center font-sans">

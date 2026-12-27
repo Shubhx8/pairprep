@@ -61,6 +61,14 @@ export async function seedBankProblems(problems, repos) {
       topics: problem.topics,
       samples: problem.samples,
       starterCode: problem.starterCode,
+      executionMode: problem.executionMode ?? "stdio",
+      ...(problem.entrypoint !== undefined ? { entrypoint: problem.entrypoint } : {}),
+      ...(problem.paramMeta !== undefined ? { paramMeta: problem.paramMeta } : {}),
+      ...(problem.returnType !== undefined ? { returnType: problem.returnType } : {}),
+      ...(problem.mutateParamIndex !== undefined
+        ? { mutateParamIndex: problem.mutateParamIndex }
+        : {}),
+      compareMode: problem.compareMode ?? "exact",
       source: problem.source,
       license: problem.license,
       testCount,

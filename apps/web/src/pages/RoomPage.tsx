@@ -44,6 +44,13 @@ import type {
   SessionStartEventPayload,
   SessionEndEventPayload,
 } from "@pairprep/shared/interview";
+import {
+  SampleRunServerEventName,
+  type SampleRunCaseInput,
+  type SampleRunQueuedEventPayload,
+  type SampleRunRecordDto,
+  type SampleRunStartedEventPayload,
+} from "@pairprep/shared/judge";
 import type { ProblemDetailDto } from "@pairprep/shared/problems";
 import type {
   SubmitQueuedEventPayload,
@@ -73,7 +80,7 @@ import { useRoomSocket } from "../hooks/useRoomSocket.js";
 import { useRoomFollow } from "../hooks/useRoomFollow.js";
 import type { TypingUserInfo } from "../hooks/useLiveChangeIndicators.js";
 import { ChatPanel, ChatUnreadBadge } from "../components/chat/index.js";
-import { MembersPanel } from "../components/workspace/MembersPanel.js";
+import { getSampleRunApi, runSamplesApi } from "../lib/sampleRunApi.js";
 import {
   TerminalConsole,
   INITIAL_CONSOLE_RUN_STATE,
@@ -88,6 +95,11 @@ const CollaborativeEditor = lazy(() => import("../components/CollaborativeEditor
 const InterviewLobby = lazy(() => import("../components/workspace/InterviewLobby.js"));
 const InterviewTimerPill = lazy(
   () => import("../components/workspace/InterviewTimerPill.js")
+);
+const MembersPanel = lazy(() =>
+  import("../components/workspace/MembersPanel.js").then((m) => ({
+    default: m.MembersPanel,
+  }))
 );
 const ProblemPanel = lazy(() =>
   import("../components/workspace/ProblemPanel.js").then((m) => ({
@@ -262,6 +274,20 @@ export default function RoomPage() {
   const [judgeQueuePosition, setJudgeQueuePosition] = useState<number | null>(null);
   const [judgeErrorMessage, setJudgeErrorMessage] = useState<string | null>(null);
   const [isSubmittingJudge, setIsSubmittingJudge] = useState(false);
+  // T22a Function-mode sample-run state (zero DB persistence, reset on problem/slug change)
+  const [sampleCases, setSampleCases] = useState<SampleRunCaseInput[]>([]);
+  const [selectedSampleCaseIndex, setSelectedSampleCaseIndex] = useState(0);
+  const [sampleRunStatus, setSampleRunStatus] = useState<
+    "idle" | "queued" | "running" | "finished" | "failed"
+  >("idle");
+  const [sampleRunQueuePosition, setSampleRunQueuePosition] = useState<number | null>(
+    null
+  );
+  const [sampleRunErrorMessage, setSampleRunErrorMessage] = useState<string | null>(null);
+  const [sampleRunResult, setSampleRunResult] = useState<SampleRunRecordDto | null>(null);
+  const activeSampleRunIdRef = useRef<string | null>(null);
+  const lastFinishedSampleRunIdRef = useRef<string | null>(null);
+  const runSamplesRef = useRef<(() => Promise<void>) | null>(null);
   const autoOpenedProblemSlugRef = useRef<string | null>(null);
 
   const applyMonotonicServerNow = useCallback((serverNowIso?: string) => {
@@ -287,6 +313,14 @@ export default function RoomPage() {
     setJudgeStatus("idle");
     setJudgeQueuePosition(null);
     setJudgeErrorMessage(null);
+    setSampleCases([]);
+    setSelectedSampleCaseIndex(0);
+    setSampleRunStatus("idle");
+    setSampleRunQueuePosition(null);
+    setSampleRunErrorMessage(null);
+    setSampleRunResult(null);
+    activeSampleRunIdRef.current = null;
+    lastFinishedSampleRunIdRef.current = null;
     setConsoleActiveTab("output");
     autoOpenedProblemSlugRef.current = null;
   }, [slug]);
@@ -910,6 +944,10 @@ export default function RoomPage() {
 
   const handleRunCode = useCallback(
     async (explicitStdin?: string) => {
+      if (explicitStdin === undefined && runSamplesRef.current) {
+        await runSamplesRef.current();
+        return;
+      }
       if (!slug || !currentMember || isSubmittingRun) return;
       if (currentMember.role === "viewer") return;
       const roomEndedNow = Boolean(
@@ -1582,6 +1620,166 @@ export default function RoomPage() {
     ]
   );
 
+  const isFunctionMode = Boolean(
+    problemDetail?.executionMode === "function" &&
+    problemDetail.paramMeta &&
+    problemDetail.paramMeta.length > 0
+  );
+
+  const canonicalSamples = useMemo(
+    () =>
+      isFunctionMode && problemDetail ? problemDetail.samples.map((s) => s.input) : [],
+    [isFunctionMode, problemDetail]
+  );
+
+  // Guard #3: Reset sample-run state whenever attachedProblemId or slug changes
+  useEffect(() => {
+    setSampleCases([]);
+    setSelectedSampleCaseIndex(0);
+    setSampleRunStatus("idle");
+    setSampleRunQueuePosition(null);
+    setSampleRunErrorMessage(null);
+    setSampleRunResult(null);
+    activeSampleRunIdRef.current = null;
+    lastFinishedSampleRunIdRef.current = null;
+  }, [attachedProblemId, slug]);
+
+  // Hydrate default sample cases when a function-mode problem loads; reset tabs otherwise
+  useEffect(() => {
+    if (!isFunctionMode || !problemDetail) {
+      setConsoleActiveTab((prev) =>
+        prev === "testcase" || prev === "test_result" ? "output" : prev
+      );
+      return;
+    }
+    setSampleCases(
+      problemDetail.samples.map((s, i) => ({
+        caseIndex: i,
+        input: s.input,
+        isCustom: false,
+      }))
+    );
+    setSelectedSampleCaseIndex(0);
+    setConsoleActiveTab((prev) =>
+      prev === "output" || prev === "errors" || prev === "input" ? "testcase" : prev
+    );
+  }, [isFunctionMode, problemDetail]);
+
+  const handleLoadSampleTestcase = useCallback(
+    (caseIndex: number) => {
+      setSelectedSampleCaseIndex(caseIndex);
+      setConsoleActiveTab("testcase");
+      if (isDesktop && settings.layout.consoleCollapsed) {
+        consolePanelRef.current?.expand();
+        updateLayout({ consoleCollapsed: false });
+      } else if (!isDesktop && mobileTab !== "console") {
+        setMobileTab("console");
+      }
+    },
+    [
+      isDesktop,
+      settings.layout.consoleCollapsed,
+      consolePanelRef,
+      updateLayout,
+      mobileTab,
+    ]
+  );
+
+  const handleRunSamples = useCallback(async () => {
+    if (
+      !slug ||
+      !currentMember ||
+      !attachedProblemId ||
+      !isFunctionMode ||
+      sampleRunStatus === "queued" ||
+      sampleRunStatus === "running"
+    ) {
+      return;
+    }
+    if (currentMember.role === "viewer") return;
+    const roomEndedNow = Boolean(
+      roomSocket.isRoomEnded ||
+      (room &&
+        "status" in room &&
+        (room.status === "ended" || room.status === "archived")) ||
+      lifecycleNotice?.type === "ended"
+    );
+    if (roomEndedNow) return;
+
+    setConsoleActiveTab("test_result");
+    if (isDesktop && settings.layout.consoleCollapsed) {
+      consolePanelRef.current?.expand();
+      updateLayout({ consoleCollapsed: false });
+    } else if (!isDesktop && mobileTab !== "console") {
+      setMobileTab("console");
+    }
+
+    const activeLang: SupportedEditorLanguage =
+      selectedLanguage ?? (room?.language as SupportedEditorLanguage) ?? "python";
+    const code = sync.doc?.getText("code").toString() ?? "";
+    if (!code.trim()) {
+      setSampleRunStatus("failed");
+      setSampleRunErrorMessage("Write some code in the editor before running.");
+      return;
+    }
+
+    setSampleRunErrorMessage(null);
+    setSampleRunStatus("queued");
+    setSampleRunQueuePosition(null);
+    try {
+      const res = await runSamplesApi(
+        slug,
+        {
+          language: activeLang,
+          source: code,
+          cases: [...sampleCases],
+        },
+        crypto.randomUUID()
+      );
+      if (lastFinishedSampleRunIdRef.current !== res.sampleRunId) {
+        const alreadyKnown = activeSampleRunIdRef.current === res.sampleRunId;
+        activeSampleRunIdRef.current = res.sampleRunId;
+        setSampleRunStatus((prev) =>
+          prev === "running" || prev === "finished" ? prev : "queued"
+        );
+        if (!alreadyKnown) {
+          setSampleRunQueuePosition(res.queuePosition);
+        }
+      }
+    } catch (err) {
+      activeSampleRunIdRef.current = null;
+      setSampleRunStatus("failed");
+      setSampleRunErrorMessage(
+        err instanceof ApiClientError
+          ? err.status === 429 && err.retryAfterSec
+            ? `Rate limit reached. Retry in ${err.retryAfterSec}s.`
+            : err.message
+          : "Sample run failed. Please try again."
+      );
+    }
+  }, [
+    slug,
+    currentMember,
+    attachedProblemId,
+    isFunctionMode,
+    sampleRunStatus,
+    roomSocket.isRoomEnded,
+    room,
+    lifecycleNotice?.type,
+    isDesktop,
+    settings.layout.consoleCollapsed,
+    consolePanelRef,
+    updateLayout,
+    mobileTab,
+    selectedLanguage,
+    sync.doc,
+    sampleCases,
+  ]);
+
+  useEffect(() => {
+    runSamplesRef.current = isFunctionMode ? handleRunSamples : null;
+  }, [isFunctionMode, handleRunSamples]);
+
   const handleAttachProblem = useCallback(
     async (problemId: string | null) => {
       if (!slug || !currentMember) return;
@@ -1714,18 +1912,76 @@ export default function RoomPage() {
       );
     };
 
+    const onSampleQueued = (payload: SampleRunQueuedEventPayload) => {
+      if (payload.roomId !== roomId) return;
+      activeSampleRunIdRef.current = payload.sampleRunId;
+      setSampleRunErrorMessage(null);
+      setSampleRunStatus((prev) => (prev === "running" ? prev : "queued"));
+      setSampleRunQueuePosition(payload.queuePosition);
+      setConsoleActiveTab("test_result");
+    };
+
+    const onSampleStarted = (payload: SampleRunStartedEventPayload) => {
+      if (payload.roomId !== roomId) return;
+      activeSampleRunIdRef.current = payload.sampleRunId;
+      setSampleRunErrorMessage(null);
+      setSampleRunStatus("running");
+      setSampleRunQueuePosition(null);
+      setConsoleActiveTab("test_result");
+    };
+
+    const onSampleFinished = (payload: SampleRunRecordDto) => {
+      if (payload.roomId !== roomId) return;
+      lastFinishedSampleRunIdRef.current = payload.sampleRunId;
+      if (activeSampleRunIdRef.current === payload.sampleRunId) {
+        activeSampleRunIdRef.current = null;
+      }
+      setSampleRunResult(payload);
+      setSampleRunStatus("finished");
+      setSampleRunQueuePosition(null);
+      setSampleRunErrorMessage(null);
+      setConsoleActiveTab("test_result");
+    };
+
     socket.on("submit:queued", onSubmitQueued);
     socket.on("submit:started", onSubmitStarted);
     socket.on("submit:result", onSubmitResult);
+    socket.on(SampleRunServerEventName.QUEUED, onSampleQueued);
+    socket.on(SampleRunServerEventName.STARTED, onSampleStarted);
+    socket.on(SampleRunServerEventName.FINISHED, onSampleFinished);
     socket.on("room:problem_changed", onProblemChanged);
+
+    // Reconnect recovery for dropped sample_run:* events
+    if (slug && activeSampleRunIdRef.current) {
+      const pendingId = activeSampleRunIdRef.current;
+      void getSampleRunApi(slug, pendingId)
+        .then((rec) => {
+          if (rec.roomId !== roomId) return;
+          if (rec.status === "finished") {
+            lastFinishedSampleRunIdRef.current = rec.sampleRunId;
+            activeSampleRunIdRef.current = null;
+            setSampleRunResult(rec);
+            setSampleRunStatus("finished");
+            setSampleRunQueuePosition(null);
+          } else if (rec.status === "running") {
+            setSampleRunStatus("running");
+          }
+        })
+        .catch(() => {
+          // Expired or not found
+        });
+    }
 
     return () => {
       socket.off("submit:queued", onSubmitQueued);
       socket.off("submit:started", onSubmitStarted);
       socket.off("submit:result", onSubmitResult);
+      socket.off(SampleRunServerEventName.QUEUED, onSampleQueued);
+      socket.off(SampleRunServerEventName.STARTED, onSampleStarted);
+      socket.off(SampleRunServerEventName.FINISHED, onSampleFinished);
       socket.off("room:problem_changed", onProblemChanged);
     };
-  }, [roomSocket.socketRef, roomSocket.connectionStatus, roomId]);
+  }, [roomSocket.socketRef, roomSocket.connectionStatus, roomId, slug]);
 
   // Subscribe to real-time interview & timer Socket.IO events (server-authoritative)
   useEffect(() => {
@@ -2856,6 +3112,7 @@ export default function RoomPage() {
                     submissions={roomSubmissions}
                     isLoadingSubmissions={isLoadingSubmissions}
                     onUseSampleStdin={handleUseSampleStdin}
+                    onLoadSampleTestcase={handleLoadSampleTestcase}
                     onChangeProblem={() => setIsPickerOpen(true)}
                     onSelectSubmission={(sub) => {
                       setLatestSubmission(sub);
@@ -3003,6 +3260,18 @@ export default function RoomPage() {
                       onRun={(stdinVal) => void handleRunCode(stdinVal)}
                       onClear={handleClearConsole}
                       hasProblem={Boolean(attachedProblemId)}
+                      isFunctionMode={isFunctionMode}
+                      paramMeta={problemDetail?.paramMeta ?? []}
+                      canonicalSamples={canonicalSamples}
+                      sampleCases={sampleCases}
+                      selectedSampleCaseIndex={selectedSampleCaseIndex}
+                      onSelectSampleCaseIndex={setSelectedSampleCaseIndex}
+                      onChangeSampleCases={setSampleCases}
+                      sampleRunStatus={sampleRunStatus}
+                      sampleRunQueuePosition={sampleRunQueuePosition}
+                      sampleRunErrorMessage={sampleRunErrorMessage}
+                      sampleRunResult={sampleRunResult}
+                      onRunSamples={() => void handleRunSamples()}
                       isSubmittingJudge={isSubmittingJudge}
                       judgeStatus={judgeStatus}
                       judgeQueuePosition={judgeQueuePosition}
@@ -3115,31 +3384,33 @@ export default function RoomPage() {
 
                   <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
                     {settings.layout.rightActiveTab === "members" && (
-                      <MembersPanel
-                        members={members}
-                        currentMember={currentMember}
-                        isLocalConnected={isLocalConnected}
-                        onlineCount={onlineCount}
-                        totalMembersCount={totalMembersCount}
-                        isMemberOnline={isMemberOnline}
-                        isOpen={isMembersOpen}
-                        onToggle={() => {
-                          rightPanelRef.current?.collapse();
-                          updateLayout({ rightCollapsed: true });
-                        }}
-                        onRemoveMember={handleRemoveMember}
-                        onKickMember={handleKickMember}
-                        onBanMember={handleBanMember}
-                        onUpdateRole={handleUpdateRole}
-                        triggerRef={membersTriggerRef}
-                        socketStatus={roomSocket.connectionStatus}
-                        typingMemberIds={typingMemberIds}
-                        typingMemberNames={typingMemberNames}
-                        followingMemberId={roomFollow.followingTarget?.memberId ?? null}
-                        followerMemberIds={roomFollow.followerMemberIds}
-                        onToggleFollow={roomFollow.toggleFollow}
-                        className="w-full h-full border-0 shadow-none"
-                      />
+                      <Suspense fallback={null}>
+                        <MembersPanel
+                          members={members}
+                          currentMember={currentMember}
+                          isLocalConnected={isLocalConnected}
+                          onlineCount={onlineCount}
+                          totalMembersCount={totalMembersCount}
+                          isMemberOnline={isMemberOnline}
+                          isOpen={isMembersOpen}
+                          onToggle={() => {
+                            rightPanelRef.current?.collapse();
+                            updateLayout({ rightCollapsed: true });
+                          }}
+                          onRemoveMember={handleRemoveMember}
+                          onKickMember={handleKickMember}
+                          onBanMember={handleBanMember}
+                          onUpdateRole={handleUpdateRole}
+                          triggerRef={membersTriggerRef}
+                          socketStatus={roomSocket.connectionStatus}
+                          typingMemberIds={typingMemberIds}
+                          typingMemberNames={typingMemberNames}
+                          followingMemberId={roomFollow.followingTarget?.memberId ?? null}
+                          followerMemberIds={roomFollow.followerMemberIds}
+                          onToggleFollow={roomFollow.toggleFollow}
+                          className="w-full h-full border-0 shadow-none"
+                        />
+                      </Suspense>
                     )}
                     <div
                       className={
@@ -3333,6 +3604,18 @@ export default function RoomPage() {
                     onRun={(stdinVal) => void handleRunCode(stdinVal)}
                     onClear={handleClearConsole}
                     hasProblem={Boolean(attachedProblemId)}
+                    isFunctionMode={isFunctionMode}
+                    paramMeta={problemDetail?.paramMeta ?? []}
+                    canonicalSamples={canonicalSamples}
+                    sampleCases={sampleCases}
+                    selectedSampleCaseIndex={selectedSampleCaseIndex}
+                    onSelectSampleCaseIndex={setSelectedSampleCaseIndex}
+                    onChangeSampleCases={setSampleCases}
+                    sampleRunStatus={sampleRunStatus}
+                    sampleRunQueuePosition={sampleRunQueuePosition}
+                    sampleRunErrorMessage={sampleRunErrorMessage}
+                    sampleRunResult={sampleRunResult}
+                    onRunSamples={() => void handleRunSamples()}
                     isSubmittingJudge={isSubmittingJudge}
                     judgeStatus={judgeStatus}
                     judgeQueuePosition={judgeQueuePosition}
@@ -3377,6 +3660,7 @@ export default function RoomPage() {
                       submissions={roomSubmissions}
                       isLoadingSubmissions={isLoadingSubmissions}
                       onUseSampleStdin={handleUseSampleStdin}
+                      onLoadSampleTestcase={handleLoadSampleTestcase}
                       onChangeProblem={() => setIsPickerOpen(true)}
                       onSelectSubmission={(sub) => {
                         setLatestSubmission(sub);
@@ -3392,28 +3676,30 @@ export default function RoomPage() {
 
               {mobileTab === "participants" && (
                 <div className="flex-1 min-h-0 flex flex-col">
-                  <MembersPanel
-                    members={members}
-                    currentMember={currentMember}
-                    isLocalConnected={isLocalConnected}
-                    onlineCount={onlineCount}
-                    totalMembersCount={totalMembersCount}
-                    isMemberOnline={isMemberOnline}
-                    isOpen={true}
-                    onToggle={() => setMobileTab("editor")}
-                    onRemoveMember={handleRemoveMember}
-                    onKickMember={handleKickMember}
-                    onBanMember={handleBanMember}
-                    onUpdateRole={handleUpdateRole}
-                    triggerRef={membersTriggerRef}
-                    socketStatus={roomSocket.connectionStatus}
-                    typingMemberIds={typingMemberIds}
-                    typingMemberNames={typingMemberNames}
-                    followingMemberId={roomFollow.followingTarget?.memberId ?? null}
-                    followerMemberIds={roomFollow.followerMemberIds}
-                    onToggleFollow={roomFollow.toggleFollow}
-                    className="w-full h-full border border-border-subtle rounded-xl shadow-none"
-                  />
+                  <Suspense fallback={null}>
+                    <MembersPanel
+                      members={members}
+                      currentMember={currentMember}
+                      isLocalConnected={isLocalConnected}
+                      onlineCount={onlineCount}
+                      totalMembersCount={totalMembersCount}
+                      isMemberOnline={isMemberOnline}
+                      isOpen={true}
+                      onToggle={() => setMobileTab("editor")}
+                      onRemoveMember={handleRemoveMember}
+                      onKickMember={handleKickMember}
+                      onBanMember={handleBanMember}
+                      onUpdateRole={handleUpdateRole}
+                      triggerRef={membersTriggerRef}
+                      socketStatus={roomSocket.connectionStatus}
+                      typingMemberIds={typingMemberIds}
+                      typingMemberNames={typingMemberNames}
+                      followingMemberId={roomFollow.followingTarget?.memberId ?? null}
+                      followerMemberIds={roomFollow.followerMemberIds}
+                      onToggleFollow={roomFollow.toggleFollow}
+                      className="w-full h-full border border-border-subtle rounded-xl shadow-none"
+                    />
+                  </Suspense>
                 </div>
               )}
 

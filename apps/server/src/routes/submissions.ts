@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { Router, Request, Response, NextFunction, RequestHandler } from "express";
+import { BATCH_WALL_TIME_MS } from "@pairprep/shared/judge";
 import {
   SubmitEnqueueResponseSchema,
   SubmitRequestBodySchema,
@@ -10,6 +11,7 @@ import {
   toSubmissionInterviewerDto,
   type SubmissionDetailEntry,
 } from "@pairprep/shared/submissions";
+import { buildFunctionDriver } from "../judge/driverCodegen.js";
 import { config } from "../config.js";
 import { AppError } from "../errors/AppError.js";
 import { roomMutationBarrier } from "../events/roomMutationBarrier.js";
@@ -339,6 +341,24 @@ export function createSubmissionsRouter(deps: CreateSubmissionsRouterDeps = {}):
 
             const submissionId = String(savedSubmission._id);
 
+            const isFunctionMode =
+              problemMeta.executionMode === "function" &&
+              Boolean(problemMeta.entrypoint) &&
+              Boolean(problemMeta.paramMeta?.length) &&
+              Boolean(problemMeta.returnType);
+
+            const driver = isFunctionMode
+              ? buildFunctionDriver({
+                  language: body.language,
+                  source: body.source,
+                  entrypoint: problemMeta.entrypoint!,
+                  paramMeta: problemMeta.paramMeta!,
+                  returnType: problemMeta.returnType!,
+                  mutateParamIndex: problemMeta.mutateParamIndex,
+                  nonce: crypto.randomBytes(16).toString("hex"),
+                })
+              : null;
+
             try {
               return queue.enqueueSubmit({
                 submissionId,
@@ -346,6 +366,17 @@ export function createSubmissionsRouter(deps: CreateSubmissionsRouterDeps = {}):
                 language: body.language,
                 source: body.source,
                 tests: runnerTests,
+                ...(driver
+                  ? {
+                      batchMode: "single_container" as const,
+                      wrappedSource: driver.wrappedSource,
+                      driverNonce: driver.nonce,
+                      compareMode: problemMeta.compareMode ?? "exact",
+                      userLineOffset: driver.userLineOffset,
+                      userEndLine: driver.userEndLine,
+                      batchWallTimeMs: BATCH_WALL_TIME_MS,
+                    }
+                  : {}),
                 submittedBy,
                 callbacks: {
                   onQueuePosition: async (pos) => {

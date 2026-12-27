@@ -66,8 +66,9 @@ class FakeRunnerClient implements RunnerClient {
     }
 
     const results = req.tests.map((t) => {
-      const actual = this.echoStdinAsStdout ? t.input : t.expected;
-      const verdict = actual === t.expected ? "Accepted" : "Wrong Answer";
+      const expected = t.expected ?? "";
+      const actual = this.echoStdinAsStdout ? t.input : expected;
+      const verdict = actual === expected ? "Accepted" : "Wrong Answer";
       return {
         index: t.index,
         verdict: verdict as "Accepted" | "Wrong Answer",

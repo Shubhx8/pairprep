@@ -1,5 +1,11 @@
 import crypto from "node:crypto";
 import mongoose from "mongoose";
+import type {
+  ExecutionMode,
+  JudgeCompareMode,
+  JudgeValueType,
+  ProblemParamMeta,
+} from "@pairprep/shared/judge";
 import {
   escapeRegexLiteral,
   type ProblemDifficulty,
@@ -19,6 +25,12 @@ export interface UpsertBankProblemInput {
   topics: string[];
   samples: ProblemSample[];
   starterCode: ProblemStarterCode;
+  executionMode?: ExecutionMode;
+  entrypoint?: string;
+  paramMeta?: ProblemParamMeta[];
+  returnType?: JudgeValueType;
+  mutateParamIndex?: number;
+  compareMode?: JudgeCompareMode;
   source: string;
   license: string;
   testCount: number;
@@ -149,18 +161,32 @@ export class ProblemRepo {
     ownerId: string | null;
     testCount: number;
     hiddenTestCount: number;
+    executionMode?: ExecutionMode;
+    entrypoint?: string;
+    paramMeta?: ProblemParamMeta[];
+    returnType?: JudgeValueType;
+    mutateParamIndex?: number;
+    compareMode?: JudgeCompareMode;
   } | null> {
     if (!mongoose.isValidObjectId(problemId)) {
       return null;
     }
     return ProblemModel.findById(problemId)
-      .select("visibility ownerId testCount hiddenTestCount")
+      .select(
+        "visibility ownerId testCount hiddenTestCount executionMode entrypoint paramMeta returnType mutateParamIndex compareMode"
+      )
       .lean<{
         _id: unknown;
         visibility: ProblemVisibility;
         ownerId: string | null;
         testCount: number;
         hiddenTestCount: number;
+        executionMode?: ExecutionMode;
+        entrypoint?: string;
+        paramMeta?: ProblemParamMeta[];
+        returnType?: JudgeValueType;
+        mutateParamIndex?: number;
+        compareMode?: JudgeCompareMode;
       } | null>()
       .exec();
   }
@@ -248,27 +274,44 @@ export class ProblemRepo {
    */
   public async upsertBankProblem(input: UpsertBankProblemInput): Promise<IProblem> {
     const visibility: ProblemVisibility = "bank";
-    return ProblemModel.findOneAndUpdate(
-      { slug: input.slug },
-      {
-        $set: {
-          title: input.title,
-          statementMd: input.statementMd,
-          constraintsMd: input.constraintsMd,
-          difficulty: input.difficulty,
-          topics: input.topics,
-          samples: input.samples,
-          starterCode: input.starterCode,
-          source: input.source,
-          license: input.license,
-          ownerId: null,
-          visibility,
-          testCount: input.testCount,
-          hiddenTestCount: input.hiddenTestCount,
-        },
-      },
-      { upsert: true, returnDocument: "after", setDefaultsOnInsert: true }
-    ).exec();
+    const setFields: Record<string, unknown> = {
+      title: input.title,
+      statementMd: input.statementMd,
+      constraintsMd: input.constraintsMd,
+      difficulty: input.difficulty,
+      topics: input.topics,
+      samples: input.samples,
+      starterCode: input.starterCode,
+      executionMode: input.executionMode ?? "stdio",
+      compareMode: input.compareMode ?? "exact",
+      source: input.source,
+      license: input.license,
+      ownerId: null,
+      visibility,
+      testCount: input.testCount,
+      hiddenTestCount: input.hiddenTestCount,
+    };
+    const unsetFields: Record<string, string> = {};
+    if (input.entrypoint !== undefined) setFields["entrypoint"] = input.entrypoint;
+    else unsetFields["entrypoint"] = "";
+    if (input.paramMeta !== undefined) setFields["paramMeta"] = input.paramMeta;
+    else unsetFields["paramMeta"] = "";
+    if (input.returnType !== undefined) setFields["returnType"] = input.returnType;
+    else unsetFields["returnType"] = "";
+    if (input.mutateParamIndex !== undefined)
+      setFields["mutateParamIndex"] = input.mutateParamIndex;
+    else unsetFields["mutateParamIndex"] = "";
+
+    const update: Record<string, unknown> = { $set: setFields };
+    if (Object.keys(unsetFields).length > 0) {
+      update["$unset"] = unsetFields;
+    }
+
+    return ProblemModel.findOneAndUpdate({ slug: input.slug }, update, {
+      upsert: true,
+      returnDocument: "after",
+      setDefaultsOnInsert: true,
+    }).exec();
   }
 }
 

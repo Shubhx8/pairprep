@@ -1,6 +1,8 @@
 import { z } from "zod";
+import { JUDGE_WRAPPED_SOURCE_MAX_BYTES } from "../judge/index.js";
+import { JudgeCompareModeSchema } from "../judge/schemas.js";
 import {
-  PROBLEM_MAX_TESTS,
+  PROBLEM_MAX_BANK_TESTS,
   PROBLEM_TEST_FIELD_MAX_BYTES,
   PROBLEM_TEST_TIME_LIMIT_MAX_MS,
   PROBLEM_TEST_TIME_LIMIT_MIN_MS,
@@ -14,7 +16,7 @@ import {
   truncateUtf8ToBytes,
 } from "../runs/index.js";
 
-export const JUDGE_MAX_TESTS = PROBLEM_MAX_TESTS;
+export const JUDGE_MAX_TESTS = PROBLEM_MAX_BANK_TESTS;
 export const JUDGE_SOURCE_MAX_BYTES = RUN_SOURCE_MAX_BYTES;
 export const JUDGE_TEST_FIELD_MAX_BYTES = PROBLEM_TEST_FIELD_MAX_BYTES;
 export const JUDGE_COMPILE_STDERR_MAX_BYTES = 8 * 1024;
@@ -136,7 +138,8 @@ export const RunnerJudgeTestInputSchema = z
       .max(JUDGE_TEST_FIELD_MAX_BYTES * 2)
       .refine(utf8BytesWithin(JUDGE_TEST_FIELD_MAX_BYTES), {
         message: `test expected output exceeds ${JUDGE_TEST_FIELD_MAX_BYTES} UTF-8 bytes`,
-      }),
+      })
+      .nullable(),
   })
   .strict();
 
@@ -158,6 +161,22 @@ export const RunnerJudgeRequestSchema = z
       .refine(utf8BytesWithin(JUDGE_SOURCE_MAX_BYTES), {
         message: `source exceeds ${JUDGE_SOURCE_MAX_BYTES} UTF-8 bytes`,
       }),
+    batchMode: z.enum(["per_test", "single_container"]).default("per_test"),
+    wrappedSource: z
+      .string()
+      .min(1)
+      .max(JUDGE_WRAPPED_SOURCE_MAX_BYTES * 2)
+      .refine(utf8BytesWithin(JUDGE_WRAPPED_SOURCE_MAX_BYTES), {
+        message: `wrappedSource exceeds ${JUDGE_WRAPPED_SOURCE_MAX_BYTES} UTF-8 bytes`,
+      })
+      .optional(),
+    driverNonce: z
+      .string()
+      .regex(/^[a-f0-9]{16,64}$/, "driverNonce must be 16-64 lowercase hex chars")
+      .optional(),
+    compareMode: JudgeCompareModeSchema.default("exact"),
+    userLineOffset: z.number().int().min(0).optional(),
+    userEndLine: z.number().int().min(1).optional(),
     stopOnFirstFatal: z.boolean().default(true),
     batchWallTimeMs: z
       .number()
@@ -169,6 +188,22 @@ export const RunnerJudgeRequestSchema = z
   })
   .strict()
   .superRefine((data, ctx) => {
+    if (data.batchMode === "single_container") {
+      if (!data.wrappedSource) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["wrappedSource"],
+          message: "wrappedSource is required when batchMode is single_container",
+        });
+      }
+      if (!data.driverNonce) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["driverNonce"],
+          message: "driverNonce is required when batchMode is single_container",
+        });
+      }
+    }
     const seen = new Set<number>();
     for (let i = 0; i < data.tests.length; i++) {
       const idx = data.tests[i]!.index;
@@ -193,6 +228,9 @@ export const RunnerJudgeTestResultSchema = z
     memKb: z.number().int().nonnegative().optional(),
     actual: z.string(),
     stderr: z.string(),
+    userStdout: z.string().optional(),
+    stdoutTruncated: z.boolean().optional(),
+    executedOnly: z.boolean().optional(),
   })
   .strict();
 

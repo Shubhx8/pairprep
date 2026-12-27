@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { Router, Request, Response, NextFunction, RequestHandler } from "express";
 import {
   LatestRunResponseSchema,
@@ -5,10 +6,17 @@ import {
   RunRecordDtoSchema,
   RunRequestBodySchema,
 } from "@pairprep/shared";
+import { compareJudgeValues, parseJudgeArgsArray } from "@pairprep/shared/judge";
+import {
+  SampleRunEnqueueResponseSchema,
+  SampleRunRecordDtoSchema,
+  SampleRunRequestBodySchema,
+} from "@pairprep/shared/judge/schemas";
 import { config } from "../config.js";
 import { AppError } from "../errors/AppError.js";
 import { roomMutationBarrier } from "../events/roomMutationBarrier.js";
 import { getSocketServer } from "../events/socketServer.js";
+import { buildFunctionDriver } from "../judge/driverCodegen.js";
 import { idempotencyMiddleware } from "../middleware/idempotency.js";
 import { requirePrincipal } from "../middleware/identity.js";
 import { rootLogger } from "../middleware/logger.js";
@@ -16,6 +24,8 @@ import {
   createRunRateLimiters,
   type RunRateLimiters,
 } from "../middleware/runRateLimiter.js";
+import { problemRepo } from "../repos/problemRepo.js";
+import { problemTestRepo } from "../repos/problemTestRepo.js";
 import { roomBanRepo } from "../repos/roomBanRepo.js";
 import { roomKickRepo } from "../repos/roomKickRepo.js";
 import { roomMemberRepo } from "../repos/roomMemberRepo.js";
@@ -23,6 +33,7 @@ import { roomRepo } from "../repos/roomRepo.js";
 import { HttpRunnerClient, type RunnerClient } from "../services/runnerClient.js";
 import { RunQueue } from "../services/runQueue.js";
 import { runStore, type RunStore } from "../services/runStore.js";
+import { sampleRunStore, type SampleRunStore } from "../services/sampleRunStore.js";
 
 function getParam(param: string | string[] | undefined): string {
   if (Array.isArray(param)) return param[0] || "";
@@ -72,6 +83,7 @@ export function getDefaultRunnerClient(): RunnerClient | null {
 export interface CreateRunsRouterDeps {
   readonly runQueue?: RunQueue;
   readonly runStore?: RunStore;
+  readonly sampleRunStore?: SampleRunStore;
   readonly isRunnerEnabled?: () => boolean;
   readonly rateLimiters?: RunRateLimiters;
 }
@@ -80,6 +92,7 @@ export function createRunsRouter(deps: CreateRunsRouterDeps = {}): Router {
   const router = Router();
   const queue = deps.runQueue ?? defaultRunQueue;
   const store = deps.runStore ?? runStore;
+  const sampleStore = deps.sampleRunStore ?? sampleRunStore;
   const isRunnerEnabled = deps.isRunnerEnabled ?? (() => config.RUNNER_ENABLED);
   const limiters = deps.rateLimiters ?? defaultRunRateLimiters;
 
@@ -260,6 +273,259 @@ export function createRunsRouter(deps: CreateRunsRouterDeps = {}): Router {
         );
 
         res.status(202).json(RunEnqueueResponseSchema.parse(enqueued));
+      } catch (err) {
+        handleRunRouteError(err, req, res, next);
+      }
+    }
+  );
+
+  const validateSampleRunPayload: RequestHandler = (
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): void => {
+    const parsed = SampleRunRequestBodySchema.safeParse(req.body);
+    if (!parsed.success) {
+      handleRunRouteError(
+        new AppError(
+          parsed.error.issues[0]?.message ?? "Invalid sample run payload",
+          400,
+          "VALIDATION_ERROR"
+        ),
+        req,
+        res,
+        next
+      );
+      return;
+    }
+    req.body = parsed.data;
+    next();
+  };
+
+  /**
+   * POST /api/v1/rooms/:slug/run-samples (T22a Rev 2)
+   * Runs visible sample cases (+ user-edited custom cases) inside ONE disposable container.
+   * NEVER reads hidden tests, NEVER writes to `submissions`, NEVER updates Streak.
+   */
+  router.post(
+    "/rooms/:slug/run-samples",
+    requirePrincipal,
+    authorizeRunRoomAccess,
+    validateSampleRunPayload,
+    limiters.userLimiter,
+    limiters.ipLimiter,
+    limiters.roomLimiter,
+    idempotencyMiddleware,
+    async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+      try {
+        if (!isRunnerEnabled()) {
+          throw new AppError(
+            "Code execution service is currently unavailable",
+            503,
+            "SANDBOX_UNAVAILABLE"
+          );
+        }
+
+        const principal = req.principal!;
+        const initialRoom = req.room!;
+        const body = SampleRunRequestBodySchema.parse(req.body);
+
+        const enqueued = await roomMutationBarrier.withAdmission(
+          initialRoom.id,
+          async () => {
+            const freshRoom = await roomRepo.findById(initialRoom.id);
+            if (!freshRoom || freshRoom.status === "deleted") {
+              throw new AppError("Room not found", 404, "ROOM_NOT_FOUND");
+            }
+            await verifyRunRoomPermissions(freshRoom, principal);
+
+            if (!freshRoom.problemId) {
+              throw new AppError(
+                "No problem is attached to this room",
+                400,
+                "NO_PROBLEM_ATTACHED"
+              );
+            }
+
+            const problemMeta = await problemRepo.findMetadataByIdForJudge(
+              freshRoom.problemId
+            );
+            if (!problemMeta) {
+              throw new AppError("Attached problem not found", 404, "PROBLEM_NOT_FOUND");
+            }
+            if (
+              problemMeta.executionMode !== "function" ||
+              !problemMeta.entrypoint ||
+              !problemMeta.paramMeta?.length ||
+              !problemMeta.returnType
+            ) {
+              throw new AppError(
+                "Attached problem does not use function-mode sample execution",
+                400,
+                "UNSUPPORTED_EXECUTION_MODE"
+              );
+            }
+
+            // STRICT INT-5: load ONLY visible sample tests (isHidden: false).
+            const visibleSamples = await problemTestRepo.findVisibleSampleTests(
+              String(problemMeta._id)
+            );
+
+            // Authoritative server-side comparison of parsed input vs DB visible samples:
+            // never trust client isCustom: false; modified inputs downgrade to expected: null.
+            const jobCases: Array<{
+              caseIndex: number;
+              isCustom: boolean;
+              input: string;
+              expected: string | null;
+            }> = [];
+            const runnerTests: Array<{
+              index: number;
+              timeLimitMs: number;
+              input: string;
+              expected: string | null;
+            }> = [];
+
+            for (const c of body.cases) {
+              const argsCheck = parseJudgeArgsArray(c.input, problemMeta.paramMeta);
+              if (!argsCheck.ok) {
+                throw new AppError(
+                  `Case ${c.caseIndex + 1}: ${argsCheck.error}`,
+                  400,
+                  "VALIDATION_ERROR"
+                );
+              }
+
+              const dbSample = visibleSamples[c.caseIndex];
+              let matchesDbSample = false;
+              if (dbSample) {
+                try {
+                  const dbParsed = JSON.parse(dbSample.input);
+                  matchesDbSample = compareJudgeValues(argsCheck.args, dbParsed, "exact");
+                } catch {
+                  matchesDbSample = false;
+                }
+              }
+
+              const isCustom = !matchesDbSample;
+              const expected = isCustom ? null : dbSample!.expected;
+
+              jobCases.push({
+                caseIndex: c.caseIndex,
+                isCustom,
+                input: c.input,
+                expected,
+              });
+              runnerTests.push({
+                index: c.caseIndex,
+                timeLimitMs: dbSample?.timeLimitMs ?? 2000,
+                input: c.input,
+                expected,
+              });
+            }
+
+            const driver = buildFunctionDriver({
+              language: body.language,
+              source: body.source,
+              entrypoint: problemMeta.entrypoint,
+              paramMeta: problemMeta.paramMeta,
+              returnType: problemMeta.returnType,
+              mutateParamIndex: problemMeta.mutateParamIndex,
+              nonce: crypto.randomBytes(16).toString("hex"),
+            });
+
+            return queue.enqueueSampleRun({
+              roomId: freshRoom.id,
+              problemId: String(problemMeta._id),
+              language: body.language,
+              source: body.source,
+              wrappedSource: driver.wrappedSource,
+              driverNonce: driver.nonce,
+              compareMode: problemMeta.compareMode ?? "exact",
+              userLineOffset: driver.userLineOffset,
+              userEndLine: driver.userEndLine,
+              cases: jobCases,
+              tests: runnerTests,
+              runBy: {
+                id: principal.id,
+                displayName: principal.displayName,
+                type: principal.type,
+              },
+            });
+          }
+        );
+
+        res.setHeader("Cache-Control", "no-store");
+        res.status(202).json(SampleRunEnqueueResponseSchema.parse(enqueued));
+      } catch (err) {
+        handleRunRouteError(err, req, res, next);
+      }
+    }
+  );
+
+  /**
+   * GET /api/v1/rooms/:slug/run-samples/:sampleRunId
+   * Bounded TTL in-memory reconnect recovery endpoint (zero DB writes).
+   */
+  router.get(
+    "/rooms/:slug/run-samples/:sampleRunId",
+    requirePrincipal,
+    async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+      try {
+        const principal = req.principal!;
+        const slug = getParam(req.params["slug"]).trim();
+        const sampleRunId = getParam(req.params["sampleRunId"]).trim();
+        if (!slug || !sampleRunId) {
+          throw new AppError("Sample run not found", 404, "RUN_NOT_FOUND");
+        }
+
+        const room = await roomRepo.findBySlug(slug);
+        if (!room || room.status === "deleted") {
+          throw new AppError("Room not found", 404, "ROOM_NOT_FOUND");
+        }
+
+        const isBanned = await roomBanRepo.isBanned(
+          room.id,
+          principal.type,
+          principal.id
+        );
+        if (isBanned) {
+          throw new AppError(
+            "You have been removed from this room by the host and cannot access it",
+            403,
+            "MEMBER_BANNED"
+          );
+        }
+
+        const isKicked = await roomKickRepo.isKicked(
+          room.id,
+          principal.type,
+          principal.id
+        );
+        if (isKicked) {
+          throw new AppError(
+            "You have been temporarily removed from this room. Please try again later.",
+            403,
+            "MEMBER_KICKED"
+          );
+        }
+
+        const member = await roomMemberRepo.findMember(room.id, principal.id);
+        if (!member) {
+          throw new AppError(
+            "Access denied: you are not a member of this room",
+            403,
+            "FORBIDDEN"
+          );
+        }
+
+        const record = sampleStore.get(sampleRunId);
+        if (!record || record.roomId !== room.id) {
+          throw new AppError("Sample run not found", 404, "RUN_NOT_FOUND");
+        }
+
+        res.setHeader("Cache-Control", "no-store");
+        res.json(SampleRunRecordDtoSchema.parse(record));
       } catch (err) {
         handleRunRouteError(err, req, res, next);
       }

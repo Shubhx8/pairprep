@@ -96,8 +96,12 @@ app.use(
 );
 
 // Content-Type validation and strict JSON payload size limits
-// (192 KB on /run, 256 KB on POST /problems for PB-4 128 KiB tests + 16 KiB statement, 100 KB elsewhere)
+// (192 KB on /run, 256 KB on /run-samples and POST /problems for PB-4 128 KiB tests + 16 KiB statement, 100 KB elsewhere)
 app.use(validateContentType);
+app.use(
+  /^\/api\/v1\/rooms\/[^/]+\/run-samples$/,
+  express.json({ limit: "256kb", inflate: false })
+);
 app.use(
   /^\/api\/v1\/rooms\/[^/]+\/run$/,
   express.json({ limit: "192kb", inflate: false })

@@ -199,11 +199,11 @@ describe("Problem Bank API & Hidden-Test Isolation (/api/v1/problems)", () => {
 
     const resBank = await agent.get("/api/v1/problems").expect(200);
     expect(resBank.headers["cache-control"]).toBe("private, max-age=30");
-    expect(resBank.body.items).toHaveLength(8);
+    expect(resBank.body.items).toHaveLength(11);
     expect(resBank.body.nextCursor).toBeNull();
 
     const easyRes = await agent.get("/api/v1/problems?difficulty=easy").expect(200);
-    expect(easyRes.body.items).toHaveLength(3);
+    expect(easyRes.body.items).toHaveLength(6);
     for (const item of easyRes.body.items) {
       expect(item.difficulty).toBe("easy");
       expect(item.ownerId).toBeUndefined();
@@ -219,7 +219,7 @@ describe("Problem Bank API & Hidden-Test Isolation (/api/v1/problems)", () => {
       .expect(200);
     expect(hostileRes.body.items).toEqual([]);
 
-    // Cursor pagination over 8 problems with limit=3 -> 3 + 3 + 2, zero overlap
+    // Cursor pagination over 11 problems with limit=3 -> 3 + 3 + 3 + 2, zero overlap
     const page1 = await agent.get("/api/v1/problems?limit=3").expect(200);
     expect(page1.body.items).toHaveLength(3);
     expect(page1.body.nextCursor).toBeTruthy();
@@ -233,15 +233,24 @@ describe("Problem Bank API & Hidden-Test Isolation (/api/v1/problems)", () => {
     const page3 = await agent
       .get(`/api/v1/problems?limit=3&cursor=${page2.body.nextCursor}`)
       .expect(200);
-    expect(page3.body.items).toHaveLength(2);
-    expect(page3.body.nextCursor).toBeNull();
+    expect(page3.body.items).toHaveLength(3);
+    expect(page3.body.nextCursor).toBeTruthy();
+
+    const page4 = await agent
+      .get(`/api/v1/problems?limit=3&cursor=${page3.body.nextCursor}`)
+      .expect(200);
+    expect(page4.body.items).toHaveLength(2);
+    expect(page4.body.nextCursor).toBeNull();
 
     const seenIds = new Set(
-      [...page1.body.items, ...page2.body.items, ...page3.body.items].map(
-        (i: { id: string }) => i.id
-      )
+      [
+        ...page1.body.items,
+        ...page2.body.items,
+        ...page3.body.items,
+        ...page4.body.items,
+      ].map((i: { id: string }) => i.id)
     );
-    expect(seenIds.size).toBe(8);
+    expect(seenIds.size).toBe(11);
 
     // Unknown query key rejected by strict Zod schema
     const badQuery = await agent.get("/api/v1/problems?includeHidden=true").expect(400);
@@ -335,15 +344,15 @@ describe("Problem Bank API & Hidden-Test Isolation (/api/v1/problems)", () => {
     expect(JSON.stringify(all)).toContain(HIDDEN_CANARY);
   });
 
-  it("seeds the 8 starter problems idempotently without duplicates", async () => {
+  it("seeds all 11 bank problems (8 stdio + 3 function pilots) idempotently without duplicates", async () => {
     const bank = loadBankProblemFiles();
     const first = await seedBankProblems(bank);
     const second = await seedBankProblems(bank);
 
-    expect(first).toEqual({ seededProblems: 8, seededTests: 56 });
-    expect(second).toEqual({ seededProblems: 8, seededTests: 56 });
-    expect(await ProblemModel.countDocuments({})).toBe(8);
-    expect(await ProblemTestModel.countDocuments({})).toBe(56);
+    expect(first).toEqual({ seededProblems: 11, seededTests: 216 });
+    expect(second).toEqual({ seededProblems: 11, seededTests: 216 });
+    expect(await ProblemModel.countDocuments({})).toBe(11);
+    expect(await ProblemTestModel.countDocuments({})).toBe(216);
   });
 
   it("normalizeJudgeOutput detects mismatched output while accepting CRLF/trailing whitespace", () => {

@@ -9,6 +9,7 @@ import {
   RefreshCw,
   ArrowRightToLine,
 } from "lucide-react";
+import { formatSampleInputForDisplay } from "@pairprep/shared/judge";
 import type { ProblemDetailDto } from "@pairprep/shared/problems";
 import type { SubmissionAnyDto } from "../../lib/apiClient.js";
 import { SafeMarkdown } from "../../lib/safeMarkdown.js";
@@ -31,6 +32,7 @@ export interface ProblemPanelProps {
   submissions: SubmissionAnyDto[];
   isLoadingSubmissions: boolean;
   onUseSampleStdin: (input: string) => void;
+  onLoadSampleTestcase?: (caseIndex: number) => void;
   onChangeProblem: () => void;
   onSelectSubmission: (submission: SubmissionAnyDto) => void;
   onRefreshSubmissions: () => void;
@@ -51,6 +53,7 @@ export function ProblemPanel({
   submissions,
   isLoadingSubmissions,
   onUseSampleStdin,
+  onLoadSampleTestcase,
   onChangeProblem,
   onSelectSubmission,
   onRefreshSubmissions,
@@ -348,15 +351,27 @@ export function ProblemPanel({
                         <span className="text-[11px] font-semibold text-text-primary">
                           Example {idx + 1}
                         </span>
-                        <button
-                          type="button"
-                          onClick={() => onUseSampleStdin(sample.input)}
-                          data-testid={`use-sample-stdin-${idx}`}
-                          className="inline-flex items-center gap-1 rounded-md border border-border-subtle bg-surface px-2 py-0.5 text-[10px] font-medium text-text-secondary hover:text-primary hover:border-primary/40 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        >
-                          <ArrowRightToLine className="h-3 w-3" aria-hidden="true" />
-                          Use as stdin
-                        </button>
+                        {problem.executionMode === "function" && onLoadSampleTestcase ? (
+                          <button
+                            type="button"
+                            onClick={() => onLoadSampleTestcase(idx)}
+                            data-testid={`load-sample-testcase-${idx}`}
+                            className="inline-flex items-center gap-1 rounded-md border border-border-subtle bg-surface px-2 py-0.5 text-[10px] font-medium text-text-secondary hover:text-primary hover:border-primary/40 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          >
+                            <ArrowRightToLine className="h-3 w-3" aria-hidden="true" />
+                            Load in Testcase
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => onUseSampleStdin(sample.input)}
+                            data-testid={`use-sample-stdin-${idx}`}
+                            className="inline-flex items-center gap-1 rounded-md border border-border-subtle bg-surface px-2 py-0.5 text-[10px] font-medium text-text-secondary hover:text-primary hover:border-primary/40 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          >
+                            <ArrowRightToLine className="h-3 w-3" aria-hidden="true" />
+                            Use as stdin
+                          </button>
+                        )}
                       </div>
 
                       <div className="space-y-2 text-[11px] font-mono">
@@ -376,9 +391,27 @@ export function ProblemPanel({
                               )}
                             </button>
                           </div>
-                          <pre className="whitespace-pre-wrap break-words rounded border border-border-subtle bg-surface p-2 text-text-primary">
-                            {sample.input || "(empty)"}
-                          </pre>
+                          {problem.executionMode === "function" &&
+                          problem.paramMeta &&
+                          problem.paramMeta.length > 0 ? (
+                            <div className="rounded border border-border-subtle bg-surface p-2 text-text-primary space-y-0.5">
+                              {formatSampleInputForDisplay(
+                                sample.input,
+                                problem.paramMeta
+                              ).map((param) => (
+                                <div key={param.name} className="break-words">
+                                  <span className="text-text-subtle">
+                                    {param.name} ={" "}
+                                  </span>
+                                  <span>{param.value}</span>
+                                </div>
+                              ))}
+                            </div>
+                          ) : (
+                            <pre className="whitespace-pre-wrap break-words rounded border border-border-subtle bg-surface p-2 text-text-primary">
+                              {sample.input || "(empty)"}
+                            </pre>
+                          )}
                         </div>
 
                         <div>

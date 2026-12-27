@@ -1,4 +1,27 @@
 import { z } from "zod";
+import {
+  PROBLEM_MAX_BANK_COMBINED_TEST_BYTES,
+  PROBLEM_MAX_BANK_TESTS,
+  PROBLEM_MAX_CUSTOM_TESTS,
+  isValidJudgeValue,
+  parseJudgeArgsArray,
+  type ExecutionMode,
+  type JudgeCompareMode,
+  type JudgeValueType,
+  type ProblemParamMeta,
+} from "../judge/index.js";
+import {
+  ExecutionModeSchema,
+  JudgeCompareModeSchema,
+  JudgeValueTypeSchema,
+  ProblemParamMetaSchema,
+} from "../judge/schemas.js";
+
+export {
+  PROBLEM_MAX_BANK_COMBINED_TEST_BYTES,
+  PROBLEM_MAX_BANK_TESTS,
+  PROBLEM_MAX_CUSTOM_TESTS,
+};
 
 export const PROBLEM_TITLE_MAX_CHARS = 120;
 export const PROBLEM_STATEMENT_MAX_BYTES = 16 * 1024;
@@ -11,7 +34,7 @@ export const PROBLEM_MAX_TOPICS = 5;
 export const PROBLEM_MIN_BANK_SAMPLES = 2;
 export const PROBLEM_MIN_BANK_TESTS = 6;
 export const PROBLEM_MIN_BANK_HIDDEN_TESTS = 3;
-export const PROBLEM_MAX_TESTS = 25;
+export const PROBLEM_MAX_TESTS = PROBLEM_MAX_CUSTOM_TESTS;
 export const PROBLEM_MAX_CUSTOM_COMBINED_TEST_BYTES = 128 * 1024;
 export const PROBLEM_MAX_CUSTOM_PER_USER = 20;
 export const PROBLEM_MAX_CUSTOM_SAMPLES = 3;
@@ -167,16 +190,30 @@ export const ProblemBankFileSchema = z
       }),
     samples: z.array(ProblemSampleSchema).min(PROBLEM_MIN_BANK_SAMPLES),
     starterCode: ProblemStarterCodeSchema,
+    executionMode: ExecutionModeSchema.default("stdio"),
+    entrypoint: z
+      .string()
+      .trim()
+      .min(1)
+      .max(64)
+      .regex(/^[a-zA-Z_][a-zA-Z0-9_]*$/, "entrypoint must be a valid identifier")
+      .optional(),
+    paramMeta: z.array(ProblemParamMetaSchema).min(1).max(10).optional(),
+    returnType: JudgeValueTypeSchema.optional(),
+    mutateParamIndex: z.number().int().min(0).max(9).optional(),
+    compareMode: JudgeCompareModeSchema.default("exact"),
     tests: z
       .array(ProblemTestCaseInputSchema)
       .min(PROBLEM_MIN_BANK_TESTS)
-      .max(PROBLEM_MAX_TESTS),
+      .max(PROBLEM_MAX_BANK_TESTS),
   })
   .strict()
   .superRefine((data, ctx) => {
+    let combinedBytes = 0;
     const seenOrders = new Set<number>();
     for (let i = 0; i < data.tests.length; i++) {
       const t = data.tests[i]!;
+      combinedBytes += utf8ByteLength(t.input) + utf8ByteLength(t.expected);
       if (seenOrders.has(t.order)) {
         ctx.addIssue({
           code: "custom",
@@ -185,6 +222,97 @@ export const ProblemBankFileSchema = z
         });
       }
       seenOrders.add(t.order);
+    }
+
+    if (combinedBytes > PROBLEM_MAX_BANK_COMBINED_TEST_BYTES) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["tests"],
+        message: `Combined bank test input and expected output exceed ${PROBLEM_MAX_BANK_COMBINED_TEST_BYTES} UTF-8 bytes`,
+      });
+    }
+
+    if (data.executionMode === "function") {
+      if (!data.entrypoint) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["entrypoint"],
+          message: "entrypoint is required when executionMode is function",
+        });
+      }
+      if (!data.paramMeta || data.paramMeta.length === 0) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["paramMeta"],
+          message: "paramMeta is required when executionMode is function",
+        });
+      }
+      if (!data.returnType) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["returnType"],
+          message: "returnType is required when executionMode is function",
+        });
+      }
+      if (data.returnType === "void") {
+        if (
+          data.mutateParamIndex === undefined ||
+          !data.paramMeta ||
+          data.mutateParamIndex < 0 ||
+          data.mutateParamIndex >= data.paramMeta.length
+        ) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["mutateParamIndex"],
+            message:
+              "mutateParamIndex must reference a valid paramMeta index when returnType is void",
+          });
+        }
+      } else if (data.mutateParamIndex !== undefined) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["mutateParamIndex"],
+          message: "mutateParamIndex is only allowed when returnType is void",
+        });
+      }
+
+      if (data.paramMeta && data.returnType) {
+        const effectiveReturnType =
+          data.returnType === "void" && data.mutateParamIndex !== undefined
+            ? data.paramMeta[data.mutateParamIndex]?.type
+            : data.returnType;
+        for (let i = 0; i < data.tests.length; i++) {
+          const t = data.tests[i]!;
+          const argsCheck = parseJudgeArgsArray(t.input, data.paramMeta);
+          if (!argsCheck.ok) {
+            ctx.addIssue({
+              code: "custom",
+              path: ["tests", i, "input"],
+              message: argsCheck.error,
+            });
+          }
+          if (effectiveReturnType) {
+            let parsedExp: unknown;
+            try {
+              parsedExp = JSON.parse(t.expected);
+            } catch {
+              ctx.addIssue({
+                code: "custom",
+                path: ["tests", i, "expected"],
+                message: "Expected output must be valid JSON in function mode",
+              });
+              continue;
+            }
+            if (!isValidJudgeValue(parsedExp, effectiveReturnType)) {
+              ctx.addIssue({
+                code: "custom",
+                path: ["tests", i, "expected"],
+                message: `Expected output must match type ${effectiveReturnType}`,
+              });
+            }
+          }
+        }
+      }
     }
 
     const hiddenCount = data.tests.filter((t) => t.isHidden).length;
@@ -255,6 +383,12 @@ export const ProblemDetailDtoSchema = z
     topics: z.array(ProblemTopicSchema),
     samples: z.array(ProblemSampleSchema),
     starterCode: ProblemStarterCodeSchema,
+    executionMode: ExecutionModeSchema.default("stdio"),
+    entrypoint: z.string().optional(),
+    paramMeta: z.array(ProblemParamMetaSchema).optional(),
+    returnType: JudgeValueTypeSchema.optional(),
+    mutateParamIndex: z.number().int().min(0).max(9).optional(),
+    compareMode: JudgeCompareModeSchema.optional(),
     testCount: z.number().int().nonnegative(),
     hiddenTestCount: z.number().int().nonnegative(),
     visibility: ProblemVisibilitySchema,
@@ -467,6 +601,12 @@ interface ProblemDocLike {
   topics: string[];
   samples?: ProblemSample[];
   starterCode?: ProblemStarterCode;
+  executionMode?: ExecutionMode;
+  entrypoint?: string;
+  paramMeta?: ProblemParamMeta[];
+  returnType?: JudgeValueType;
+  mutateParamIndex?: number;
+  compareMode?: JudgeCompareMode;
   testCount: number;
   hiddenTestCount: number;
   visibility: ProblemVisibility;
@@ -518,6 +658,16 @@ export function toProblemDetailDto(doc: ProblemDocLike): ProblemDetailDto {
       cpp: doc.starterCode?.cpp ?? "",
       javascript: doc.starterCode?.javascript ?? "",
     },
+    executionMode: doc.executionMode ?? "stdio",
+    ...(doc.entrypoint !== undefined ? { entrypoint: doc.entrypoint } : {}),
+    ...(doc.paramMeta !== undefined
+      ? { paramMeta: doc.paramMeta.map((p) => ({ name: p.name, type: p.type })) }
+      : {}),
+    ...(doc.returnType !== undefined ? { returnType: doc.returnType } : {}),
+    ...(doc.mutateParamIndex !== undefined
+      ? { mutateParamIndex: doc.mutateParamIndex }
+      : {}),
+    ...(doc.compareMode !== undefined ? { compareMode: doc.compareMode } : {}),
     testCount: doc.testCount,
     hiddenTestCount: doc.hiddenTestCount,
     visibility: doc.visibility,

@@ -15,6 +15,17 @@ import {
   truncateUtf8ToBytes,
 } from "@pairprep/shared";
 import {
+  BATCH_WALL_TIME_MS,
+  SampleRunServerEventName,
+  type JudgeCompareMode,
+  type SampleRunCaseResult,
+  type SampleRunEnqueueResponse,
+  type SampleRunQueuedEventPayload,
+  type SampleRunRecordDto,
+  type SampleRunStartedEventPayload,
+  type SampleRunVerdict,
+} from "@pairprep/shared/judge";
+import {
   JUDGE_BATCH_WALL_TIME_MS,
   SUBMIT_EVENT_NAMES,
   type RunnerJudgeResponse,
@@ -27,6 +38,7 @@ import { roomMutationBarrier } from "../events/roomMutationBarrier.js";
 import { rootLogger } from "../middleware/logger.js";
 import type { RunnerClient } from "./runnerClient.js";
 import type { RunStore } from "./runStore.js";
+import { sampleRunStore, type SampleRunStore } from "./sampleRunStore.js";
 
 export interface SocketBroadcaster {
   to(room: string): {
@@ -60,26 +72,62 @@ interface QueuedSubmitJob {
   readonly language: ExecutionLanguage;
   readonly source: string;
   readonly tests: readonly RunnerJudgeTestInput[];
+  readonly batchMode?: "per_test" | "single_container";
+  readonly wrappedSource?: string;
+  readonly driverNonce?: string;
+  readonly compareMode?: JudgeCompareMode;
+  readonly userLineOffset?: number;
+  readonly userEndLine?: number;
+  readonly batchWallTimeMs?: number;
   readonly submittedBy: RunByDto;
   readonly enqueuedAtMs: number;
   readonly callbacks: SubmitJobCallbacks;
   queueTimer: ReturnType<typeof setTimeout> | null;
 }
 
-type QueuedJob = QueuedRunJob | QueuedSubmitJob;
+export interface SampleRunJobCaseMeta {
+  readonly caseIndex: number;
+  readonly isCustom: boolean;
+  readonly input: string;
+  readonly expected: string | null;
+}
+
+interface QueuedSampleRunJob {
+  readonly kind: "sample_run";
+  readonly sampleRunId: string;
+  readonly roomId: string;
+  readonly problemId: string;
+  readonly language: ExecutionLanguage;
+  readonly source: string;
+  readonly wrappedSource: string;
+  readonly driverNonce: string;
+  readonly compareMode: JudgeCompareMode;
+  readonly userLineOffset: number;
+  readonly userEndLine: number;
+  readonly cases: readonly SampleRunJobCaseMeta[];
+  readonly tests: readonly RunnerJudgeTestInput[];
+  readonly runBy: RunByDto;
+  readonly enqueuedAtMs: number;
+  queueTimer: ReturnType<typeof setTimeout> | null;
+}
+
+type QueuedJob = QueuedRunJob | QueuedSubmitJob | QueuedSampleRunJob;
 
 function getJobId(job: QueuedJob): string {
-  return job.kind === "run" ? job.runId : job.submissionId;
+  if (job.kind === "run") return job.runId;
+  if (job.kind === "sample_run") return job.sampleRunId;
+  return job.submissionId;
 }
 
 function getJobOwnerId(job: QueuedJob): string {
-  return job.kind === "run" ? job.runBy.id : job.submittedBy.id;
+  return job.kind === "submit" ? job.submittedBy.id : job.runBy.id;
 }
 
 export interface RunQueueOptions {
   readonly maxActive?: number;
   readonly maxWaiting?: number;
   readonly queueTimeoutMs?: number;
+  readonly sampleRunStore?: SampleRunStore;
 }
 
 export class RunQueue {
@@ -93,6 +141,7 @@ export class RunQueue {
   private readonly maxActive: number;
   private readonly maxWaiting: number;
   private readonly queueTimeoutMs: number;
+  private readonly sampleStore: SampleRunStore;
 
   constructor(
     private runnerClient: RunnerClient | null,
@@ -103,6 +152,7 @@ export class RunQueue {
     this.maxActive = options.maxActive ?? RUN_QUEUE_ACTIVE_CAP;
     this.maxWaiting = options.maxWaiting ?? RUN_QUEUE_WAIT_CAP;
     this.queueTimeoutMs = options.queueTimeoutMs ?? RUN_QUEUE_TIMEOUT_MS;
+    this.sampleStore = options.sampleRunStore ?? sampleRunStore;
   }
 
   setRunnerClient(client: RunnerClient | null): void {
@@ -225,6 +275,13 @@ export class RunQueue {
     language: ExecutionLanguage;
     source: string;
     tests: readonly RunnerJudgeTestInput[];
+    batchMode?: "per_test" | "single_container";
+    wrappedSource?: string;
+    driverNonce?: string;
+    compareMode?: JudgeCompareMode;
+    userLineOffset?: number;
+    userEndLine?: number;
+    batchWallTimeMs?: number;
     submittedBy: RunByDto;
     callbacks: SubmitJobCallbacks;
   }): { submissionId: string; status: "queued"; queuePosition: number } {
@@ -241,6 +298,19 @@ export class RunQueue {
       language: input.language,
       source: input.source,
       tests: input.tests,
+      ...(input.batchMode !== undefined ? { batchMode: input.batchMode } : {}),
+      ...(input.wrappedSource !== undefined
+        ? { wrappedSource: input.wrappedSource }
+        : {}),
+      ...(input.driverNonce !== undefined ? { driverNonce: input.driverNonce } : {}),
+      ...(input.compareMode !== undefined ? { compareMode: input.compareMode } : {}),
+      ...(input.userLineOffset !== undefined
+        ? { userLineOffset: input.userLineOffset }
+        : {}),
+      ...(input.userEndLine !== undefined ? { userEndLine: input.userEndLine } : {}),
+      ...(input.batchWallTimeMs !== undefined
+        ? { batchWallTimeMs: input.batchWallTimeMs }
+        : {}),
       submittedBy: input.submittedBy,
       enqueuedAtMs: createdAt.getTime(),
       callbacks: input.callbacks,
@@ -276,6 +346,89 @@ export class RunQueue {
     };
   }
 
+  /**
+   * Enqueues a visible sample-run batch onto the SAME single FIFO slot as Run and Submit.
+   * Zero DB writes, zero hidden tests, zero Streak impact (T22a Rev 2).
+   */
+  enqueueSampleRun(input: {
+    sampleRunId?: string;
+    roomId: string;
+    problemId: string;
+    language: ExecutionLanguage;
+    source: string;
+    wrappedSource: string;
+    driverNonce: string;
+    compareMode: JudgeCompareMode;
+    userLineOffset: number;
+    userEndLine: number;
+    cases: readonly SampleRunJobCaseMeta[];
+    tests: readonly RunnerJudgeTestInput[];
+    runBy: RunByDto;
+  }): SampleRunEnqueueResponse {
+    this.assertCanEnqueue(input.runBy.id);
+
+    const sampleRunId = input.sampleRunId ?? crypto.randomUUID();
+    const activeCount = this.activeJob ? 1 : 0;
+    const queuePosition = this.waiting.length + 1;
+    const createdAt = new Date();
+
+    const job: QueuedSampleRunJob = {
+      kind: "sample_run",
+      sampleRunId,
+      roomId: input.roomId,
+      problemId: input.problemId,
+      language: input.language,
+      source: input.source,
+      wrappedSource: input.wrappedSource,
+      driverNonce: input.driverNonce,
+      compareMode: input.compareMode,
+      userLineOffset: input.userLineOffset,
+      userEndLine: input.userEndLine,
+      cases: input.cases,
+      tests: input.tests,
+      runBy: input.runBy,
+      enqueuedAtMs: createdAt.getTime(),
+      queueTimer: null,
+    };
+
+    this.pendingUsers.add(input.runBy.id);
+    this.sampleStore.createQueued({
+      sampleRunId,
+      roomId: input.roomId,
+      problemId: input.problemId,
+      language: input.language,
+      totalCases: input.cases.length,
+      queuePosition,
+      runBy: input.runBy,
+      createdAt,
+    });
+
+    if (activeCount >= this.maxActive) {
+      job.queueTimer = setTimeout(() => {
+        this.handleQueueTimeout(job.sampleRunId);
+      }, this.queueTimeoutMs);
+    }
+    this.waiting.push(job);
+
+    const queuedPayload: SampleRunQueuedEventPayload = {
+      sampleRunId,
+      roomId: input.roomId,
+      language: input.language,
+      queuePosition,
+      queuedAt: createdAt.toISOString(),
+      runBy: input.runBy,
+    };
+    this.emitToRoom(input.roomId, SampleRunServerEventName.QUEUED, queuedPayload);
+
+    this.dispatchNext();
+
+    return {
+      sampleRunId,
+      status: "queued",
+      queuePosition,
+    };
+  }
+
   private handleQueueTimeout(jobId: string): void {
     const idx = this.waiting.findIndex((j) => getJobId(j) === jobId);
     if (idx === -1) return;
@@ -304,6 +457,8 @@ export class RunQueue {
       const pos = idx + 1;
       if (waitingJob.kind === "run") {
         this.runStore.updateQueuePosition(waitingJob.runId, pos);
+      } else if (waitingJob.kind === "sample_run") {
+        this.sampleStore.updateQueuePosition(waitingJob.sampleRunId, pos);
       } else if (waitingJob.callbacks.onQueuePosition) {
         Promise.resolve(waitingJob.callbacks.onQueuePosition(pos)).catch(() => {});
       }
@@ -355,6 +510,16 @@ export class RunQueue {
         runBy: job.runBy,
       };
       this.emitToRoom(job.roomId, ServerEventName.RUN_STARTED, startedPayload);
+    } else if (job.kind === "sample_run") {
+      this.sampleStore.markStarted(job.sampleRunId, startedAt);
+      const startedPayload: SampleRunStartedEventPayload = {
+        sampleRunId: job.sampleRunId,
+        roomId: job.roomId,
+        language: job.language,
+        startedAt: startedAt.toISOString(),
+        runBy: job.runBy,
+      };
+      this.emitToRoom(job.roomId, SampleRunServerEventName.STARTED, startedPayload);
     } else {
       const startedPayload: SubmitStartedEventPayload = {
         submissionId: job.submissionId,
@@ -369,7 +534,9 @@ export class RunQueue {
     this.activePromise = (
       job.kind === "run"
         ? this.executeRunJob(job, this.activeAbortController.signal)
-        : this.executeSubmitJob(job, startedAt, this.activeAbortController.signal)
+        : job.kind === "sample_run"
+          ? this.executeSampleRunJob(job, this.activeAbortController.signal)
+          : this.executeSubmitJob(job, startedAt, this.activeAbortController.signal)
     ).finally(() => {
       this.activeJob = null;
       this.activeAbortController = null;
@@ -492,8 +659,18 @@ export class RunQueue {
           runId: `sub_${job.submissionId.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 48)}`,
           language: job.language,
           source: job.source,
+          batchMode: job.batchMode ?? "per_test",
+          ...(job.wrappedSource !== undefined
+            ? { wrappedSource: job.wrappedSource }
+            : {}),
+          ...(job.driverNonce !== undefined ? { driverNonce: job.driverNonce } : {}),
+          compareMode: job.compareMode ?? "exact",
+          ...(job.userLineOffset !== undefined
+            ? { userLineOffset: job.userLineOffset }
+            : {}),
+          ...(job.userEndLine !== undefined ? { userEndLine: job.userEndLine } : {}),
           stopOnFirstFatal: true,
-          batchWallTimeMs: JUDGE_BATCH_WALL_TIME_MS,
+          batchWallTimeMs: job.batchWallTimeMs ?? JUDGE_BATCH_WALL_TIME_MS,
           tests: [...job.tests],
         },
         signal
@@ -519,11 +696,132 @@ export class RunQueue {
     }
   }
 
+  private async executeSampleRunJob(
+    job: QueuedSampleRunJob,
+    signal: AbortSignal
+  ): Promise<void> {
+    if (!this.runnerClient || typeof this.runnerClient.judgeBatch !== "function") {
+      await this.finishWithInternalError(
+        job,
+        "Judge service is temporarily unavailable; please retry.",
+        new Date()
+      );
+      return;
+    }
+
+    try {
+      const judgeResult = await this.runnerClient.judgeBatch(
+        {
+          runId: `smp_${job.sampleRunId.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 48)}`,
+          language: job.language,
+          source: job.source,
+          batchMode: "single_container",
+          wrappedSource: job.wrappedSource,
+          driverNonce: job.driverNonce,
+          compareMode: job.compareMode,
+          userLineOffset: job.userLineOffset,
+          userEndLine: job.userEndLine,
+          stopOnFirstFatal: true,
+          batchWallTimeMs: BATCH_WALL_TIME_MS,
+          tests: [...job.tests],
+        },
+        signal
+      );
+
+      const caseByIndex = new Map(job.cases.map((c) => [c.caseIndex, c] as const));
+      const resultCases: SampleRunCaseResult[] = [];
+      let passedCases = 0;
+      let comparableCases = 0;
+
+      for (const r of judgeResult.results) {
+        const meta = caseByIndex.get(r.index);
+        if (!meta) continue;
+        const isExecutedOnly =
+          r.executedOnly === true || meta.isCustom || meta.expected === null;
+        const verdict: SampleRunVerdict =
+          isExecutedOnly && r.verdict === "Accepted" ? "Executed" : r.verdict;
+        if (!isExecutedOnly) {
+          comparableCases++;
+          if (verdict === "Accepted") passedCases++;
+        }
+        resultCases.push({
+          caseIndex: meta.caseIndex,
+          isCustom: meta.isCustom,
+          verdict,
+          input: meta.input,
+          expected: meta.expected,
+          actual: r.actual,
+          userStdout: r.userStdout ?? "",
+          stdoutTruncated: r.stdoutTruncated === true,
+          stderr: r.stderr,
+          timeMs: r.timeMs,
+        });
+      }
+
+      const verdictSummary: SampleRunVerdict =
+        comparableCases === 0 && judgeResult.verdictSummary === "Accepted"
+          ? "Executed"
+          : judgeResult.verdictSummary;
+
+      const finishedAt = new Date();
+      const record: SampleRunRecordDto | null = this.sampleStore.markFinished(
+        job.sampleRunId,
+        {
+          verdictSummary,
+          passedCases,
+          comparableCases,
+          totalCases: job.cases.length,
+          compileStderr: judgeResult.compileStderr ?? null,
+          totalDurationMs: judgeResult.totalDurationMs,
+          compileDurationMs: judgeResult.compileDurationMs,
+          cases: resultCases,
+          finishedAt,
+        }
+      );
+
+      if (record) {
+        this.emitToRoom(job.roomId, SampleRunServerEventName.FINISHED, record);
+      }
+    } catch (err) {
+      rootLogger.warn(
+        {
+          sampleRunId: job.sampleRunId,
+          roomId: job.roomId,
+          language: job.language,
+          errorName: err instanceof Error ? err.name : "UnknownError",
+        },
+        "Sample run failed inside runner dispatch"
+      );
+      await this.finishWithInternalError(
+        job,
+        "Sample execution service is temporarily unavailable; please retry.",
+        new Date()
+      );
+    }
+  }
+
   private async finishWithInternalError(
     job: QueuedJob,
     safeMessage: string,
     finishedAt: Date
   ): Promise<void> {
+    if (job.kind === "sample_run") {
+      const record = this.sampleStore.markFinished(job.sampleRunId, {
+        verdictSummary: "Internal Error",
+        passedCases: 0,
+        comparableCases: 0,
+        totalCases: job.cases.length,
+        compileStderr: safeMessage,
+        totalDurationMs: 0,
+        cases: [],
+        finishedAt,
+      });
+      if (record) {
+        this.emitToRoom(job.roomId, SampleRunServerEventName.FINISHED, record);
+      }
+      return;
+    }
+
     if (job.kind === "run") {
       this.runStore.markFinished(job.runId, {
         verdict: "Internal Error",

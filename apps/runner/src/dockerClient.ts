@@ -46,6 +46,8 @@ export interface DockerInspectState {
 export interface AttachStreamOptions {
   readonly maxCombinedOutputBytes: number;
   readonly retainRawPerStreamBytes: number;
+  readonly retainRawStdoutBytes?: number;
+  readonly retainRawStderrBytes?: number;
   readonly collectBinaryStdout: boolean;
   readonly maxBinaryStdoutBytes?: number;
   readonly onOutputCapExceeded: () => void;
@@ -193,7 +195,10 @@ export class DockerMuxAccumulator {
   }
 
   private appendRetained(payload: Buffer, stream: "stdout" | "stderr"): void {
-    const cap = this.options.retainRawPerStreamBytes;
+    const cap =
+      stream === "stdout"
+        ? (this.options.retainRawStdoutBytes ?? this.options.retainRawPerStreamBytes)
+        : (this.options.retainRawStderrBytes ?? this.options.retainRawPerStreamBytes);
     if (stream === "stdout") {
       if (this.stdoutStoredBytes >= cap) {
         this.stdoutTruncatedRaw = true;

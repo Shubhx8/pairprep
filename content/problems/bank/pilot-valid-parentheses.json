@@ -1,0 +1,429 @@
+{
+  "slug": "pilot-valid-parentheses",
+  "title": "Valid Parentheses",
+  "difficulty": "easy",
+  "topics": ["strings", "stack"],
+  "source": "pairprep-pilot-mit",
+  "license": "MIT",
+  "statementMd": "Given a string `s` containing just the characters `'('`, `')'`, `'{'`, `'}'`, `'['` and `']'`, determine if the input string is valid.\n\nAn input string is valid if:\n1. Open brackets must be closed by the same type of brackets.\n2. Open brackets must be closed in the correct order.\n3. Every close bracket has a corresponding open bracket of the same type.",
+  "constraintsMd": "- `1 <= s.length <= 10^4`\n- `s` consists of parentheses only `'()[]{}'`.",
+  "executionMode": "function",
+  "entrypoint": "isValid",
+  "paramMeta": [
+    {
+      "name": "s",
+      "type": "string"
+    }
+  ],
+  "returnType": "bool",
+  "compareMode": "exact",
+  "samples": [
+    {
+      "input": "[\"()\"]",
+      "expected": "true",
+      "explanation": "Single matching parenthesis pair."
+    },
+    {
+      "input": "[\"()[]{}\"]",
+      "expected": "true",
+      "explanation": "Each bracket type closes in order."
+    },
+    {
+      "input": "[\"(]\"]",
+      "expected": "false",
+      "explanation": "Opening '(' does not match closing ']'."
+    }
+  ],
+  "starterCode": {
+    "python": "class Solution:\n    def isValid(self, s: str) -> bool:\n        # Write your solution here\n        return False\n",
+    "cpp": "class Solution {\npublic:\n    bool isValid(string s) {\n        // Write your solution here\n        return false;\n    }\n};\n",
+    "javascript": "/**\n * @param {string} s\n * @return {boolean}\n */\nvar isValid = function(s) {\n  // Write your solution here\n  return false;\n};\n"
+  },
+  "tests": [
+    {
+      "order": 0,
+      "input": "[\"()\"]",
+      "expected": "true",
+      "isHidden": false,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 1,
+      "input": "[\"()[]{}\"]",
+      "expected": "true",
+      "isHidden": false,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 2,
+      "input": "[\"(]\"]",
+      "expected": "false",
+      "isHidden": false,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 3,
+      "input": "[\"([)]\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 4,
+      "input": "[\"{[]}\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 5,
+      "input": "[\"(\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 6,
+      "input": "[\")\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 7,
+      "input": "[\"[\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 8,
+      "input": "[\"]\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 9,
+      "input": "[\"{\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 10,
+      "input": "[\"}\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 11,
+      "input": "[\"((\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 12,
+      "input": "[\"))\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 13,
+      "input": "[\"((()))\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 14,
+      "input": "[\"({[()]})\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 15,
+      "input": "[\"({[([{}])]})\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 16,
+      "input": "[\"(()\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 17,
+      "input": "[\"())\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 18,
+      "input": "[\"[()]{}{[()()]()}\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 19,
+      "input": "[\"[(])\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 20,
+      "input": "[\"}{\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 21,
+      "input": "[\"][\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 22,
+      "input": "[\")(\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 23,
+      "input": "[\"{()}[[]]({})\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 24,
+      "input": "[\"((({{{[[[]]]}}})))\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 25,
+      "input": "[\"((({{{[[[]]]}}}))\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 26,
+      "input": "[\"()()()()()()()()()()\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 27,
+      "input": "[\"(((((((((()))))))))\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 28,
+      "input": "[\"[]{}()[]{}()[]{}()\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 29,
+      "input": "[\"{[()()]}({[]})\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 30,
+      "input": "[\"[({})](]\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 31,
+      "input": "[\"()[[]][][[({]]\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 32,
+      "input": "[\"{}((({}(){{[[(([[[]]]((()))))]]}})))\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 33,
+      "input": "[\"(())[][({()})]({}[]}{}\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 34,
+      "input": "[\"[([][({}([]){[]{({}){{[{({})}]}}}})])]\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 35,
+      "input": "[\"[][{}()()][[(){{([{{}()}])}({}([[{[{[{(())({})}]}]}]])]]\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 36,
+      "input": "[\"({[]}[])[]{[][]}{[]}[{{}[]()}]{{[[]{{}[([]((){})[])]}]}}\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 37,
+      "input": "[\"({[[](){[()]{}[]([{[[[]]]}[]()[][]])}]}}\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 38,
+      "input": "[\"({()})[{}({}){[[[]]]}]\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 39,
+      "input": "[\"([(()][([{[[{[]{}()[]}](())][][{}()]{}}{}[]])]]{}()())\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 40,
+      "input": "[\"[{({[()]{{[]}}{}[{[{([{()}])}]{()}}]})}]\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 41,
+      "input": "[\"()({}[()()[{()}]{([][[{}[[]]][]{([])}])}\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 42,
+      "input": "[\"[]()()[]{}({{{{{({}({(()()[()]({})[[]{()}])[]{[]}})[])}}}}})\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 43,
+      "input": "[\"(]))\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 44,
+      "input": "[\"[]()()[]()(([()][]{()}))\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 45,
+      "input": "[\"[]{{}}{{}}{[]}{}[]{{}{}}][][]{()[{}]}(()))\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 46,
+      "input": "[\"{({})}\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 47,
+      "input": "[\"[][[](\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 48,
+      "input": "[\"[()(){}{}][]{()}\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 49,
+      "input": "[\"{}[][]()({{}{}({{}[[]]}){}[[[]]]\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 50,
+      "input": "[\"()()([(())()[[]][]{{[]}[]}(())][]{{{({}{}){}([[][][][]]({([]{})({}{}{{}}(){{}{[]()([[{{}[]}[]([])()[]()]])}}{{}{}}{{{}[(([][]){((([])((({[(((){}[][{(){{[()[({{(){}}[[]]}({{()}()([{}[]]{}[[][(){}[([])[({})(){{[{{[[(()){{}[][([]{[]})]}]]}}]}{[]}({})}((){})({{()[{[[]]{}()}]}})]]]]{[]}([])[])})()[[{{{[]}}[]{{()}(({}[])()())}}[({})(([][[[()]]][[]]()[{[][]}[]]({})()[]{}))]]({[[{}{{[[((([{}[{{}([[[[([][([]{}())][](((()())(){[[{()}[[[{()({})({{[(){}(())({()})][]()[]{}()}({((({}{}{}[{[]}([{}]([[]]()({[[]({}{[]}[[]])()]()(){[(({}{})([][{}{}]))](({({{[{{}}(){}[]]()}{}}{{{}[]}([])()[[]()()]}({}){{{}{}[[][]]}()})({[{{{}}}{{{}}(([[]])()(())[])((([]))()([[]][[[[{}]()][([((([[{}[{}]]](())[{()}]){}[()])[[]()([])]){[]}({}{}[{[{}]()}{([][[{}[]]]())}[]])[]{}(([][({{}{}})()][]({})))])]]]))}]})}))}})))])))})})}]]]]]})))]]]])}]])))]]}}]]})])]]}}}]))]})))))})]}})}))}}})\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 51,
+      "input": "[\"(){()([()][])((({}()({()}{[]{({})}{}{[{}([()][]()[]{})[]]}()[[()(([]){}{}()(){[{}]})()]]}))())[[[]]{(){(([])[])}[{}]()}]{([{[[]{}]}()][{}]{})()})}{}([]{})()[[]][][]{[{()()()[{}][{({[{}]}[()[{}([{}{}][](()(({}){})())({}))]])}({}{}(){})]({})[]}]}{}{[()]()[(()[[({})]()()])((){})]()[]}()(({}(){}())){[(())]}[]{}()([(())][[((([[()]][[]()([{[][()]{{}}[(){}{{[(([])[{[]}()])[]][][[()()][]]}}]()[{{[([{}]()){({})((()[({([[][{}]{}]){}}{[(([]){}[])()[({})[]()]]{{{[]}({({{}{}}({})())[{()()}]})}}})]))}]}}]}])]))])\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 52,
+      "input": "[\"{{}[[[[][]({[]}{({()()})}{})]][]()]}{}{}{[()()]}(){}[{{{}[]()}}{()[[][]]{}}{{()}{}(()[][{()({}(())){}[[]]}][])}]{{(({([[]]){}}))[][]{({(()[])[]}[])()()}[[[[{([[]])}[][[[({[]})][]{}]]]({{([{}])[][(())]{}{()[]}}})]({[[()[][{{}()}(({()}[{}[]]{{{}}({}{[[]({{[()]{}}})]}{}())()}{[]}{}{}{[[]{()({{[]}[]({}{}()([(()){([])[]}[](){}]){(({}((){}())))})})()}{{}[][()]}]}{()(){()}(()[]){}{}[()]}[]))][]]{}([]{({[()()][()[()][][(()(()))[]((()))({})(){([])}]]}){{[][()]}{}}([[{[]}][][]]{()()[]}{{(){}()[[[{}][([]({(()){()[][[{()[][{}({})]()[({})]}]{{[[]([[{()()}[]]{{}[][{}]}])]}}]}}))]]]}})})]})]]}}\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 53,
+      "input": "[\"()[]{[[{({}()[]{{{}}})}[[[]]{{}{{}[[[((){})[]{[(}{}[]][]]]}{}}{[({[[]]}){()}]}{{}}]({}){[][]([[[{}{}{}]{}][]])()}[{{}}({[][]})()]]]{}[]}{[()[(())()][]{}[][]]}[]{}(({}()))[{{{}}[{{}}]({}{(([([][][([([])]{(([][{()[(())]}]{}))})])]()))})}][{}]()(){()()}[{}]()[()][()(())][]{{{[[({})]{{}}]([()])[{}[[]]][([[]])]}()}}[]()[{[{{}}]({})([(([][[{{}[]{}()[()]}{[([{[]}[{[()()]{}(){[]}}{{}[](([({}){{}{}}]{})({[[{}]]}[]{}{(({}))[([[()]{}][])[]({{({})}(()[][])({})}{(())()({}())[]{}}()(){[[]()][]([[{(([]))}]][({[]})][])({[]})()}[]{({}{({})})})][{}][()(({}){})()([[]](({}[])))](({}{[{([])[{}][[{}]{([{(())[[[{}]((){{[[]]}}{})][[(([])()((()[])))][{{}(){}{}}()]{}][]{}([]({{{}{}}{[{}{{}[]}(({})[()[[][[()({[]})]]][{}{}][][]]){}]}{}}{([[]]){}}))]}](([]{[]}[]){[][]}))}([]){{[]}([][])(){}}]{}}()]{}}())[])}))[[]]}]()()[[([[{()()}][]{{{{{{}[[]]{(){(())[{([])}]{()()}}}{}}(){{[{({[]{}{}})}[{}{}]{}{{{({[([][])[[[]{[{{()()}()}]}]]]})}}}]}}}}}}])]]])]}]]))])}]\"]",
+      "expected": "false",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    },
+    {
+      "order": 54,
+      "input": "[\"{}[](){[{}]}{()}[][]()(){}(()){{({}){}[(())]}}[](){}([()]([]))(){({})[({})]}{}(()({(){}}{}))({{([])()[]}([]{}[][(())()()[(())({[[{{}{}{}}]{}][]})](()()())([[]([{}([]({((){}{[(){[[([][]){{([{[]{{{}}{}[]()}}()])}}[]]]([]())}][((({})[]{()[]})[]([()([[[]{}]][[[]][[([[(()[()])]][])[]]]][{[()]}][])][[]{}{[]{}}])({([{{[[]{}](()())}}[(()[]{}[()])]()]{[]}){}}))]})})()[]())(){}])])(([]{}))][])()()((){({()}{})}((([]))))({}{[](){}}{})}){}()[][{}{}{[]}][[{}]]{{{()}{}}{}}()[](){(){}[]{[{}{[[](({{}[]{}})()[()()]{()}())({}([({()[]})]()[])())]()[[[([{{[][]([])}}(()([][{([])(({}))[[]]}]))])](({})([(()[()])]))]]}]}}\"]",
+      "expected": "true",
+      "isHidden": true,
+      "timeLimitMs": 2000
+    }
+  ]
+}

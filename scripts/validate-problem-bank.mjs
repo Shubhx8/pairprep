@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 import console from "node:console";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { BATCH_WALL_TIME_MS } from "../packages/shared/dist/judge/index.js";
 import {
   ProblemBankFileSchema,
   normalizeJudgeOutput,
@@ -15,6 +17,7 @@ import {
 import { DEFAULT_DOCKER_SOCKET_PATH } from "../apps/runner/dist/config.js";
 import { HttpDockerClient } from "../apps/runner/dist/dockerClient.js";
 import { RunnerExecutor } from "../apps/runner/dist/executor.js";
+import { buildFunctionDriver } from "../apps/server/dist/judge/driverCodegen.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, "..");
@@ -116,14 +119,42 @@ async function main() {
       const solStart = Date.now();
       const runId = `pb3_${problem.slug.replace(/[^a-z0-9]/gi, "").slice(0, 12)}_${lang.key.slice(0, 2)}`;
 
-      // Uses compile-once (C++20) + fresh disposable container per test (AD-7, PB-3).
+      const isFunctionMode =
+        problem.executionMode === "function" &&
+        Boolean(problem.entrypoint) &&
+        Boolean(problem.paramMeta?.length) &&
+        Boolean(problem.returnType);
+
+      const driver = isFunctionMode
+        ? buildFunctionDriver({
+            language: lang.key,
+            source,
+            entrypoint: problem.entrypoint,
+            paramMeta: problem.paramMeta,
+            returnType: problem.returnType,
+            mutateParamIndex: problem.mutateParamIndex,
+            nonce: crypto.randomBytes(16).toString("hex"),
+          })
+        : null;
+
+      // Function mode: single-container batch with server driver; stdio: per-test AD-7.
       const batch = await executor.judgeBatch(
         {
           runId,
           language: lang.key,
           source,
+          ...(driver
+            ? {
+                batchMode: "single_container",
+                wrappedSource: driver.wrappedSource,
+                driverNonce: driver.nonce,
+                compareMode: problem.compareMode ?? "exact",
+                userLineOffset: driver.userLineOffset,
+                userEndLine: driver.userEndLine,
+                batchWallTimeMs: BATCH_WALL_TIME_MS,
+              }
+            : { batchWallTimeMs: JUDGE_BATCH_WALL_TIME_MS }),
           stopOnFirstFatal: false,
-          batchWallTimeMs: JUDGE_BATCH_WALL_TIME_MS,
           tests: sortedTests.map((t) => ({
             index: t.order,
             timeLimitMs: t.timeLimitMs,

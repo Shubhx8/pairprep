@@ -134,15 +134,15 @@ roomsRouter.post(
           timeLimitSec,
           ...(isInterview
             ? {
-              timerState: "idle" as const,
-              timerRemainingMs:
-                (timeLimitSec ?? INTERVIEW_TIME_LIMIT_DEFAULT_SEC) * 1000,
-              settings: {
-                autocompleteEnabled: true,
-                candidateCanEdit: true,
-                candidateReady: false,
-              },
-            }
+                timerState: "idle" as const,
+                timerRemainingMs:
+                  (timeLimitSec ?? INTERVIEW_TIME_LIMIT_DEFAULT_SEC) * 1000,
+                settings: {
+                  autocompleteEnabled: true,
+                  candidateCanEdit: true,
+                  candidateReady: false,
+                },
+              }
             : {}),
           ownerId: user.id,
           idempotencyKey: trimmedIdempotencyKey,

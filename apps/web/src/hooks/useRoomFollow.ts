@@ -1,10 +1,24 @@
-import { useState, useEffect, useRef, useCallback, type MutableRefObject } from "react";
+import {
+  useState,
+  useEffect,
+  useRef,
+  useCallback,
+  useMemo,
+  type MutableRefObject,
+} from "react";
 import type { Socket } from "socket.io-client";
-import type { EventAck, PresenceStatusPayload } from "@pairprep/shared";
+import type {
+  EventAck,
+  PresenceStatusPayload,
+  RoomMemberLeftPayload,
+} from "@pairprep/shared";
 import {
   FOLLOW_NOTICE_DURATION_MS,
+  FOLLOW_OFFLINE_GRACE_MS,
   FollowClientEventName,
   FollowServerEventName,
+  buildDisplayNameLabels,
+  formatFollowLabel,
   type FollowStartAckData,
   type FollowTarget,
   type FollowUpdatedPayload,
@@ -17,11 +31,14 @@ export interface UseRoomFollowOptions {
   socketRef: MutableRefObject<Socket | null>;
   connectionStatus: SocketConnectionStatus;
   roomId: string | null;
+  members?: ReadonlyArray<{ memberId?: string; displayName: string }>;
   onStartFollowOnMobile?: () => void;
 }
 
 export interface UseRoomFollowResult {
   followingTarget: FollowTarget | null;
+  followingTargetLabel: string | null;
+  displayNameLabels: ReadonlyMap<string, string>;
   followers: ReadonlyMap<string, string>;
   followerNames: readonly string[];
   followerMemberIds: ReadonlySet<string>;
@@ -37,13 +54,15 @@ export interface UseRoomFollowResult {
  *
  * Mounted once in RoomPage so desktop/mobile CollaborativeEditor never register duplicate listeners.
  * Uses canonical principal `memberId` strictly (zero `memberDocId` fallback).
- * Avoids reconnect races by exiting on target offline strictly via direct `presence:status`
- * (`isOnline === false`) or a failed reconnect `follow:start` acknowledgement.
+ * Uses a 4s offline grace window on `presence:status { isOnline: false }` so target page reloads
+ * keep Follow Mode alive (re-emitting `follow:start` on reconnect to restore server FM-3 tracking),
+ * while exiting immediately on explicit `room:member_left` (leave/kick/ban).
  */
 export function useRoomFollow({
   socketRef,
   connectionStatus,
   roomId,
+  members = [],
   onStartFollowOnMobile,
 }: UseRoomFollowOptions): UseRoomFollowResult {
   const [followingTarget, setFollowingTarget] = useState<FollowTarget | null>(null);
@@ -53,10 +72,42 @@ export function useRoomFollow({
   const followingTargetRef = useRef<FollowTarget | null>(null);
   followingTargetRef.current = followingTarget;
 
+  const displayNameLabels = useMemo(() => {
+    const entries: Array<{ memberId: string; displayName: string }> = [];
+    for (const m of members) {
+      if (m.memberId) {
+        entries.push({ memberId: m.memberId, displayName: m.displayName });
+      }
+    }
+    if (followingTarget) {
+      entries.push({
+        memberId: followingTarget.memberId,
+        displayName: followingTarget.displayName,
+      });
+    }
+    for (const [id, name] of followers.entries()) {
+      entries.push({ memberId: id, displayName: name });
+    }
+    return buildDisplayNameLabels(entries);
+  }, [members, followingTarget, followers]);
+
+  const labelsRef = useRef<ReadonlyMap<string, string>>(displayNameLabels);
+  labelsRef.current = displayNameLabels;
+
   const noticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const offlineGraceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const offlineGraceMemberIdRef = useRef<string | null>(null);
   const prevConnStatusRef = useRef<SocketConnectionStatus>(connectionStatus);
   const onStartFollowOnMobileRef = useRef(onStartFollowOnMobile);
   onStartFollowOnMobileRef.current = onStartFollowOnMobile;
+
+  const clearOfflineGrace = useCallback(() => {
+    if (offlineGraceTimerRef.current) {
+      clearTimeout(offlineGraceTimerRef.current);
+      offlineGraceTimerRef.current = null;
+    }
+    offlineGraceMemberIdRef.current = null;
+  }, []);
 
   const showNotice = useCallback((message: string) => {
     setFollowNotice(message);
@@ -79,20 +130,22 @@ export function useRoomFollow({
 
   // Reset all follow state when switching rooms
   useEffect(() => {
+    clearOfflineGrace();
     setFollowingTarget(null);
     setFollowers(new Map());
     dismissFollowNotice();
-  }, [roomId, dismissFollowNotice]);
+  }, [roomId, clearOfflineGrace, dismissFollowNotice]);
 
-  // Clear notice timer on unmount
+  // Clear timers on unmount
   useEffect(() => {
     return () => {
+      clearOfflineGrace();
       if (noticeTimerRef.current) {
         clearTimeout(noticeTimerRef.current);
         noticeTimerRef.current = null;
       }
     };
-  }, []);
+  }, [clearOfflineGrace]);
 
   const emitFollowStart = useCallback(
     (target: FollowTarget, activeRoomId: string, isReconnectSync: boolean) => {
@@ -105,23 +158,28 @@ export function useRoomFollow({
         (ack?: EventAck<FollowStartAckData>) => {
           if (followingTargetRef.current?.memberId !== target.memberId) return;
           if (!ack || !ack.ok) {
+            clearOfflineGrace();
             followingTargetRef.current = null;
             setFollowingTarget(null);
+            const label = formatFollowLabel(
+              target.memberId,
+              target.displayName,
+              labelsRef.current
+            );
             showNotice(
-              isReconnectSync
-                ? `${target.displayName} went offline`
-                : `Unable to follow ${target.displayName}`
+              isReconnectSync ? `${label} went offline` : `Unable to follow ${label}`
             );
           }
         }
       );
     },
-    [socketRef, showNotice]
+    [socketRef, clearOfflineGrace, showNotice]
   );
 
   const startFollow = useCallback(
     (memberId: string, displayName: string) => {
       if (!roomId || !memberId) return;
+      clearOfflineGrace();
       const target: FollowTarget = { memberId, displayName };
       followingTargetRef.current = target;
       dismissFollowNotice();
@@ -129,7 +187,7 @@ export function useRoomFollow({
       onStartFollowOnMobileRef.current?.();
       emitFollowStart(target, roomId, false);
     },
-    [roomId, dismissFollowNotice, emitFollowStart]
+    [roomId, clearOfflineGrace, dismissFollowNotice, emitFollowStart]
   );
 
   const stopFollow = useCallback(
@@ -137,18 +195,22 @@ export function useRoomFollow({
       const current = followingTargetRef.current;
       if (!current) return;
 
+      clearOfflineGrace();
       followingTargetRef.current = null;
       setFollowingTarget(null);
       if (roomId && socketRef.current?.connected) {
         socketRef.current.emit(FollowClientEventName.STOP, { roomId });
       }
+      const label = formatFollowLabel(
+        current.memberId,
+        current.displayName,
+        labelsRef.current
+      );
       showNotice(
-        reason === "offline"
-          ? `${current.displayName} went offline`
-          : `Stopped following ${current.displayName}`
+        reason === "offline" ? `${label} went offline` : `Stopped following ${label}`
       );
     },
-    [roomId, socketRef, showNotice]
+    [roomId, socketRef, clearOfflineGrace, showNotice]
   );
 
   const toggleFollow = useCallback(
@@ -162,7 +224,7 @@ export function useRoomFollow({
     [startFollow, stopFollow]
   );
 
-  // Subscribe to follow:updated & direct presence:status offline transitions
+  // Subscribe to follow:updated, presence:status (4s reload grace), and room:member_left (immediate exit)
   useEffect(() => {
     const socket = socketRef.current;
     if (connectionStatus !== "connected") {
@@ -192,15 +254,43 @@ export function useRoomFollow({
 
     const onPresenceStatus = (payload: PresenceStatusPayload) => {
       if (!payload || payload.roomId !== roomId) return;
-      if (payload.isOnline !== false) return;
+      const current = followingTargetRef.current;
+      if (!current || payload.memberId !== current.memberId) return;
+
+      if (payload.isOnline === true) {
+        // Target came back online (e.g. finished refreshing): cancel grace timer and restore FM-3
+        if (offlineGraceMemberIdRef.current === current.memberId) {
+          clearOfflineGrace();
+          emitFollowStart(current, roomId, true);
+        }
+        return;
+      }
+
+      if (payload.isOnline === false) {
+        if (offlineGraceMemberIdRef.current === current.memberId) return;
+        offlineGraceMemberIdRef.current = current.memberId;
+        offlineGraceTimerRef.current = setTimeout(() => {
+          offlineGraceTimerRef.current = null;
+          offlineGraceMemberIdRef.current = null;
+          if (followingTargetRef.current?.memberId === current.memberId) {
+            stopFollow("offline");
+          }
+        }, FOLLOW_OFFLINE_GRACE_MS);
+      }
+    };
+
+    const onMemberLeft = (payload: RoomMemberLeftPayload) => {
+      if (!payload || payload.roomId !== roomId) return;
       const current = followingTargetRef.current;
       if (current && payload.memberId === current.memberId) {
+        // Explicit leave / kick / ban exits immediately with zero grace delay
         stopFollow("offline");
       }
     };
 
     socket.on(FollowServerEventName.UPDATED, onFollowUpdated);
     socket.on("presence:status", onPresenceStatus);
+    socket.on("room:member_left", onMemberLeft);
 
     // Reconnect reconciliation: re-emit follow:start if we were actively following before drop
     if (!wasConnected && followingTargetRef.current) {
@@ -210,14 +300,37 @@ export function useRoomFollow({
     return () => {
       socket.off(FollowServerEventName.UPDATED, onFollowUpdated);
       socket.off("presence:status", onPresenceStatus);
+      socket.off("room:member_left", onMemberLeft);
     };
-  }, [socketRef, connectionStatus, roomId, emitFollowStart, stopFollow]);
+  }, [
+    socketRef,
+    connectionStatus,
+    roomId,
+    clearOfflineGrace,
+    emitFollowStart,
+    stopFollow,
+  ]);
 
-  const followerNames = Array.from(followers.values());
-  const followerMemberIds = new Set(followers.keys());
+  const followerNames = useMemo(
+    () =>
+      Array.from(followers.entries()).map(([id, name]) =>
+        formatFollowLabel(id, name, displayNameLabels)
+      ),
+    [followers, displayNameLabels]
+  );
+  const followerMemberIds = useMemo(() => new Set(followers.keys()), [followers]);
+  const followingTargetLabel = followingTarget
+    ? formatFollowLabel(
+        followingTarget.memberId,
+        followingTarget.displayName,
+        displayNameLabels
+      )
+    : null;
 
   return {
     followingTarget,
+    followingTargetLabel,
+    displayNameLabels,
     followers,
     followerNames,
     followerMemberIds,

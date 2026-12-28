@@ -9,7 +9,32 @@ import type { FollowStopReason } from "./useRoomFollow.js";
 const SCROLL_TYPE_SMOOTH = 0;
 const SCROLL_TYPE_IMMEDIATE = 1;
 
-const MODIFIER_KEYS = new Set(["Shift", "Control", "Alt", "Meta"]);
+const IGNORED_KEYS = new Set([
+  "Shift",
+  "Control",
+  "Alt",
+  "Meta",
+  "AltGraph",
+  "CapsLock",
+  "NumLock",
+  "ScrollLock",
+  "Insert",
+  "Pause",
+  "PrintScreen",
+  "ContextMenu",
+  "F1",
+  "F2",
+  "F3",
+  "F4",
+  "F5",
+  "F6",
+  "F7",
+  "F8",
+  "F9",
+  "F10",
+  "F11",
+  "F12",
+]);
 
 function prefersReducedMotion(): boolean {
   if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
@@ -20,6 +45,7 @@ function prefersReducedMotion(): boolean {
 
 interface RemoteFollowState {
   viewportTopLine?: number;
+  viewportBottomLine?: number;
   viewportUpdatedAt?: number;
   cursorUpdatedAt?: number;
   lastEditAt?: number;
@@ -62,6 +88,7 @@ export function useFollowMode({
 
   const cachedRemoteRef = useRef<{
     topLine: number | null;
+    bottomLine: number | null;
     cursorLine: number | null;
     viewportUpdatedAt: number;
     cursorUpdatedAt: number;
@@ -69,6 +96,7 @@ export function useFollowMode({
 
   const lastAppliedRef = useRef<{
     topLine: number | null;
+    bottomLine: number | null;
     cursorLine: number | null;
     viewportUpdatedAt: number;
     cursorUpdatedAt: number;
@@ -79,21 +107,38 @@ export function useFollowMode({
     const awareness = provider?.awareness ?? null;
     if (!editor || !awareness) return;
 
-    const getTopLine = (): number => {
+    const getVisibleLineBounds = (): { topLine: number; bottomLine: number } => {
       const ranges = editor.getVisibleRanges();
-      const first = ranges?.[0]?.startLineNumber;
-      return typeof first === "number" && first >= 1 ? first : 1;
+      const first = ranges?.[0];
+      const topLine =
+        typeof first?.startLineNumber === "number" && first.startLineNumber >= 1
+          ? first.startLineNumber
+          : 1;
+      const bottomLine =
+        typeof first?.endLineNumber === "number" && first.endLineNumber >= topLine
+          ? first.endLineNumber
+          : topLine;
+      return { topLine, bottomLine };
     };
 
-    // Leading + trailing 100ms throttle for viewportTopLine
+    const writeLocalStateAtomic = (patch: Record<string, unknown>) => {
+      const current = awareness.getLocalState() ?? {};
+      awareness.setLocalState({ ...current, ...patch });
+    };
+
+    // Leading + trailing 100ms throttle for viewport bounds (atomic single broadcast)
     let lastViewportPublishMs = 0;
     let viewportTimer: ReturnType<typeof setTimeout> | null = null;
     let pendingViewport = false;
 
     const publishViewportNow = () => {
       lastViewportPublishMs = Date.now();
-      awareness.setLocalStateField("viewportTopLine", getTopLine());
-      awareness.setLocalStateField("viewportUpdatedAt", lastViewportPublishMs);
+      const { topLine, bottomLine } = getVisibleLineBounds();
+      writeLocalStateAtomic({
+        viewportTopLine: topLine,
+        viewportBottomLine: bottomLine,
+        viewportUpdatedAt: lastViewportPublishMs,
+      });
     };
 
     const scheduleViewportPublish = () => {
@@ -127,7 +172,7 @@ export function useFollowMode({
 
     const publishCursorNow = () => {
       lastCursorPublishMs = Date.now();
-      awareness.setLocalStateField("cursorUpdatedAt", lastCursorPublishMs);
+      writeLocalStateAtomic({ cursorUpdatedAt: lastCursorPublishMs });
     };
 
     const scheduleCursorPublish = () => {
@@ -173,9 +218,14 @@ export function useFollowMode({
       scrollDisposable.dispose();
       cursorDisposable.dispose();
       try {
-        awareness.setLocalStateField("viewportTopLine", null);
-        awareness.setLocalStateField("viewportUpdatedAt", null);
-        awareness.setLocalStateField("cursorUpdatedAt", null);
+        if (awareness.getLocalState()) {
+          writeLocalStateAtomic({
+            viewportTopLine: null,
+            viewportBottomLine: null,
+            viewportUpdatedAt: null,
+            cursorUpdatedAt: null,
+          });
+        }
       } catch {
         // Awareness already destroyed
       }
@@ -193,6 +243,7 @@ export function useFollowMode({
 
     const applyTargetViewport = (
       topLine: number | null,
+      bottomLine: number | null,
       cursorLine: number | null,
       viewportUpdatedAt: number,
       cursorUpdatedAt: number
@@ -201,6 +252,7 @@ export function useFollowMode({
       if (
         last &&
         last.topLine === topLine &&
+        last.bottomLine === bottomLine &&
         last.cursorLine === cursorLine &&
         last.viewportUpdatedAt === viewportUpdatedAt &&
         last.cursorUpdatedAt === cursorUpdatedAt
@@ -212,6 +264,7 @@ export function useFollowMode({
       if (!model || model.isDisposed()) return;
       lastAppliedRef.current = {
         topLine,
+        bottomLine,
         cursorLine,
         viewportUpdatedAt,
         cursorUpdatedAt,
@@ -231,17 +284,33 @@ export function useFollowMode({
 
       if (topLine !== null) {
         const clampedTop = Math.min(Math.max(1, Math.round(topLine)), lineCount);
-        const targetScrollTop = Math.max(0, editor.getTopForLineNumber(clampedTop));
-        editor.setScrollTop(targetScrollTop, scrollType);
+        const clampedBottom =
+          bottomLine !== null
+            ? Math.min(Math.max(clampedTop, Math.round(bottomLine)), lineCount)
+            : null;
+        const projEnd = clampedTop + Math.max(1, visibleLineSpan) - 1;
 
-        // Reveal cursor only when cursor is strictly newer than viewport AND outside projected range
-        if (cursorLine !== null && cursorUpdatedAt > viewportUpdatedAt) {
+        if (cursorLine !== null) {
           const clampedCursor = Math.min(Math.max(1, Math.round(cursorLine)), lineCount);
-          const projEnd = clampedTop + Math.max(1, visibleLineSpan) - 1;
-          if (clampedCursor < clampedTop || clampedCursor > projEnd) {
+          const targetCanSeeOwnCursor =
+            clampedBottom !== null &&
+            clampedCursor >= clampedTop &&
+            clampedCursor <= clampedBottom;
+          const cursorIsNewer = cursorUpdatedAt > viewportUpdatedAt;
+
+          if (
+            (targetCanSeeOwnCursor || cursorIsNewer) &&
+            (clampedCursor < clampedTop || clampedCursor > projEnd)
+          ) {
+            // Keep target's visible cursor inside the shorter follower viewport (never hide it
+            // on a tiny target wheel scroll), or reveal a strictly newer cursor jump.
             editor.revealLineInCenterIfOutsideViewport(clampedCursor, scrollType);
+            return;
           }
         }
+
+        const targetScrollTop = Math.max(0, editor.getTopForLineNumber(clampedTop));
+        editor.setScrollTop(targetScrollTop, scrollType);
         return;
       }
 
@@ -253,6 +322,7 @@ export function useFollowMode({
 
     const pickTargetState = (): {
       topLine: number | null;
+      bottomLine: number | null;
       cursorLine: number | null;
       viewportUpdatedAt: number;
       cursorUpdatedAt: number;
@@ -287,6 +357,14 @@ export function useFollowMode({
           ? chosen.viewportTopLine
           : null;
 
+      const bottomLine =
+        topLine !== null &&
+        typeof chosen.viewportBottomLine === "number" &&
+        Number.isFinite(chosen.viewportBottomLine) &&
+        chosen.viewportBottomLine >= topLine
+          ? chosen.viewportBottomLine
+          : null;
+
       let cursorLine: number | null = null;
       const model = editor.getModel();
       if (model && !model.isDisposed() && chosen.selection?.head) {
@@ -305,6 +383,7 @@ export function useFollowMode({
 
       return {
         topLine,
+        bottomLine,
         cursorLine,
         viewportUpdatedAt:
           typeof chosen.viewportUpdatedAt === "number" ? chosen.viewportUpdatedAt : 0,
@@ -320,6 +399,7 @@ export function useFollowMode({
       if (!isVisible) return;
       applyTargetViewport(
         next.topLine,
+        next.bottomLine,
         next.cursorLine,
         next.viewportUpdatedAt,
         next.cursorUpdatedAt
@@ -336,6 +416,7 @@ export function useFollowMode({
         editor.layout();
         applyTargetViewport(
           cached.topLine,
+          cached.bottomLine,
           cached.cursorLine,
           cached.viewportUpdatedAt,
           cached.cursorUpdatedAt
@@ -367,9 +448,9 @@ export function useFollowMode({
 
     const keyDisposable = editor.onKeyDown((e) => {
       const browserEvent = e.browserEvent;
-      if (MODIFIER_KEYS.has(browserEvent.key)) return;
-      // Preserve Ctrl/Meta shortcuts (e.g. Cmd+K Command Palette) without breaking follow
-      if (browserEvent.ctrlKey || browserEvent.metaKey) return;
+      if (IGNORED_KEYS.has(browserEvent.key)) return;
+      // Preserve Ctrl/Meta/Alt shortcuts (e.g. Cmd+K Command Palette, Alt+Tab) without breaking follow
+      if (browserEvent.ctrlKey || browserEvent.metaKey || browserEvent.altKey) return;
       exitManual();
     });
 

@@ -7,6 +7,7 @@
 
 export const FOLLOW_VIEWPORT_THROTTLE_MS = 100;
 export const FOLLOW_NOTICE_DURATION_MS = 3000;
+export const FOLLOW_OFFLINE_GRACE_MS = 4000;
 
 export const FollowClientEventName = {
   START: "follow:start",
@@ -54,4 +55,45 @@ export interface FollowUpdatedPayload {
 export interface FollowTarget {
   memberId: string;
   displayName: string;
+}
+
+/**
+ * Builds deterministic display-name labels keyed by canonical `memberId`.
+ * Appends `#1`, `#2`, ... (sorted by `memberId`) ONLY when 2+ entries share the same name.
+ */
+export function buildDisplayNameLabels(
+  entries: ReadonlyArray<{ memberId: string; displayName: string }>
+): Map<string, string> {
+  const byName = new Map<string, string[]>();
+  const seenIds = new Set<string>();
+
+  for (const entry of entries) {
+    if (!entry.memberId || seenIds.has(entry.memberId)) continue;
+    seenIds.add(entry.memberId);
+    const cleanName = entry.displayName.trim() || "Participant";
+    const group = byName.get(cleanName);
+    if (group) group.push(entry.memberId);
+    else byName.set(cleanName, [entry.memberId]);
+  }
+
+  const labels = new Map<string, string>();
+  for (const [name, ids] of byName.entries()) {
+    if (ids.length === 1) {
+      labels.set(ids[0]!, name);
+    } else {
+      const sorted = [...ids].sort((a, b) => a.localeCompare(b));
+      for (let i = 0; i < sorted.length; i++) {
+        labels.set(sorted[i]!, `${name} #${i + 1}`);
+      }
+    }
+  }
+  return labels;
+}
+
+export function formatFollowLabel(
+  memberId: string,
+  displayName: string,
+  labels?: ReadonlyMap<string, string>
+): string {
+  return labels?.get(memberId) ?? (displayName.trim() || "Participant");
 }

@@ -6,7 +6,7 @@
   "source": "pairprep-original-mit",
   "license": "MIT",
   "statementMd": "A warehouse scanner reads a row of `n` parcel weights and a target crate weight `T`. Find two distinct positions `i` and `j` (`0 <= i < j < n`) whose parcel weights add up to exactly `T`.\n\nIf multiple pairs qualify, return the pair with the **smallest closing index `j`**, breaking remaining ties by the **smallest opening index `i`**. If no pair matches `T`, print `-1 -1`.\n\n### Input Format\n- Line 1: two integers `n` and `T`.\n- Line 2: `n` space-separated integers `w[0] w[1] ... w[n - 1]`.\n\n### Output Format\n- A single line with `i j`, or `-1 -1` when no valid pair exists.",
-  "constraintsMd": "- `2 <= n <= 100000`\n- `-10^9 <= w[k], T <= 10^9`\n- Weights may be negative, zero, or duplicated.\n- Use 64-bit arithmetic where required so sums cannot overflow.",
+  "constraintsMd": "- `2 <= n <= 100000`\n- `-10^9 <= w[k] <= 10^9`\n- `-2 * 10^9 <= T <= 2 * 10^9`\n- Weights may be negative, zero, or duplicated.\n- Use 64-bit arithmetic where required so sums cannot overflow.",
   "samples": [
     {
       "input": "5 9\n14 4 8 5 1\n",

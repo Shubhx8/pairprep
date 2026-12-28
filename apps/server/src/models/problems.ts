@@ -134,7 +134,13 @@ const ProblemSchema = new Schema<IProblem>(
     mutateParamIndex: { type: Number, min: 0 },
     compareMode: {
       type: String,
-      enum: ["exact", "unordered_array", "unordered_nested_array", "float_1e5"],
+      enum: [
+        "exact",
+        "unordered_array",
+        "unordered_outer_array",
+        "unordered_nested_array",
+        "float_1e5",
+      ],
       default: "exact",
     },
     source: { type: String, required: true, trim: true },

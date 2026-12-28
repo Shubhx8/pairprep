@@ -25,7 +25,11 @@ export type JudgeParamValueType =
 export type JudgeValueType = JudgeParamValueType | "void";
 
 export type JudgeCompareMode =
-  "exact" | "unordered_array" | "unordered_nested_array" | "float_1e5";
+  | "exact"
+  | "unordered_array"
+  | "unordered_outer_array"
+  | "unordered_nested_array"
+  | "float_1e5";
 
 export interface ProblemParamMeta {
   name: string;
@@ -328,7 +332,9 @@ export function compareJudgeValues(
   if (mode === "float_1e5") {
     return deepEqual(actual, expected, true);
   }
-  if (mode === "unordered_array") {
+  if (mode === "unordered_array" || mode === "unordered_outer_array") {
+    // Both modes compare top-level arrays as multisets while preserving each element's
+    // internal order via canonicalKey (no sorting of inner tuples/arrays).
     if (!Array.isArray(actual) || !Array.isArray(expected)) return false;
     if (actual.length !== expected.length) return false;
     const aKeys = actual.map(canonicalKey).sort();

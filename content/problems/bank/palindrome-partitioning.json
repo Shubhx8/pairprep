@@ -19,7 +19,7 @@
     }
   ],
   "returnType": "string[][]",
-  "compareMode": "unordered_nested_array",
+  "compareMode": "unordered_outer_array",
   "samples": [
     {
       "input": "[\"aab\"]",

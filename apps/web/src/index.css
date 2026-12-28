@@ -6,6 +6,8 @@
   font-family: var(--font-sans);
   line-height: 1.5;
   font-weight: 400;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   background-color: var(--bg-canvas);
   color: var(--text-primary);
 }
@@ -42,4 +44,13 @@ html[data-theme-switching="true"] *::after {
 }
 .custom-scroll::-webkit-scrollbar-thumb:hover {
   background: var(--scrollbar-thumb-hover);
+}
+
+/* Hide native scrollbars on compact horizontal tab/pill strips while preserving scroll */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }

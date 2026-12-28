@@ -158,11 +158,11 @@ export function CategoryAccordionList({
   );
 
   const renderHeaderRow = () => (
-    <div className="hidden sm:grid sm:grid-cols-[44px_40px_minmax(0,1fr)_96px_164px] items-center gap-2 px-3.5 py-2 border-b border-border-subtle bg-surface-subtle/70 text-[10px] font-semibold uppercase tracking-wider text-text-subtle">
+    <div className="hidden sm:grid sm:grid-cols-[44px_40px_minmax(0,1fr)_96px_164px] items-center gap-2 px-3.5 py-1.5 border-b border-border-subtle bg-surface-subtle/70 text-[10px] font-semibold uppercase tracking-wider text-text-subtle">
       <button
         type="button"
         onClick={() => onSortChange("status")}
-        className="inline-flex items-center gap-1 justify-center hover:text-text-primary cursor-pointer"
+        className="inline-flex min-h-[24px] items-center gap-1 justify-center uppercase tracking-wider hover:text-text-primary cursor-pointer rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         Status
       </button>
@@ -170,7 +170,7 @@ export function CategoryAccordionList({
       <button
         type="button"
         onClick={() => onSortChange("title")}
-        className="inline-flex items-center gap-1 text-left hover:text-text-primary cursor-pointer"
+        className="inline-flex min-h-[24px] items-center gap-1 text-left uppercase tracking-wider hover:text-text-primary cursor-pointer rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <span>Problem</span>
         <SortIcon active={sortKey === "title"} dir={sortDir} />
@@ -178,7 +178,7 @@ export function CategoryAccordionList({
       <button
         type="button"
         onClick={() => onSortChange("difficulty")}
-        className="inline-flex items-center gap-1 justify-center hover:text-text-primary cursor-pointer"
+        className="inline-flex min-h-[24px] items-center gap-1 justify-center uppercase tracking-wider hover:text-text-primary cursor-pointer rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <span>Difficulty</span>
         <SortIcon active={sortKey === "difficulty"} dir={sortDir} />

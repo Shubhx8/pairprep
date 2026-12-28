@@ -309,9 +309,15 @@ export function AuthenticatedShell({
             title="Problems"
             data-testid="nav-problems"
             onClick={onCloseMobile}
-            className={navItemClass(isProblemsRoute, compact)}
+            className={cn(
+              navItemClass(false, compact),
+              isProblemsRoute && "text-text-primary font-semibold"
+            )}
           >
-            <BookOpen className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <BookOpen
+              className={cn("h-4 w-4 shrink-0", isProblemsRoute && "text-primary")}
+              aria-hidden="true"
+            />
             {!compact && <span>Problems</span>}
           </Link>
           <Link
@@ -420,7 +426,8 @@ export function AuthenticatedShell({
 
             <Link
               to="/problems"
-              className="lg:hidden inline-flex items-center gap-2 font-semibold text-sm text-text-primary shrink-0"
+              aria-label="PairPrep home"
+              className="lg:hidden inline-flex items-center gap-2 font-semibold text-sm text-text-primary shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md"
             >
               <img
                 src="/images/pairprep-logo.png"

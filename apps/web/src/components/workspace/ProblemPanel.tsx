@@ -91,11 +91,11 @@ export function ProblemPanel({
       )}
     >
       {/* Header with Description / Submissions tabs */}
-      <div className="border-b border-border-subtle bg-surface-subtle px-2.5 py-1.5 flex items-center justify-between gap-2 shrink-0">
+      <div className="border-b border-border-subtle bg-surface-subtle px-2 py-1.5 flex items-center justify-between gap-2 shrink-0">
         <div
           role="tablist"
           aria-label="Problem panel tabs"
-          className="flex items-center gap-1 min-w-0"
+          className="flex flex-1 items-center gap-1 min-w-0 overflow-x-auto no-scrollbar"
         >
           <button
             type="button"
@@ -104,13 +104,13 @@ export function ProblemPanel({
             data-testid="problem-tab-description"
             onClick={() => setTab("description")}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "inline-flex min-h-[28px] whitespace-nowrap shrink-0 items-center gap-1 rounded-md px-1.5 py-1 text-[11px] font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               tab === "description"
                 ? "bg-surface text-primary border border-border-subtle shadow-xs"
                 : "text-text-secondary hover:text-text-primary"
             )}
           >
-            <FileText className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <FileText className="h-3 w-3 shrink-0" aria-hidden="true" />
             <span>Description</span>
           </button>
           <button
@@ -123,29 +123,29 @@ export function ProblemPanel({
               onRefreshSubmissions();
             }}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "inline-flex min-h-[28px] whitespace-nowrap shrink-0 items-center gap-1 rounded-md px-1.5 py-1 text-[11px] font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               tab === "submissions"
                 ? "bg-surface text-primary border border-border-subtle shadow-xs"
                 : "text-text-secondary hover:text-text-primary"
             )}
           >
-            <History className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <History className="h-3 w-3 shrink-0" aria-hidden="true" />
             <span>Submissions</span>
             {submissions.length > 0 && (
-              <span className="rounded-full bg-surface-hover px-1.5 text-[10px] font-mono tabular-nums text-text-secondary">
+              <span className="rounded-full bg-surface-hover px-1 text-[10px] font-mono tabular-nums text-text-secondary">
                 {submissions.length}
               </span>
             )}
           </button>
         </div>
 
-        <div className="flex items-center gap-1 shrink-0">
+        <div className="flex items-center gap-0.5 shrink-0 border-l border-border-subtle/70 pl-1">
           {canChangeProblem && (
             <button
               type="button"
               onClick={onChangeProblem}
               data-testid="problem-change-button"
-              className="rounded-md px-2 py-1 text-[11px] font-medium text-text-secondary hover:text-primary hover:bg-surface transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="min-h-[26px] whitespace-nowrap rounded-md px-1.5 py-1 text-[11px] font-medium text-text-secondary hover:text-primary hover:bg-surface transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {hasProblemId ? "Change" : "Attach"}
             </button>
@@ -159,7 +159,7 @@ export function ProblemPanel({
               aria-label="Collapse problem panel"
               title="Collapse problem panel"
               data-testid="problem-collapse-button"
-              className="h-6 w-6 text-text-subtle hover:text-text-primary"
+              className="h-7 w-7 text-text-subtle hover:text-text-primary"
             >
               <PanelLeftClose className="h-3.5 w-3.5" aria-hidden="true" />
             </Button>
@@ -356,7 +356,7 @@ export function ProblemPanel({
                             type="button"
                             onClick={() => onLoadSampleTestcase(idx)}
                             data-testid={`load-sample-testcase-${idx}`}
-                            className="inline-flex items-center gap-1 rounded-md border border-border-subtle bg-surface px-2 py-0.5 text-[10px] font-medium text-text-secondary hover:text-primary hover:border-primary/40 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            className="inline-flex min-h-[26px] whitespace-nowrap shrink-0 items-center gap-1 rounded-md border border-border-subtle bg-surface px-2 py-1 text-[11px] font-medium text-text-secondary hover:text-primary hover:border-primary/40 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           >
                             <ArrowRightToLine className="h-3 w-3" aria-hidden="true" />
                             Load in Testcase
@@ -366,7 +366,7 @@ export function ProblemPanel({
                             type="button"
                             onClick={() => onUseSampleStdin(sample.input)}
                             data-testid={`use-sample-stdin-${idx}`}
-                            className="inline-flex items-center gap-1 rounded-md border border-border-subtle bg-surface px-2 py-0.5 text-[10px] font-medium text-text-secondary hover:text-primary hover:border-primary/40 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            className="inline-flex min-h-[26px] whitespace-nowrap shrink-0 items-center gap-1 rounded-md border border-border-subtle bg-surface px-2 py-1 text-[11px] font-medium text-text-secondary hover:text-primary hover:border-primary/40 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           >
                             <ArrowRightToLine className="h-3 w-3" aria-hidden="true" />
                             Use as stdin
@@ -382,7 +382,7 @@ export function ProblemPanel({
                               type="button"
                               onClick={() => void handleCopy(inKey, sample.input)}
                               aria-label={`Copy sample ${idx + 1} input`}
-                              className="inline-flex items-center gap-0.5 text-text-subtle hover:text-text-primary cursor-pointer"
+                              className="inline-flex h-6 w-6 items-center justify-center rounded text-text-subtle hover:text-text-primary hover:bg-surface-hover transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                             >
                               {copiedKey === inKey ? (
                                 <Check className="h-3 w-3 text-success" />
@@ -421,7 +421,7 @@ export function ProblemPanel({
                               type="button"
                               onClick={() => void handleCopy(expKey, sample.expected)}
                               aria-label={`Copy sample ${idx + 1} output`}
-                              className="inline-flex items-center gap-0.5 text-text-subtle hover:text-text-primary cursor-pointer"
+                              className="inline-flex h-6 w-6 items-center justify-center rounded text-text-subtle hover:text-text-primary hover:bg-surface-hover transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                             >
                               {copiedKey === expKey ? (
                                 <Check className="h-3 w-3 text-success" />

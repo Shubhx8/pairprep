@@ -446,7 +446,9 @@ export function TerminalConsole({
           ? "h-full min-h-0"
           : isExpanded
             ? "h-64 sm:h-72 shrink-0"
-            : "h-36 lg:h-40 shrink-0",
+            : isFunctionMode
+              ? "h-56 lg:h-60 shrink-0"
+              : "h-36 lg:h-40 shrink-0",
         className
       )}
     >
@@ -456,20 +458,20 @@ export function TerminalConsole({
       </div>
 
       {/* Header bar */}
-      <div className="border-b border-border-subtle bg-surface-hover/40 px-3 py-1.5 flex items-center justify-between gap-2 text-xs shrink-0 select-none flex-wrap">
-        <div className="flex items-center gap-2 min-w-0">
+      <div className="border-b border-border-subtle bg-surface-hover/40 px-2.5 sm:px-3 py-1.5 flex items-center justify-between gap-2 text-xs shrink-0 select-none flex-wrap">
+        <div className="flex items-center gap-2 min-w-0 max-w-full">
           <div className="flex items-center gap-1.5 text-text-primary font-semibold text-xs shrink-0">
             <Terminal className="h-4 w-4 text-primary shrink-0" aria-hidden="true" />
             <span className="hidden sm:inline">Console</span>
           </div>
 
-          <span className="h-3 w-px bg-border-subtle hidden md:block" />
+          <span className="h-3 w-px bg-border-subtle hidden md:block shrink-0" />
 
           {/* Console Tabs: Testcase/Test Result/Results (function mode) vs Output/Errors/Input (stdio/freeform) */}
           <div
             role="tablist"
             aria-label="Execution console tabs"
-            className="flex items-center gap-1"
+            className="flex items-center gap-1 min-w-0 overflow-x-auto no-scrollbar"
           >
             {isFunctionMode ? (
               <>
@@ -480,7 +482,7 @@ export function TerminalConsole({
                   aria-selected={activeTab === "testcase"}
                   onClick={() => setActiveTab("testcase")}
                   className={cn(
-                    "px-2 py-0.5 rounded text-xs font-mono transition-colors motion-reduce:transition-none cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    "inline-flex min-h-[28px] whitespace-nowrap shrink-0 items-center px-2 py-1 rounded text-xs font-mono transition-colors motion-reduce:transition-none cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     activeTab === "testcase"
                       ? "bg-surface text-primary border border-border-subtle font-medium"
                       : "text-text-secondary hover:text-text-primary hover:bg-surface/60"
@@ -495,7 +497,7 @@ export function TerminalConsole({
                   aria-selected={activeTab === "test_result"}
                   onClick={() => setActiveTab("test_result")}
                   className={cn(
-                    "px-2 py-0.5 rounded text-xs font-mono transition-colors motion-reduce:transition-none cursor-pointer flex items-center gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    "inline-flex min-h-[28px] whitespace-nowrap shrink-0 items-center px-2 py-1 rounded text-xs font-mono transition-colors motion-reduce:transition-none cursor-pointer gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     activeTab === "test_result"
                       ? "bg-surface text-primary border border-border-subtle font-medium"
                       : "text-text-secondary hover:text-text-primary hover:bg-surface/60"
@@ -525,7 +527,7 @@ export function TerminalConsole({
                   aria-selected={activeTab === "output"}
                   onClick={() => setActiveTab("output")}
                   className={cn(
-                    "px-2 py-0.5 rounded text-xs font-mono transition-colors motion-reduce:transition-none cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    "inline-flex min-h-[28px] whitespace-nowrap shrink-0 items-center px-2 py-1 rounded text-xs font-mono transition-colors motion-reduce:transition-none cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     activeTab === "output"
                       ? "bg-surface text-primary border border-border-subtle font-medium"
                       : "text-text-secondary hover:text-text-primary hover:bg-surface/60"
@@ -539,7 +541,7 @@ export function TerminalConsole({
                   aria-selected={activeTab === "errors"}
                   onClick={() => setActiveTab("errors")}
                   className={cn(
-                    "px-2 py-0.5 rounded text-xs font-mono transition-colors motion-reduce:transition-none cursor-pointer flex items-center gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    "inline-flex min-h-[28px] whitespace-nowrap shrink-0 items-center px-2 py-1 rounded text-xs font-mono transition-colors motion-reduce:transition-none cursor-pointer gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     activeTab === "errors"
                       ? "bg-surface text-primary border border-border-subtle font-medium"
                       : "text-text-secondary hover:text-text-primary hover:bg-surface/60"
@@ -561,7 +563,7 @@ export function TerminalConsole({
                   aria-selected={activeTab === "input"}
                   onClick={() => setActiveTab("input")}
                   className={cn(
-                    "px-2 py-0.5 rounded text-xs font-mono transition-colors motion-reduce:transition-none cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    "inline-flex min-h-[28px] whitespace-nowrap shrink-0 items-center px-2 py-1 rounded text-xs font-mono transition-colors motion-reduce:transition-none cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     activeTab === "input"
                       ? "bg-surface text-primary border border-border-subtle font-medium"
                       : "text-text-secondary hover:text-text-primary hover:bg-surface/60"
@@ -579,7 +581,7 @@ export function TerminalConsole({
                 aria-selected={activeTab === "results"}
                 onClick={() => setActiveTab("results")}
                 className={cn(
-                  "px-2 py-0.5 rounded text-xs font-mono transition-colors motion-reduce:transition-none cursor-pointer flex items-center gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "inline-flex min-h-[28px] whitespace-nowrap shrink-0 items-center px-2 py-1 rounded text-xs font-mono transition-colors motion-reduce:transition-none cursor-pointer gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   activeTab === "results"
                     ? "bg-surface text-primary border border-border-subtle font-medium"
                     : "text-text-secondary hover:text-text-primary hover:bg-surface/60"
@@ -589,7 +591,7 @@ export function TerminalConsole({
                 {submission?.verdictSummary && (
                   <span
                     className={cn(
-                      "px-1 rounded text-[10px] font-mono tabular-nums",
+                      "px-1.5 py-0.5 rounded text-[10px] leading-none font-mono tabular-nums",
                       submission.verdictSummary === "Accepted"
                         ? "bg-success/20 text-success"
                         : "bg-destructive/20 text-destructive-text"

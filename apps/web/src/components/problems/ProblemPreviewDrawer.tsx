@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X, Code2, UserCheck, Lock, Trash2 } from "lucide-react";
+import { formatSampleInputForDisplay } from "@pairprep/shared/judge";
 import type { ProblemDetailDto } from "@pairprep/shared/problems";
 import { problemApi, ApiClientError } from "../../lib/apiClient.js";
 import { SafeMarkdown } from "../../lib/safeMarkdown.js";
@@ -184,9 +185,27 @@ export function ProblemPreviewDrawer({
                             <div className="font-sans text-[10px] uppercase text-text-subtle mb-0.5">
                               Input
                             </div>
-                            <pre className="whitespace-pre-wrap break-words rounded border border-border-subtle bg-surface p-2 text-text-primary">
-                              {sample.input || "(empty)"}
-                            </pre>
+                            {detail.executionMode === "function" &&
+                            detail.paramMeta &&
+                            detail.paramMeta.length > 0 ? (
+                              <div className="rounded border border-border-subtle bg-surface p-2 text-text-primary space-y-0.5">
+                                {formatSampleInputForDisplay(
+                                  sample.input,
+                                  detail.paramMeta
+                                ).map((param) => (
+                                  <div key={param.name} className="break-words">
+                                    <span className="text-text-subtle">
+                                      {param.name} ={" "}
+                                    </span>
+                                    <span>{param.value}</span>
+                                  </div>
+                                ))}
+                              </div>
+                            ) : (
+                              <pre className="whitespace-pre-wrap break-words rounded border border-border-subtle bg-surface p-2 text-text-primary">
+                                {sample.input || "(empty)"}
+                              </pre>
+                            )}
                           </div>
                           <div>
                             <div className="font-sans text-[10px] uppercase text-text-subtle mb-0.5">

@@ -623,8 +623,8 @@ export default function ProblemsPage() {
         </div>
 
         {/* Track Pills + New Custom Problem */}
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 min-w-0">
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar max-w-full pb-0.5 sm:pb-0">
             {(
               [
                 { id: "pairprep-150", label: "PairPrep 150" },
@@ -640,7 +640,7 @@ export default function ProblemsPage() {
                 data-testid={`track-pill-${item.id}`}
                 onClick={() => handleTrackChange(item.id)}
                 className={cn(
-                  "h-8 rounded-full border px-3 text-xs font-medium transition-[background-color,border-color,color,transform] duration-150 ease-out enabled:active:scale-[0.96] motion-reduce:active:scale-100 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "h-8 whitespace-nowrap shrink-0 rounded-full border px-2.5 sm:px-3 text-xs font-medium transition-[background-color,border-color,color,transform] duration-150 ease-out enabled:active:scale-[0.96] motion-reduce:active:scale-100 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   track === item.id
                     ? "border-primary/45 bg-primary/12 text-primary"
                     : "border-border-subtle bg-surface text-text-secondary hover:text-text-primary"
@@ -657,7 +657,7 @@ export default function ProblemsPage() {
             size="sm"
             onClick={() => setIsCustomOpen(true)}
             data-testid="custom-problem-button"
-            className="h-8 gap-1.5 text-xs shrink-0"
+            className="h-8 gap-1.5 text-xs shrink-0 self-start sm:self-auto"
           >
             <Plus className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
             Custom Problem

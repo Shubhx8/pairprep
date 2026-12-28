@@ -7,6 +7,7 @@ import {
   type UserAppearanceSettings,
   type UserEditorSettings,
 } from "@pairprep/shared";
+import type { ProblemStarterCode } from "@pairprep/shared/problems";
 import { useUserSettingsContext } from "../lib/UserSettingsContext.js";
 import { resolveThemeId } from "../lib/themes.js";
 import {
@@ -32,6 +33,7 @@ import {
   saveHighlightsEnabled,
 } from "../lib/liveIndicatorHelpers.js";
 import { buildExportFilename, downloadCodeFile } from "../lib/exportCode.js";
+import { ROOM_CONFIG_MAP_NAME, swapLanguageCodeInDoc } from "../lib/languageDrafts.js";
 import type { RoomSyncStatus } from "../hooks/useRoomSync.js";
 import { FileCode, Lock, Code2, Activity, Sparkles, Download, Eye } from "lucide-react";
 
@@ -43,6 +45,8 @@ export interface CollaborativeEditorProps {
   error: Error | null;
   language: SupportedEditorLanguage;
   onLanguageChange?: (newLanguage: SupportedEditorLanguage) => void;
+  problemId?: string | null;
+  starterCode?: Partial<ProblemStarterCode> | null;
   onRun?: () => void;
   onTypingUsersChange?: (users: TypingUserInfo[]) => void;
   readOnly?: boolean;
@@ -88,6 +92,8 @@ export const CollaborativeEditor: FC<CollaborativeEditorProps> = ({
   error,
   language,
   onLanguageChange,
+  problemId = null,
+  starterCode = null,
   onRun,
   onTypingUsersChange,
   readOnly = false,
@@ -227,10 +233,12 @@ export const CollaborativeEditor: FC<CollaborativeEditorProps> = ({
     onTypingUsersChange?.(liveIndicators.typingUsers);
   }, [liveIndicators.typingUsers, onTypingUsersChange]);
 
-  // Room-shared language preference synchronized via Yjs Y.Map ("roomConfig" -> "language")
+  // Room-shared language preference synchronized via Yjs Y.Map ("roomConfig" -> "language").
+  // Remote peers ONLY update their local language state / Monaco syntax mode; Yjs CRDT sync
+  // propagates the single writer's atomic starter/draft swap in `Y.Text("code")`.
   useEffect(() => {
     if (!doc) return;
-    const configMap = doc.getMap("roomConfig");
+    const configMap = doc.getMap(ROOM_CONFIG_MAP_NAME);
 
     const syncLanguage = () => {
       const sharedLang = configMap.get("language");
@@ -250,11 +258,17 @@ export const CollaborativeEditor: FC<CollaborativeEditorProps> = ({
   }, [doc, language, onLanguageChange]);
 
   const handleLanguageSelect = (newLang: SupportedEditorLanguage) => {
-    if (!isValidEditorLanguage(newLang) || readOnly) return;
-    onLanguageChange?.(newLang);
+    if (!isValidEditorLanguage(newLang) || readOnly || newLang === language) return;
     if (doc) {
-      const configMap = doc.getMap("roomConfig");
-      configMap.set("language", newLang);
+      swapLanguageCodeInDoc({
+        doc,
+        prevLang: language,
+        nextLang: newLang,
+        problemId,
+        starterCode,
+      });
+    } else {
+      onLanguageChange?.(newLang);
     }
   };
 

@@ -1138,6 +1138,12 @@ roomsRouter.patch(
                     const ytext = liveDoc.getText("code");
                     if (ytext.length > 0) ytext.delete(0, ytext.length);
                     if (nextStarter.length > 0) ytext.insert(0, nextStarter);
+                    // Clear stale per-language drafts for the newly attached problem on explicit reset
+                    const draftsMap = liveDoc.getMap<string>("languageDrafts");
+                    const prefix = `${canonicalProblemId ?? "freeform"}:`;
+                    for (const key of Array.from(draftsMap.keys())) {
+                      if (key.startsWith(prefix)) draftsMap.delete(key);
+                    }
                   }, "server:problem_change");
                 } finally {
                   liveDoc.off("update", onUpdate);
@@ -1197,6 +1203,11 @@ roomsRouter.patch(
                         const ytext = ydoc.getText("code");
                         if (ytext.length > 0) ytext.delete(0, ytext.length);
                         if (nextStarter.length > 0) ytext.insert(0, nextStarter);
+                        const draftsMap = ydoc.getMap<string>("languageDrafts");
+                        const prefix = `${canonicalProblemId ?? "freeform"}:`;
+                        for (const key of Array.from(draftsMap.keys())) {
+                          if (key.startsWith(prefix)) draftsMap.delete(key);
+                        }
                       }, "server:problem_change");
                     } finally {
                       ydoc.off("update", onUpdate);

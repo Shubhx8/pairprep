@@ -1,6 +1,6 @@
 import { type ReactNode } from "react";
 import { MotionConfig } from "framer-motion";
-import { Nav, Footer } from "./landing.js";
+import { Nav, Footer } from "./chrome.js";
 
 export function MarketingPage({
   title,

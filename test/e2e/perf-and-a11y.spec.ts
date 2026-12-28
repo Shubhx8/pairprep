@@ -219,7 +219,10 @@ test.describe("T16 Polish, Command Palette, Vim, WCAG 2.1 AA & Performance", () 
     anonPage.on("request", (req) => landingRequests.push(req.url()));
 
     await anonPage.goto(baseOrigin);
-    await expect(anonPage.locator("h1").first()).toBeVisible({ timeout: 15_000 });
+    const anonLandingFrame = anonPage.frameLocator(
+      'iframe[src="/landing-page/index.html"]'
+    );
+    await expect(anonLandingFrame.locator("h1").first()).toBeVisible({ timeout: 15_000 });
     expect(landingRequests.some((u) => /monaco-editor/i.test(u))).toBe(false);
     expect(landingRequests.some((u) => /monaco-vim/i.test(u))).toBe(false);
     await anonContext.close();
@@ -516,8 +519,11 @@ test.describe("T16 Polish, Command Palette, Vim, WCAG 2.1 AA & Performance", () 
     const anonPage = await anonCtx.newPage();
     await installClsObserver(anonPage);
     await anonPage.goto(baseOrigin);
-    await expect(anonPage.locator("h1").first()).toBeVisible({ timeout: 15_000 });
-    const heroCta = anonPage.getByRole("link", { name: /Explore practice/i });
+    const landingFrame = anonPage.frameLocator('iframe[src="/landing-page/index.html"]');
+    await expect(landingFrame.locator("h1").first()).toBeVisible({ timeout: 15_000 });
+    const heroCta = landingFrame
+      .getByRole("link", { name: /Start a practice room/i })
+      .first();
     await expect(heroCta).toBeVisible({
       timeout: 15_000,
     });

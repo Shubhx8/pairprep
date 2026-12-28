@@ -6,11 +6,24 @@
     encode gzip
 
     # Baseline security headers applied cleanly to every response
+    @not_landing_static {
+        not path /landing-page/*
+    }
     header {
         X-Content-Type-Options "nosniff"
-        X-Frame-Options "DENY"
         Permissions-Policy "camera=(), microphone=(), geolocation=()"
+    }
+    header @not_landing_static {
+        X-Frame-Options "DENY"
         Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' ws: wss:; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+    }
+    # Allow ONLY the static same-origin landing bundle to be framed inside '/'
+    @landing_static {
+        path /landing-page/*
+    }
+    header @landing_static {
+        X-Frame-Options "SAMEORIGIN"
+        Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' ws: wss:; worker-src 'self' blob:; frame-ancestors 'self'; base-uri 'self'; form-action 'self'; object-src 'none'"
     }
 
     # HSTS emitted once by Caddy in HTTPS production deployments

@@ -1,0 +1,1122 @@
+<!doctype html>
+<html lang="en" data-theme="dark" class="no-js">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PairPrep — Practice together. Interview with confidence.</title>
+  <meta name="description" content="PairPrep is a shared coding room for mock interviews and pair programming: a live editor for two, safe code runs, hidden test cases, session replay and a scorecard, all from one link." />
+  <meta name="theme-color" content="#0A0A0B" />
+  <meta property="og:title" content="PairPrep — Practice together. Interview with confidence." />
+  <meta property="og:description" content="Mock coding interviews in one link, with a live shared editor, hidden test cases, safe code execution, replay and a scorecard." />
+  <link rel="icon" type="image/png" href="/landing-page/favicon.png" />
+
+  <!-- Apply saved / system theme before first paint (no flash). -->
+  <script src="/landing-page/theme-boot.js"></script>
+  <script src="/landing-page/theme-sync.js" defer></script>
+
+  <link rel="stylesheet" href="css/base.css" />
+  <link rel="stylesheet" href="css/device.css" />
+  <link rel="stylesheet" href="css/sections/faq-cta.css" />
+  <link rel="stylesheet" href="css/sections/features.css" />
+  <link rel="stylesheet" href="css/sections/footer.css" />
+  <link rel="stylesheet" href="css/sections/hero.css" />
+  <link rel="stylesheet" href="css/sections/how.css" />
+  <link rel="stylesheet" href="css/sections/manifesto.css" />
+  <link rel="stylesheet" href="css/sections/nav.css" />
+  <link rel="stylesheet" href="css/sections/whatsnew.css" />
+  <link rel="stylesheet" href="css/demos/admin.css" />
+  <link rel="stylesheet" href="css/demos/analytics.css" />
+  <link rel="stylesheet" href="css/demos/anvi.css" />
+  <link rel="stylesheet" href="css/demos/assessment.css" />
+  <link rel="stylesheet" href="css/demos/coding.css" />
+  <link rel="stylesheet" href="css/demos/dashboard.css" />
+  <link rel="stylesheet" href="css/demos/interview.css" />
+  <link rel="stylesheet" href="css/demos/learning.css" />
+  <link rel="stylesheet" href="css/demos/resume.css" />
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="scroll-progress" aria-hidden="true"><span></span></div>
+
+<header class="nav" data-nav>
+  <div class="nav__inner glass">
+    <a class="nav__brand" href="#top" aria-label="PairPrep home">
+      <img class="logo logo--light" src="/landing-page/assets/pairprep-logo-v2-light.png" alt="PairPrep" width="149" height="49" />
+      <img class="logo logo--dark" src="/landing-page/assets/pairprep-logo-v2-dark.png" alt="" aria-hidden="true" width="149" height="49" />
+    </a>
+
+    <nav class="nav__links" aria-label="Primary">
+      <a href="#about">Product</a>
+      <a href="#how">How it works</a>
+      <a href="#new">Interview</a>
+      <a href="#features">Features</a>
+      <a href="#faq">FAQ</a>
+    </nav>
+
+    <div class="nav__actions">
+      <button class="theme-toggle neu" type="button" data-theme-toggle aria-label="Switch theme" aria-pressed="true">
+        <svg class="theme-toggle__icon" viewBox="0 0 24 24" aria-hidden="true">
+          <mask id="tt-moon">
+            <rect x="0" y="0" width="24" height="24" fill="#fff" />
+            <circle class="theme-toggle__cut" cx="17" cy="7" r="6" fill="#000" />
+          </mask>
+          <circle class="theme-toggle__core" cx="12" cy="12" r="5.5" mask="url(#tt-moon)" fill="currentColor" />
+          <g class="theme-toggle__rays" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <line x1="12" y1="1.5" x2="12" y2="3.5" /><line x1="12" y1="20.5" x2="12" y2="22.5" />
+            <line x1="1.5" y1="12" x2="3.5" y2="12" /><line x1="20.5" y1="12" x2="22.5" y2="12" />
+            <line x1="4.6" y1="4.6" x2="6" y2="6" /><line x1="18" y1="18" x2="19.4" y2="19.4" />
+            <line x1="4.6" y1="19.4" x2="6" y2="18" /><line x1="18" y1="6" x2="19.4" y2="4.6" />
+          </g>
+        </svg>
+      </button>
+      <a class="nav__contact" href="/contact" target="_top">Contact</a>
+      <a class="btn btn--primary btn--sm nav__login" href="/login" target="_top">
+        Start a room
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+      </a>
+      <button class="nav__burger" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="nav-sheet" data-nav-burger>
+        <span></span><span></span>
+      </button>
+    </div>
+  </div>
+
+  <div class="nav__sheet glass-strong" id="nav-sheet" hidden data-nav-sheet>
+    <nav aria-label="Mobile">
+      <a href="#about">Product</a>
+      <a href="#how">How it works</a>
+      <a href="#new">Interview</a>
+      <a href="#features">Features</a>
+      <a href="#faq">FAQ</a>
+      <a href="/contact" target="_top">Contact</a>
+    </nav>
+    <a class="btn btn--primary btn--lg" href="/login" target="_top">Start a practice room</a>
+  </div>
+</header>
+<span id="top" aria-hidden="true"></span>
+
+  <main id="main">
+<section class="section hero" id="hero" aria-labelledby="hero-title">
+  <div class="studio-light" aria-hidden="true"></div>
+  <!-- Flowing line field (js/sections/hero.js) — slow drift, yields softly to the pointer. -->
+  <canvas class="hero__field" aria-hidden="true" data-hero-field></canvas>
+
+  <div class="container hero__intro">
+    <p class="eyebrow hero__eyebrow">Collaborative coding &amp; interview preparation</p>
+    <h1 class="display hero__title" id="hero-title">
+      Practice together.<br />
+      Interview with <span class="serif hero__accent">confidence.</span>
+    </h1>
+    <p class="lead hero__lead">
+      A shared coding room for you and a partner. Write code together, run it instantly,
+      and rehearse real technical interviews with timers, hidden tests and feedback.
+    </p>
+    <div class="hero__ctas">
+      <a class="btn btn--primary btn--lg" href="/login" target="_top">
+        Start a practice room
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+      </a>
+      <a class="btn btn--ghost btn--lg" href="#how">See how it works</a>
+    </div>
+    <p class="hero__note">
+      Interviewing a friend this week? —
+      <a class="link-arrow" href="#new">See interview mode
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+      </a>
+    </p>
+  </div>
+
+  <!-- Pinned on desktop: the laptop starts closed and opens as you scroll,
+       powers on, then three areas of the dashboard are pointed out in turn. -->
+  <div class="hero__pin" data-hero-pin>
+    <div class="container hero__stage">
+      <div class="hero__floor" aria-hidden="true"></div>
+      <div class="hero__device" data-hero-device>
+        <noscript>
+          <div class="device-fallback">
+            <img src="/landing-page/assets/screens-dashboard-dark.webp" width="1692" height="1020" alt="Product screen preview" />
+          </div>
+        </noscript>
+      </div>
+      <!-- Spotlight rings, positioned in screen coordinates (see hero.css). -->
+      <div class="hero__marks" aria-hidden="true" data-hero-marks>
+        <span class="hero__mark hero__mark--1"></span>
+        <span class="hero__mark hero__mark--2"></span>
+        <span class="hero__mark hero__mark--3"></span>
+        <svg class="hero__cursor" data-hero-cursor viewBox="0 0 28 36" aria-hidden="true">
+          <path d="M3 2.5 24.5 22l-10.2 1.4 5.7 9.2-5.1 2.8-5.4-9.3L3 33V2.5Z" fill="white" stroke="#10131a" stroke-width="2" stroke-linejoin="round"/>
+        </svg>
+      </div>
+    </div>
+
+    <ol class="container hero__notes" data-hero-notes role="none">
+      <li class="hero__note-item">
+        <span class="hero__note-n">01</span>
+        <strong>One live editor</strong>
+        <span>Both of you type at once, cursors in view.</span>
+      </li>
+      <li class="hero__note-item">
+        <span class="hero__note-n">02</span>
+        <strong>Run code safely</strong>
+        <span>Python, C++ and JavaScript, with your own input.</span>
+      </li>
+      <li class="hero__note-item">
+        <span class="hero__note-n">03</span>
+        <strong>Timer and hidden tests</strong>
+        <span>A real interview, start to finish.</span>
+      </li>
+    </ol>
+  </div>
+
+  <div class="container">
+    <!-- Two owner-approved figures, then the two AI helpers as a labelled
+         row (they are capabilities, not numbers). -->
+    <dl class="hero__facts" data-hero-facts>
+      <div class="hero__fact" data-hero-fact>
+        <span class="hero__fact-index" aria-hidden="true">01&nbsp; / &nbsp;Languages</span>
+        <dt class="hero__fact-value" aria-label="3"><span data-hero-count="3">3</span></dt>
+        <dd class="hero__fact-label">Languages you can run: Python, C++ and JavaScript</dd>
+      </div>
+      <div class="hero__fact" data-hero-fact>
+        <span class="hero__fact-index" aria-hidden="true">02&nbsp; / &nbsp;Together</span>
+        <dt class="hero__fact-value" aria-label="6"><span data-hero-count="6">6</span></dt>
+        <dd class="hero__fact-label">People can type in one room at the same time</dd>
+      </div>
+      <div class="hero__fact hero__fact--caps" data-hero-fact>
+        <span class="hero__fact-index" aria-hidden="true">03&nbsp; / &nbsp;After the session</span>
+        <dt class="hero__fact-kicker">Also inside</dt>
+        <dd class="hero__fact-caps">
+          <span><b>Session replay</b> Scrub through how the code was written</span>
+          <span><b>Scorecard</b> Ratings and comments you both keep</span>
+        </dd>
+      </div>
+    </dl>
+    <p class="hero__trust">Free. Runs in your browser. Join with a link, no install.</p>
+  </div>
+</section>
+<section class="section manifesto" id="about" aria-labelledby="about-title" data-mf>
+
+  <!-- Desktop (>= 900px, motion allowed): this block is pinned and scrubbed by
+       js/sections/manifesto.js — three statements in sequence, then the wall of
+       real product screens rises on one tilted plane and flattens toward the
+       viewer. Default CSS (no JS, phones, reduced motion) stacks everything. -->
+  <div class="manifesto__pin" data-mf-pin>
+    <div class="manifesto__stage">
+
+      <div class="manifesto__head">
+        <p class="eyebrow manifesto__eyebrow">Why PairPrep</p>
+        <span class="manifesto__meter" aria-hidden="true"><span data-mf-meter></span></span>
+      </div>
+
+      <div class="manifesto__beats">
+        <div class="manifesto__beat manifesto__beat--1" data-reveal>
+          <p class="manifesto__line" data-mf-line="1">Interview practice is scattered.</p>
+          <p class="manifesto__cap" data-mf-cap><span>Problems on one site, a call in another tab, code pasted into a shared doc.</span></p>
+        </div>
+        <div class="manifesto__beat manifesto__beat--2" data-reveal>
+          <p class="manifesto__line" data-mf-line="2">None of it feels like a real interview.</p>
+        </div>
+        <div class="manifesto__beat manifesto__beat--3" data-reveal>
+          <h2 class="manifesto__line" id="about-title" data-mf-line="3">PairPrep puts it all in <span class="serif manifesto__accent">one</span> room.</h2>
+        </div>
+      </div>
+
+      <div class="manifesto__wall" data-reveal>
+        <ul class="manifesto__plane" data-mf-plane aria-label="PairPrep product screens">
+          <li class="manifesto__tile" data-mf-tile>
+            <div class="manifesto__bar" aria-hidden="true"><i></i><i></i><i></i><span>pairprep/rooms</span></div>
+            <div class="manifesto__shot">
+              <img class="manifesto__img manifesto__img--light" src="/landing-page/assets/screens-learning-light.webp" width="1692" height="1020" loading="lazy" decoding="async" alt="Product screen preview" />
+              <img class="manifesto__img manifesto__img--dark" src="/landing-page/assets/screens-learning-dark.webp" width="1692" height="1020" loading="lazy" decoding="async" alt="" aria-hidden="true" />
+            </div>
+          </li>
+          <li class="manifesto__tile" data-mf-tile>
+            <div class="manifesto__bar" aria-hidden="true"><i></i><i></i><i></i><span>pairprep/problem-bank</span></div>
+            <div class="manifesto__shot">
+              <img class="manifesto__img manifesto__img--light" src="/landing-page/assets/screens-coding-light.webp" width="1692" height="1020" loading="lazy" decoding="async" alt="Product screen preview" />
+              <img class="manifesto__img manifesto__img--dark" src="/landing-page/assets/screens-coding-dark.webp" width="1692" height="1020" loading="lazy" decoding="async" alt="" aria-hidden="true" />
+            </div>
+          </li>
+          <li class="manifesto__tile" data-mf-tile>
+            <div class="manifesto__bar" aria-hidden="true"><i></i><i></i><i></i><span>pairprep/room/kx7-m2q</span></div>
+            <div class="manifesto__shot">
+              <img class="manifesto__img manifesto__img--light" src="/landing-page/assets/screens-anvi-light.webp" width="1692" height="1020" loading="lazy" decoding="async" alt="Product screen preview" />
+              <img class="manifesto__img manifesto__img--dark" src="/landing-page/assets/screens-anvi-dark.webp" width="1692" height="1020" loading="lazy" decoding="async" alt="" aria-hidden="true" />
+            </div>
+          </li>
+          <li class="manifesto__tile" data-mf-tile>
+            <div class="manifesto__bar" aria-hidden="true"><i></i><i></i><i></i><span>pairprep/room/kx7-m2q/interview</span></div>
+            <div class="manifesto__shot">
+              <img class="manifesto__img manifesto__img--light" src="/landing-page/assets/screens-assessment-light.webp" width="1692" height="1020" loading="lazy" decoding="async" alt="Product screen preview" />
+              <img class="manifesto__img manifesto__img--dark" src="/landing-page/assets/screens-assessment-dark.webp" width="1692" height="1020" loading="lazy" decoding="async" alt="" aria-hidden="true" />
+            </div>
+          </li>
+          <li class="manifesto__tile manifesto__tile--center" data-mf-tile data-mf-center>
+            <div class="manifesto__bar" aria-hidden="true"><i></i><i></i><i></i><span>pairprep/room/kx7-m2q</span></div>
+            <div class="manifesto__shot">
+              <img class="manifesto__img manifesto__img--light" src="/landing-page/assets/screens-dashboard-light.webp" width="1692" height="1020" loading="lazy" decoding="async" alt="Product screen preview" />
+              <img class="manifesto__img manifesto__img--dark" src="/landing-page/assets/screens-dashboard-dark.webp" width="1692" height="1020" loading="lazy" decoding="async" alt="" aria-hidden="true" />
+            </div>
+          </li>
+          <li class="manifesto__tile" data-mf-tile>
+            <div class="manifesto__bar" aria-hidden="true"><i></i><i></i><i></i><span>pairprep/room/kx7-m2q/lobby</span></div>
+            <div class="manifesto__shot">
+              <img class="manifesto__img manifesto__img--light" src="/landing-page/assets/screens-interview-light.webp" width="1692" height="1020" loading="lazy" decoding="async" alt="Product screen preview" />
+              <img class="manifesto__img manifesto__img--dark" src="/landing-page/assets/screens-interview-dark.webp" width="1692" height="1020" loading="lazy" decoding="async" alt="" aria-hidden="true" />
+            </div>
+          </li>
+          <li class="manifesto__tile" data-mf-tile>
+            <div class="manifesto__bar" aria-hidden="true"><i></i><i></i><i></i><span>pairprep/sessions/replay</span></div>
+            <div class="manifesto__shot">
+              <img class="manifesto__img manifesto__img--light" src="/landing-page/assets/screens-analytics-light.webp" width="1692" height="1020" loading="lazy" decoding="async" alt="Product screen preview" />
+              <img class="manifesto__img manifesto__img--dark" src="/landing-page/assets/screens-analytics-dark.webp" width="1692" height="1020" loading="lazy" decoding="async" alt="" aria-hidden="true" />
+            </div>
+          </li>
+          <li class="manifesto__tile" data-mf-tile>
+            <div class="manifesto__bar" aria-hidden="true"><i></i><i></i><i></i><span>pairprep/sessions/summary</span></div>
+            <div class="manifesto__shot">
+              <img class="manifesto__img manifesto__img--light" src="/landing-page/assets/screens-resume-light.webp" width="1692" height="1020" loading="lazy" decoding="async" alt="Product screen preview" />
+              <img class="manifesto__img manifesto__img--dark" src="/landing-page/assets/screens-resume-dark.webp" width="1692" height="1020" loading="lazy" decoding="async" alt="" aria-hidden="true" />
+            </div>
+          </li>
+          <li class="manifesto__tile" data-mf-tile>
+            <div class="manifesto__bar" aria-hidden="true"><i></i><i></i><i></i><span>pairprep/metrics</span></div>
+            <div class="manifesto__shot">
+              <img class="manifesto__img manifesto__img--light" src="/landing-page/assets/screens-admin-light.webp" width="1692" height="1020" loading="lazy" decoding="async" alt="Product screen preview" />
+              <img class="manifesto__img manifesto__img--dark" src="/landing-page/assets/screens-admin-dark.webp" width="1692" height="1020" loading="lazy" decoding="async" alt="" aria-hidden="true" />
+            </div>
+          </li>
+        </ul>
+      </div>
+
+      <p class="manifesto__payoff" data-mf-payoff data-reveal>One link for every step of a mock coding interview.</p>
+    </div>
+  </div>
+
+  <noscript><style>#about [data-reveal] { opacity: 1 !important; transform: none !important; }</style></noscript>
+</section>
+<section class="section how" id="how" aria-labelledby="how-title" data-how>
+  <div class="container how__head">
+    <p class="eyebrow how__eyebrow">How it works</p>
+    <h2 class="h2 how__heading" id="how-title">A mock interview, from link to <span class="serif how__accent">scorecard</span></h2>
+    <p class="lead how__lead">Five steps in one room. Nothing to install, and nothing lost if your connection drops.</p>
+  </div>
+
+  <!-- A scroll-controlled horizontal product story. The stage remains in
+       view while normal vertical scrolling moves through the five scenes. -->
+  <div class="how__scroll-shell" data-how-scroll>
+    <div class="how__stage" data-how-stage>
+      <ol class="how__track" data-how-track role="none">
+
+      <li class="how__panel" data-how-panel>
+        <div class="how__inner">
+          <div class="how__text">
+            <span class="how__num" aria-hidden="true" data-how-num>01</span>
+            <h3 class="how__title"><span class="sr-only">Step 1: </span>Create</h3>
+            <p class="how__copy">Sign in with Google or GitHub, choose a practice or interview room, then pick a problem and a time limit.</p>
+            <ul class="how__tools" aria-label="Used in this step">
+              <li>Practice room</li><li>Interview room</li><li>Problem bank</li>
+            </ul>
+          </div>
+          <figure class="how__shot" data-how-shot>
+            <div class="how__frame">
+              <div class="how__live" data-how-live="learning" aria-label="Animated PairPrep walkthrough">
+                <img class="how__img how__img--light" src="/landing-page/assets/screens-learning-light.webp" width="1692" height="1020" loading="lazy" decoding="async" alt="Product screen preview" />
+                <img class="how__img how__img--dark" src="/landing-page/assets/screens-learning-dark.webp" width="1692" height="1020" loading="lazy" decoding="async" alt="" aria-hidden="true" />
+              </div>
+            </div>
+          </figure>
+        </div>
+      </li>
+
+      <li class="how__panel" data-how-panel>
+        <div class="how__inner">
+          <div class="how__text">
+            <span class="how__num" aria-hidden="true" data-how-num>02</span>
+            <h3 class="how__title"><span class="sr-only">Step 2: </span>Invite</h3>
+            <p class="how__copy">Share one link. Your partner joins as a guest or signs in, and you both mark Ready in the lobby.</p>
+            <ul class="how__tools" aria-label="Used in this step">
+              <li>Share link</li><li>Guest join</li><li>Lobby</li>
+            </ul>
+          </div>
+          <figure class="how__shot" data-how-shot>
+            <div class="how__frame">
+              <div class="how__live" data-how-live="coding" aria-label="Animated PairPrep walkthrough">
+                <img class="how__img how__img--light" src="/landing-page/assets/screens-coding-light.webp" width="1692" height="1020" loading="lazy" decoding="async" alt="Product screen preview" />
+                <img class="how__img how__img--dark" src="/landing-page/assets/screens-coding-dark.webp" width="1692" height="1020" loading="lazy" decoding="async" alt="" aria-hidden="true" />
+              </div>
+            </div>
+          </figure>
+        </div>
+      </li>
+
+      <li class="how__panel" data-how-panel>
+        <div class="how__inner">
+          <div class="how__text">
+            <span class="how__num" aria-hidden="true" data-how-num>03</span>
+            <h3 class="how__title"><span class="sr-only">Step 3: </span>Code</h3>
+            <p class="how__copy">One live editor for both of you, with named cursors, chat, and code runs in Python, C++ and JavaScript.</p>
+            <ul class="how__tools" aria-label="Used in this step">
+              <li>Live editor</li><li>Run code</li><li>Chat</li>
+            </ul>
+          </div>
+          <figure class="how__shot" data-how-shot>
+            <div class="how__frame">
+              <div class="how__live" data-how-live="assessment" aria-label="Animated PairPrep walkthrough">
+                <img class="how__img how__img--light" src="/landing-page/assets/screens-assessment-light.webp" width="1692" height="1020" loading="lazy" decoding="async" alt="Product screen preview" />
+                <img class="how__img how__img--dark" src="/landing-page/assets/screens-assessment-dark.webp" width="1692" height="1020" loading="lazy" decoding="async" alt="" aria-hidden="true" />
+              </div>
+            </div>
+          </figure>
+        </div>
+      </li>
+
+      <li class="how__panel" data-how-panel>
+        <div class="how__inner">
+          <div class="how__text">
+            <span class="how__num" aria-hidden="true" data-how-num>04</span>
+            <h3 class="how__title"><span class="sr-only">Step 4: </span>Submit</h3>
+            <p class="how__copy">Submit runs the code against hidden tests. The candidate sees pass counts; the interviewer sees every result.</p>
+            <ul class="how__tools" aria-label="Used in this step">
+              <li>Timer</li><li>Hidden tests</li><li>Judging</li>
+            </ul>
+          </div>
+          <figure class="how__shot" data-how-shot>
+            <div class="how__frame">
+              <div class="how__live" data-how-live="interview" aria-label="Animated PairPrep walkthrough">
+                <img class="how__img how__img--light" src="/landing-page/assets/screens-interview-light.webp" width="1692" height="1020" loading="lazy" decoding="async" alt="Product screen preview" />
+                <img class="how__img how__img--dark" src="/landing-page/assets/screens-interview-dark.webp" width="1692" height="1020" loading="lazy" decoding="async" alt="" aria-hidden="true" />
+              </div>
+            </div>
+          </figure>
+        </div>
+      </li>
+
+      <li class="how__panel" data-how-panel>
+        <div class="how__inner">
+          <div class="how__text">
+            <span class="how__num" aria-hidden="true" data-how-num>05</span>
+            <h3 class="how__title"><span class="sr-only">Step 5: </span>Review</h3>
+            <p class="how__copy">The interviewer fills in a scorecard, and you both get a summary with the final code and a replay.</p>
+            <ul class="how__tools" aria-label="Used in this step">
+              <li>Scorecard</li><li>Summary</li><li>Replay</li>
+            </ul>
+          </div>
+          <figure class="how__shot" data-how-shot>
+            <div class="how__frame">
+              <div class="how__live" data-how-live="analytics" aria-label="Animated PairPrep walkthrough">
+                <img class="how__img how__img--light" src="/landing-page/assets/screens-analytics-light.webp" width="1692" height="1020" loading="lazy" decoding="async" alt="Product screen preview" />
+                <img class="how__img how__img--dark" src="/landing-page/assets/screens-analytics-dark.webp" width="1692" height="1020" loading="lazy" decoding="async" alt="" aria-hidden="true" />
+              </div>
+            </div>
+          </figure>
+        </div>
+      </li>
+      </ol>
+
+    <!-- Passive progress rail; scene changes follow page scroll. -->
+    <div class="how__rail" data-how-rail>
+      <div class="how__rail-inner">
+        <span class="how__rail-line" aria-hidden="true"><span class="how__rail-fill" data-how-fill></span></span>
+        <span class="how__rail-step" data-how-go="0"><span class="how__rail-n">01</span>Create</span>
+        <span class="how__rail-step" data-how-go="1"><span class="how__rail-n">02</span>Invite</span>
+        <span class="how__rail-step" data-how-go="2"><span class="how__rail-n">03</span>Code</span>
+        <span class="how__rail-step" data-how-go="3"><span class="how__rail-n">04</span>Submit</span>
+        <span class="how__rail-step" data-how-go="4"><span class="how__rail-n">05</span>Review</span>
+      </div>
+    </div>
+    </div>
+  </div>
+
+  <div class="container">
+    <p class="how__coda" data-how-coda>
+      <svg class="how__coda-glyph" viewBox="0 0 48 22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M46 2v7a6 6 0 0 1-6 6H3M3 15l5.5-5.5M3 15l5.5 5.5"/></svg>
+      <span>&hellip;then swap roles and go again&nbsp;&mdash; <span class="serif">with better feedback.</span></span>
+    </p>
+  </div>
+</section>
+<section class="section section--band whatsnew" id="new" aria-labelledby="whatsnew-title">
+  <div class="container">
+    <header class="whatsnew__head">
+      <div class="whatsnew__head-label">
+        <p class="eyebrow" data-reveal="fade">Interview mode</p>
+        <p class="whatsnew__meta" data-reveal="fade" aria-hidden="true">For interviewers and candidates</p>
+      </div>
+      <div class="whatsnew__head-main">
+        <h2 class="h2 whatsnew__title" id="whatsnew-title">Run a real interview, and keep <span class="serif whatsnew__accent">what you learn</span>.</h2>
+        <p class="lead whatsnew__lead" data-reveal data-reveal-delay="0.15">
+          Roles, a timer and hidden tests while you code; a replay, a scorecard and a summary once you finish.
+        </p>
+      </div>
+    </header>
+
+    <div class="whatsnew__grid" data-reveal-stagger="0.08">
+      <!-- Prep Readiness -->
+      <article class="wn-card wn-card--7" data-reveal>
+        <p class="wn-card__tag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg>Hidden tests</p>
+        <h3 class="wn-card__title">Tests the candidate cannot see</h3>
+        <p class="wn-card__text">Submit runs the code against every test in a sandbox. The candidate sees how many passed; the interviewer sees the input, expected output and actual output for each one. Hidden tests are never sent to the candidate&rsquo;s browser.</p>
+        <div class="wn-ui" aria-label="Example test results">
+          <div class="wn-meters">
+            <div class="wn-meter">
+              <p class="wn-ui__label">What the candidate sees</p>
+              <p class="wn-meter__value">5<small>/ 8 passed</small></p>
+              <div class="wn-bar" style="--w:62.5%;--t:100%"><span></span><i></i></div>
+              <p class="wn-meter__status">Pass count and verdict only</p>
+            </div>
+            <div class="wn-meter">
+              <p class="wn-ui__label">What the interviewer sees</p>
+              <p class="wn-meter__value">5<small>/ 8 passed</small></p>
+              <div class="wn-bar" style="--w:62.5%;--t:100%"><span></span><i></i></div>
+              <p class="wn-meter__status">Input, expected and actual output</p>
+            </div>
+          </div>
+          <p class="wn-ui__muted">Example values.</p>
+        </div>
+      </article>
+
+      <!-- ANVI Practice Next -->
+      <article class="wn-card wn-card--5" data-reveal>
+        <p class="wn-card__tag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>Problem bank</p>
+        <h3 class="wn-card__title">Pick a problem, or paste your own</h3>
+        <p class="wn-card__text">A starter set of array and string problems, each with a statement, constraints, sample cases and hidden tests, tagged by difficulty and topic. Interviewers can also add their own.</p>
+        <div class="wn-ui wn-list" aria-label="Example problems">
+          <div class="wn-row"><span class="wn-row__n">1</span><div class="min-w"><p class="wn-row__t">Rotate a Playlist</p><p class="wn-row__chips"><span class="wn-chip">Arrays</span><span class="wn-chip wn-chip--ok">Easy</span></p></div><span class="wn-row__gain">6 tests</span></div>
+          <div class="wn-row"><span class="wn-row__n">2</span><div class="min-w"><p class="wn-row__t">Longest Balanced Run</p><p class="wn-row__chips"><span class="wn-chip">Strings</span><span class="wn-chip wn-chip--warn">Medium</span></p></div><span class="wn-row__gain">6 tests</span></div>
+          <div class="wn-row"><span class="wn-row__n">3</span><div class="min-w"><p class="wn-row__t">Merge Two Timetables</p><p class="wn-row__chips"><span class="wn-chip">Arrays</span><span class="wn-chip wn-chip--warn">Hard</span></p></div><span class="wn-row__gain">8 tests</span></div>
+        </div>
+        <p class="wn-card__note">Every problem is checked against a reference solution.</p>
+      </article>
+
+      <!-- Fair daily Prep Score -->
+      <article class="wn-card wn-card--4" data-reveal>
+        <p class="wn-card__tag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 18 0 9 9 0 0 0-18 0"/><path d="M12 7v5l3 2"/></svg>Server timer</p>
+        <h3 class="wn-card__title">One clock for both of you</h3>
+        <p class="wn-card__text">The countdown comes from the server, so two browsers never differ by more than a second. The interviewer can pause it or add time.</p>
+        <div class="wn-ui wn-split" aria-label="Example: a paused timer being extended">
+          <p class="wn-ui__label">45 minute interview</p>
+          <div class="wn-split__row"><span class="wn-tagpill wn-tagpill--full">Paused 12:40</span><span class="wn-arrow">&rarr;</span><span class="wn-tagpill wn-tagpill--open">Extended +5:00</span></div>
+          <p class="wn-ui__muted">The room becomes read-only when time runs out.</p>
+        </div>
+      </article>
+
+      <!-- Badges -->
+      <article class="wn-card wn-card--4" data-reveal>
+        <p class="wn-card__tag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="9" r="6"/><path d="M8.5 14 7 22l5-3 5 3-1.5-8"/></svg>Session replay</p>
+        <h3 class="wn-card__title">Watch the code being written</h3>
+        <p class="wn-card__text">Every change is saved with its time and author. Drag the scrubber or play at 1x, 2x or 4x, with runs, submits and chat marked along the way.</p>
+        <div class="wn-ui" aria-hidden="true">
+          <p class="wn-ui__label">Replay &middot; 12:40 of 21:55</p>
+          <div class="wn-bar" style="--w:58%;--t:58%"><span></span><i></i></div>
+          <p class="wn-ui__muted" style="margin-top:12px">Speed 1x &middot; 2x &middot; 4x</p>
+        </div>
+      </article>
+
+      <!-- Prep Mates -->
+      <article class="wn-card wn-card--4" data-reveal>
+        <p class="wn-card__tag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><circle cx="17" cy="9" r="2.5"/><path d="M2.5 20c.8-3.6 3.5-5.5 6.5-5.5s5.7 1.9 6.5 5.5M15 14.6c2.6.2 4.7 2 5.5 5.4"/></svg>Authorship</p>
+        <h3 class="wn-card__title">See who wrote each part</h3>
+        <p class="wn-card__text">Show authors tints each person&rsquo;s code in their colour with their initial, and the summary gives each author&rsquo;s share of the final code.</p>
+        <div class="wn-ui wn-mates" aria-hidden="true">
+          <div class="wn-mate"><span class="wn-avatar wn-avatar--a">A</span><span class="wn-ui__muted">Aarav 64%</span></div>
+          <span class="wn-vs">+</span>
+          <div class="wn-mate"><span class="wn-avatar wn-avatar--b">R</span><span class="wn-ui__muted">Meera 36%</span></div>
+        </div>
+      </article>
+
+      <!-- For placement teams -->
+      <article class="wn-card wn-card--12" data-reveal>
+        <div class="wn-campus">
+          <div>
+            <p class="wn-card__tag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10 12 5l9 5-9 5z"/><path d="M7 12v4c0 1.5 2.2 3 5 3s5-1.5 5-3v-4"/></svg>After the session</p>
+            <h3 class="wn-card__title" style="margin-top:14px">A scorecard and a summary you both keep</h3>
+            <ul class="wn-points" style="margin-top:14px">
+              <li>The interviewer rates problem solving, code quality, communication and edge-case handling from 1 to 5, with comments.</li>
+              <li>Both of you see the final code, test results, time used and scores on one summary page.</li>
+              <li>Share a read-only summary link, or download the summary as a Markdown file.</li>
+            </ul>
+          </div>
+          <div class="wn-ui" aria-label="What happens after a session">
+            <div class="wn-flow">
+              <div class="wn-step"><p class="wn-step__k">Rate</p><p class="wn-step__v">Four criteria</p><p class="wn-ui__muted">1 to 5 each</p></div>
+              <div class="wn-step"><p class="wn-step__k">Review</p><p class="wn-step__v">Summary page</p><p class="wn-ui__muted">Code, tests, scores</p></div>
+              <div class="wn-step"><p class="wn-step__k">Share</p><p class="wn-step__v">Read-only link</p><p class="wn-ui__muted">Revoke it any time</p></div>
+            </div>
+            <p class="wn-ui__muted" style="margin-top:10px">Candidates can add private notes to their own copy.</p>
+          </div>
+        </div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="section features" id="features" aria-labelledby="features-title">
+  <div class="container">
+
+    <!-- Head: set on the spec table's own two columns (label | content) -->
+    <header class="features__head">
+      <div class="features__head-label">
+        <p class="eyebrow" data-reveal="fade">Features</p>
+        <p class="features__head-meta" data-reveal="fade" aria-hidden="true">Spec sheet &middot; 6 areas</p>
+      </div>
+      <div class="features__head-main">
+        <h2 class="h2 features__title" id="features-title">30 features. <span class="serif features__accent">One</span> interview room.</h2>
+        <p class="lead features__lead" data-reveal data-reveal-delay="0.15">
+          What PairPrep includes, grouped by the part of a session each feature serves&mdash;from opening a room to reviewing it afterwards.
+        </p>
+      </div>
+    </header>
+
+    <!-- Filter row -->
+    <div class="features__bar" data-features-bar>
+      <div class="features__filters" role="group" aria-label="Filter features by area" data-features-filters>
+        <button type="button" class="features__filter" data-filter="all" aria-pressed="true">All</button>
+        <button type="button" class="features__filter" data-filter="learn" aria-pressed="false">Rooms</button>
+        <button type="button" class="features__filter" data-filter="practice" aria-pressed="false">Editor</button>
+        <button type="button" class="features__filter" data-filter="assess" aria-pressed="false">Run</button>
+        <button type="button" class="features__filter" data-filter="interview" aria-pressed="false">Interview</button>
+        <button type="button" class="features__filter" data-filter="insights" aria-pressed="false">Review</button>
+        <button type="button" class="features__filter" data-filter="career" aria-pressed="false">Reliability</button>
+        <span class="features__ink" aria-hidden="true" data-features-ink></span>
+      </div>
+      <p class="features__count" data-features-count>All 6 areas</p>
+    </div>
+
+    <!-- Specification table -->
+    <div class="features__table" data-features-table>
+
+      <div class="features__group" data-group="learn" role="group" aria-labelledby="features-g-learn">
+        <div class="features__row">
+          <span class="features__rule" data-reveal="fade" aria-hidden="true"></span>
+          <div class="features__gh" data-reveal>
+            <h3 class="features__gname" id="features-g-learn">Rooms <span class="features__gcount" aria-hidden="true">04</span></h3>
+            <p class="features__gnote">Open a link, start coding.</p>
+          </div>
+          <div class="features__clip">
+            <dl class="features__list" data-reveal data-reveal-delay="0.08">
+              <div class="features__item"><dt>Sign in or join as a guest</dt><dd>Sign in with Google or GitHub, or join from a link with just a display name.</dd></div>
+              <div class="features__item"><dt>Practice and interview rooms</dt><dd>A practice room has no roles or timer; an interview room has one interviewer and one candidate.</dd></div>
+              <div class="features__item"><dt>Roles and participants</dt><dd>Owner, editor and viewer roles, with a live list of who is in the room. Up to six people.</dd></div>
+              <div class="features__item"><dt>My rooms</dt><dd>The rooms you own or joined, newest first. Reopen a link and your code is still there.</dd></div>
+            </dl>
+          </div>
+        </div>
+      </div>
+
+      <div class="features__group" data-group="practice" role="group" aria-labelledby="features-g-practice">
+        <div class="features__row">
+          <span class="features__rule" data-reveal="fade" aria-hidden="true"></span>
+          <div class="features__gh" data-reveal>
+            <h3 class="features__gname" id="features-g-practice">Editor <span class="features__gcount" aria-hidden="true">06</span></h3>
+            <p class="features__gnote">Two people, one file.</p>
+          </div>
+          <div class="features__clip">
+            <dl class="features__list" data-reveal data-reveal-delay="0.08">
+              <div class="features__item"><dt>Live shared editing</dt><dd>Both of you can type on the same line at once, and nothing either of you types is lost.</dd></div>
+              <div class="features__item"><dt>Cursors and selections</dt><dd>Each person&rsquo;s cursor and selection show in their own colour with a name label.</dd></div>
+              <div class="features__item"><dt>Live change indicators</dt><dd>New edits are highlighted briefly in the author&rsquo;s colour, with a typing indicator and margin markers.</dd></div>
+              <div class="features__item"><dt>Offline tolerance</dt><dd>Keep typing if your connection drops; your edits merge with your partner&rsquo;s when you reconnect.</dd></div>
+              <div class="features__item"><dt>Themes, fonts and text size</dt><dd>Eight themes, six code fonts and adjustable text size, personal to each person in the room.</dd></div>
+              <div class="features__item"><dt>A familiar editor</dt><dd>Line numbers, minimap, find and replace, multi-cursor and common VS Code shortcuts, plus a command palette.</dd></div>
+            </dl>
+          </div>
+        </div>
+      </div>
+
+      <div class="features__group" data-group="assess" role="group" aria-labelledby="features-g-assess">
+        <div class="features__row">
+          <span class="features__rule" data-reveal="fade" aria-hidden="true"></span>
+          <div class="features__gh" data-reveal>
+            <h3 class="features__gname" id="features-g-assess">Run <span class="features__gcount" aria-hidden="true">04</span></h3>
+            <p class="features__gnote">Real code, real output.</p>
+          </div>
+          <div class="features__clip">
+            <dl class="features__list" data-reveal data-reveal-delay="0.08">
+              <div class="features__item"><dt>Three languages</dt><dd>Python, C++ and JavaScript, selectable for each room.</dd></div>
+              <div class="features__item"><dt>Custom input</dt><dd>Type your own input; output and errors are shown separately, with compiler messages for C++.</dd></div>
+              <div class="features__item"><dt>Safe sandbox</dt><dd>Every run gets a fresh, isolated container with fixed time, memory and output limits and no network.</dd></div>
+              <div class="features__item"><dt>Shared results</dt><dd>The result appears for everyone in the room, labelled with who ran it. Busy times show your place in the queue.</dd></div>
+            </dl>
+          </div>
+        </div>
+      </div>
+
+      <div class="features__group" data-group="interview" role="group" aria-labelledby="features-g-interview">
+        <div class="features__row">
+          <span class="features__rule" data-reveal="fade" aria-hidden="true"></span>
+          <div class="features__gh" data-reveal>
+            <h3 class="features__gname" id="features-g-interview">Interview <span class="features__gcount" aria-hidden="true">06</span></h3>
+            <p class="features__gnote">The real thing, rehearsed.</p>
+          </div>
+          <div class="features__clip">
+            <dl class="features__list" data-reveal data-reveal-delay="0.08">
+              <div class="features__item"><dt>Lobby and ready check</dt><dd>Both of you see your role and the time limit; the interviewer can start once the candidate is ready.</dd></div>
+              <div class="features__item"><dt>Server timer</dt><dd>One countdown for both browsers, which the interviewer can pause or extend.</dd></div>
+              <div class="features__item"><dt>Problem panel</dt><dd>Statement, constraints and sample cases beside the editor, visible to both.</dd></div>
+              <div class="features__item"><dt>Hidden tests and judging</dt><dd>Submit runs every test; the candidate sees pass counts, the interviewer sees full results.</dd></div>
+              <div class="features__item"><dt>Problem bank</dt><dd>Array and string problems tagged by difficulty and topic, or paste your own with tests.</dd></div>
+              <div class="features__item"><dt>Follow mode</dt><dd>Click a name to follow that person&rsquo;s cursor and scrolling; scroll yourself to stop.</dd></div>
+            </dl>
+          </div>
+        </div>
+      </div>
+
+      <div class="features__group" data-group="insights" role="group" aria-labelledby="features-g-insights">
+        <div class="features__row">
+          <span class="features__rule" data-reveal="fade" aria-hidden="true"></span>
+          <div class="features__gh" data-reveal>
+            <h3 class="features__gname" id="features-g-insights">Review <span class="features__gcount" aria-hidden="true">05</span></h3>
+            <p class="features__gnote">Keep what you learn.</p>
+          </div>
+          <div class="features__clip">
+            <dl class="features__list" data-reveal data-reveal-delay="0.08">
+              <div class="features__item"><dt>Session replay</dt><dd>Scrub through the session or play it at 1x, 2x or 4x, with runs, submits and chat marked.</dd></div>
+              <div class="features__item"><dt>Scorecard</dt><dd>Ratings from 1 to 5 for problem solving, code quality, communication and edge cases, with comments.</dd></div>
+              <div class="features__item"><dt>Summary page</dt><dd>Final code, test results, time used, scores and comments for both of you.</dd></div>
+              <div class="features__item"><dt>Authorship breakdown</dt><dd>See who wrote each part of the code and each author&rsquo;s share of the final result.</dd></div>
+              <div class="features__item"><dt>Share and export</dt><dd>A read-only summary link you can revoke, a Markdown download, and the code as a file.</dd></div>
+            </dl>
+          </div>
+        </div>
+      </div>
+
+      <div class="features__group" data-group="career" role="group" aria-labelledby="features-g-career">
+        <div class="features__row">
+          <span class="features__rule" data-reveal="fade" aria-hidden="true"></span>
+          <div class="features__gh" data-reveal>
+            <h3 class="features__gname" id="features-g-career">Reliability <span class="features__gcount" aria-hidden="true">05</span></h3>
+            <p class="features__gnote">Built to be trusted.</p>
+          </div>
+          <div class="features__clip">
+            <dl class="features__list" data-reveal data-reveal-delay="0.08">
+              <div class="features__item"><dt>Rate limits and validation</dt><dd>Limits on requests, code runs, room creation and chat, and every message checked before it is accepted.</dd></div>
+              <div class="features__item"><dt>Hardened sandbox</dt><dd>Code runs without admin rights, on a read-only filesystem, with a process limit and no network.</dd></div>
+              <div class="features__item"><dt>Tested on every change</dt><dd>Automated tests, including a full two-browser interview, run before anything is released.</dd></div>
+              <div class="features__item"><dt>Monitoring and backups</dt><dd>Error tracking, an uptime check every five minutes and daily database backups.</dd></div>
+              <div class="features__item"><dt>Your data, your call</dt><dd>Room owners can remove a participant, and you can delete your account and rooms; data is removed within 30 days.</dd></div>
+            </dl>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="features__foot" data-reveal="fade">
+      <p>Everything you need for live pair programming and mock interviews, built into one room.</p>
+      <a class="link-arrow" href="/contact" target="_top">Tools for faculty and placement teams
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+      </a>
+    </div>
+  </div>
+</section>
+<section class="section faq" id="faq" aria-labelledby="faq-title">
+  <div class="container faq__grid">
+    <div class="faq__aside">
+      <div class="faq__aside-inner">
+        <p class="eyebrow">FAQ</p>
+        <h2 class="h2 faq__title" id="faq-title">Questions, <span class="serif faq__accent">answered</span></h2>
+        <p class="faq__lead">How PairPrep works &mdash; rooms, the shared editor, running code, interview mode and what you keep afterwards.</p>
+        <div class="faq__help">
+          <p class="faq__help-q">Can&rsquo;t find an answer?</p>
+          <a class="link-arrow" href="/contact" target="_top">Contact us
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <div class="faq__list" data-faq>
+      <div class="faq__item is-open">
+        <h3 class="faq__q">
+          <button type="button" class="faq__btn" id="faq-q-1" aria-expanded="true" aria-controls="faq-a-1">
+            <span class="faq__num" aria-hidden="true">01</span>
+            <span class="faq__text">What is PairPrep?</span>
+            <span class="faq__icon" aria-hidden="true"></span>
+          </button>
+        </h3>
+        <div class="faq__a" id="faq-a-1" role="region" aria-labelledby="faq-q-1">
+          <div class="faq__a-inner"><p>A browser-based coding room where two people practise a real coding interview together: one live shared editor, safe code runs, hidden test cases, and a replay and scorecard afterwards.</p></div>
+        </div>
+      </div>
+
+      <div class="faq__item">
+        <h3 class="faq__q">
+          <button type="button" class="faq__btn" id="faq-q-2" aria-expanded="false" aria-controls="faq-a-2">
+            <span class="faq__num" aria-hidden="true">02</span>
+            <span class="faq__text">Who is PairPrep for?</span>
+            <span class="faq__icon" aria-hidden="true"></span>
+          </button>
+        </h3>
+        <div class="faq__a" id="faq-a-2" role="region" aria-labelledby="faq-q-2">
+          <div class="faq__a-inner"><p>Engineering students preparing for campus placements, the seniors and friends who interview them, and pairs who simply want to solve a problem together.</p></div>
+        </div>
+      </div>
+
+      <div class="faq__item">
+        <h3 class="faq__q">
+          <button type="button" class="faq__btn" id="faq-q-3" aria-expanded="false" aria-controls="faq-a-3">
+            <span class="faq__num" aria-hidden="true">03</span>
+            <span class="faq__text">Do I need to install anything or create an account?</span>
+            <span class="faq__icon" aria-hidden="true"></span>
+          </button>
+        </h3>
+        <div class="faq__a" id="faq-a-3" role="region" aria-labelledby="faq-q-3">
+          <div class="faq__a-inner"><p>Nothing to install; it runs in your browser. Sign in with Google or GitHub to create a room. Anyone with the link can join as a guest with just a display name.</p></div>
+        </div>
+      </div>
+
+      <div class="faq__item">
+        <h3 class="faq__q">
+          <button type="button" class="faq__btn" id="faq-q-4" aria-expanded="false" aria-controls="faq-a-4">
+            <span class="faq__num" aria-hidden="true">04</span>
+            <span class="faq__text">Which languages can I run?</span>
+            <span class="faq__icon" aria-hidden="true"></span>
+          </button>
+        </h3>
+        <div class="faq__a" id="faq-a-4" role="region" aria-labelledby="faq-q-4">
+          <div class="faq__a-inner"><p>Python, C++ and JavaScript. You can type your own input, and output and errors are shown separately.</p></div>
+        </div>
+      </div>
+
+      <div class="faq__item">
+        <h3 class="faq__q">
+          <button type="button" class="faq__btn" id="faq-q-5" aria-expanded="false" aria-controls="faq-a-5">
+            <span class="faq__num" aria-hidden="true">05</span>
+            <span class="faq__text">Is it safe to run code in the room?</span>
+            <span class="faq__icon" aria-hidden="true"></span>
+          </button>
+        </h3>
+        <div class="faq__a" id="faq-a-5" role="region" aria-labelledby="faq-q-5">
+          <div class="faq__a-inner"><p>Yes. Each run happens in a fresh, isolated container with no network access and fixed limits: 5 seconds, 128 MB of memory and 1 MB of output. If a limit is exceeded you get a clear verdict such as Time Limit or Memory Limit.</p></div>
+        </div>
+      </div>
+
+      <div class="faq__item">
+        <h3 class="faq__q">
+          <button type="button" class="faq__btn" id="faq-q-6" aria-expanded="false" aria-controls="faq-a-6">
+            <span class="faq__num" aria-hidden="true">06</span>
+            <span class="faq__text">What happens if we both type at the same time?</span>
+            <span class="faq__icon" aria-hidden="true"></span>
+          </button>
+        </h3>
+        <div class="faq__a" id="faq-a-6" role="region" aria-labelledby="faq-q-6">
+          <div class="faq__a-inner"><p>Your edits merge automatically, even on the same line, and neither person&rsquo;s characters are lost. Up to six people can type in one room.</p></div>
+        </div>
+      </div>
+
+      <div class="faq__item">
+        <h3 class="faq__q">
+          <button type="button" class="faq__btn" id="faq-q-7" aria-expanded="false" aria-controls="faq-a-7">
+            <span class="faq__num" aria-hidden="true">07</span>
+            <span class="faq__text">What if my internet drops mid-session?</span>
+            <span class="faq__icon" aria-hidden="true"></span>
+          </button>
+        </h3>
+        <div class="faq__a" id="faq-a-7" role="region" aria-labelledby="faq-q-7">
+          <div class="faq__a-inner"><p>The editor stays usable and shows that you are offline. When you reconnect, your edits merge with your partner&rsquo;s and nothing is lost.</p></div>
+        </div>
+      </div>
+
+      <div class="faq__item">
+        <h3 class="faq__q">
+          <button type="button" class="faq__btn" id="faq-q-8" aria-expanded="false" aria-controls="faq-a-8">
+            <span class="faq__num" aria-hidden="true">08</span>
+            <span class="faq__text">What is the difference between a practice room and an interview room?</span>
+            <span class="faq__icon" aria-hidden="true"></span>
+          </button>
+        </h3>
+        <div class="faq__a" id="faq-a-8" role="region" aria-labelledby="faq-q-8">
+          <div class="faq__a-inner"><p>A practice room has no roles, timer or hidden tests: you both edit, run code and chat. An interview room has one interviewer and one candidate, a lobby, a timer, a problem panel and hidden tests.</p></div>
+        </div>
+      </div>
+
+      <div class="faq__item">
+        <h3 class="faq__q">
+          <button type="button" class="faq__btn" id="faq-q-9" aria-expanded="false" aria-controls="faq-a-9">
+            <span class="faq__num" aria-hidden="true">09</span>
+            <span class="faq__text">How do hidden tests work?</span>
+            <span class="faq__icon" aria-hidden="true"></span>
+          </button>
+        </h3>
+        <div class="faq__a" id="faq-a-9" role="region" aria-labelledby="faq-q-9">
+          <div class="faq__a-inner"><p>When the candidate submits, the code runs against all the tests. The candidate sees only how many passed and the kind of verdict; the interviewer sees the input, expected output and actual output. Hidden tests are never sent to the candidate&rsquo;s browser.</p></div>
+        </div>
+      </div>
+
+      <div class="faq__item">
+        <h3 class="faq__q">
+          <button type="button" class="faq__btn" id="faq-q-10" aria-expanded="false" aria-controls="faq-a-10">
+            <span class="faq__num" aria-hidden="true">10</span>
+            <span class="faq__text">What is session replay?</span>
+            <span class="faq__icon" aria-hidden="true"></span>
+          </button>
+        </h3>
+        <div class="faq__a" id="faq-a-10" role="region" aria-labelledby="faq-q-10">
+          <div class="faq__a-inner"><p>Every change is saved with its time and author, so afterwards you can drag a scrubber or press play to watch the code being written, at 1x, 2x or 4x speed.</p></div>
+        </div>
+      </div>
+
+      <div class="faq__item">
+        <h3 class="faq__q">
+          <button type="button" class="faq__btn" id="faq-q-11" aria-expanded="false" aria-controls="faq-a-11">
+            <span class="faq__num" aria-hidden="true">11</span>
+            <span class="faq__text">What is on the scorecard?</span>
+            <span class="faq__icon" aria-hidden="true"></span>
+          </button>
+        </h3>
+        <div class="faq__a" id="faq-a-11" role="region" aria-labelledby="faq-q-11">
+          <div class="faq__a-inner"><p>The interviewer rates problem solving, code quality, communication and edge-case handling from 1 to 5 and adds comments. Both of you then get a summary with the final code, test results, time used and scores.</p></div>
+        </div>
+      </div>
+
+      <div class="faq__item">
+        <h3 class="faq__q">
+          <button type="button" class="faq__btn" id="faq-q-12" aria-expanded="false" aria-controls="faq-a-12">
+            <span class="faq__num" aria-hidden="true">12</span>
+            <span class="faq__text">Can we see who wrote which part of the code?</span>
+            <span class="faq__icon" aria-hidden="true"></span>
+          </button>
+        </h3>
+        <div class="faq__a" id="faq-a-12" role="region" aria-labelledby="faq-q-12">
+          <div class="faq__a-inner"><p>Yes. Turn on Show authors to tint each person&rsquo;s text in their colour, and the summary shows each author&rsquo;s share of the final code.</p></div>
+        </div>
+      </div>
+
+      <div class="faq__item">
+        <h3 class="faq__q">
+          <button type="button" class="faq__btn" id="faq-q-13" aria-expanded="false" aria-controls="faq-a-13">
+            <span class="faq__num" aria-hidden="true">13</span>
+            <span class="faq__text">Is there video calling?</span>
+            <span class="faq__icon" aria-hidden="true"></span>
+          </button>
+        </h3>
+        <div class="faq__a" id="faq-a-13" role="region" aria-labelledby="faq-q-13">
+          <div class="faq__a-inner"><p>Not at the moment. Keep your usual call open alongside the room; PairPrep handles the code, the tests and the feedback.</p></div>
+        </div>
+      </div>
+
+      <div class="faq__item">
+        <h3 class="faq__q">
+          <button type="button" class="faq__btn" id="faq-q-14" aria-expanded="false" aria-controls="faq-a-14">
+            <span class="faq__num" aria-hidden="true">14</span>
+            <span class="faq__text">Is PairPrep free?</span>
+            <span class="faq__icon" aria-hidden="true"></span>
+          </button>
+        </h3>
+        <div class="faq__a" id="faq-a-14" role="region" aria-labelledby="faq-q-14">
+          <div class="faq__a-inner"><p>Yes. There are no payments or subscriptions.</p></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section cta" id="cta" aria-labelledby="cta-title">
+  <div class="container cta__inner">
+    <p class="eyebrow cta__eyebrow">One link</p>
+
+
+    <h2 class="cta__title" id="cta-title">Bring your next mock interview into <span class="serif cta__accent">one room</span></h2>
+
+    <p class="lead cta__lead">
+      Whether you are the candidate or the one asking the questions,
+      PairPrep gives you the editor, the tests and the feedback in one link.
+    </p>
+
+    <div class="cta__actions">
+      <a class="btn btn--primary btn--lg" href="/login" target="_top">
+        Start a practice room
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+      </a>
+      <a class="btn btn--ghost btn--lg" href="#how">See how it works</a>
+    </div>
+    <a class="link-arrow cta__more" href="#features">Explore all features
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+    </a>
+  </div>
+</section>
+  </main>
+
+<footer class="footer" aria-labelledby="footer-title">
+  <h2 class="sr-only" id="footer-title">PairPrep site footer</h2>
+  <!-- Decorative backdrop: brand glows + masked grid (footer.css). -->
+  <div class="footer__bg" aria-hidden="true">
+    <span class="footer__glow footer__glow--a"></span>
+    <span class="footer__glow footer__glow--b"></span>
+    <span class="footer__grid"></span>
+  </div>
+
+  <div class="container footer__inner">
+    <!-- Journey track: headline + five stages on a drawn gradient line (footer.css / faq-cta.js). -->
+    <section class="footer__journey" aria-labelledby="footer-journey-title" data-footer-journey>
+      <div class="footer__journey-head">
+        <div>
+          <p class="footer__kicker">A PairPrep session</p>
+          <h3 class="footer__journey-title" id="footer-journey-title">
+            From first link to <em>interview&#8209;ready.</em>
+          </h3>
+        </div>
+        <a class="footer__journey-more" href="#features">Explore every feature
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg>
+        </a>
+      </div>
+
+      <ol class="footer__track" data-footer-anchors>
+        <li class="footer__stage"><a href="#features-g-learn">
+          <span class="footer__stage-num" aria-hidden="true">01</span>
+          <span class="footer__stage-node" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5v-15Z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/></svg></span>
+          <span class="footer__stage-name">Create</span>
+          <span class="footer__stage-desc">Open a practice or interview room in one click.</span>
+        </a></li>
+        <li class="footer__stage"><a href="#features-g-practice">
+          <span class="footer__stage-num" aria-hidden="true">02</span>
+          <span class="footer__stage-node" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg></span>
+          <span class="footer__stage-name">Invite</span>
+          <span class="footer__stage-desc">Share the link; guests join without an account.</span>
+        </a></li>
+        <li class="footer__stage"><a href="#features-g-assess">
+          <span class="footer__stage-num" aria-hidden="true">03</span>
+          <span class="footer__stage-node" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 3v2h6V3M9 13l2 2 4-4"/></svg></span>
+          <span class="footer__stage-name">Code</span>
+          <span class="footer__stage-desc">Edit together and run Python, C++ or JavaScript.</span>
+        </a></li>
+        <li class="footer__stage"><a href="#features-g-interview">
+          <span class="footer__stage-num" aria-hidden="true">04</span>
+          <span class="footer__stage-node" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/><path d="M9 11h.01M12 11h.01M15 11h.01"/></svg></span>
+          <span class="footer__stage-name">Submit</span>
+          <span class="footer__stage-desc">Hidden tests judge the solution.</span>
+        </a></li>
+        <li class="footer__stage"><a href="#features-g-career">
+          <span class="footer__stage-num" aria-hidden="true">05</span>
+          <span class="footer__stage-node" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg></span>
+          <span class="footer__stage-name">Review</span>
+          <span class="footer__stage-desc">Replay, scorecard and a summary to share.</span>
+        </a></li>
+      </ol>
+    </section>
+
+    <div class="footer__top">
+      <div class="footer__brand">
+        <a class="footer__logo" href="#top" aria-label="PairPrep — back to top">
+          <img class="footer__logo-img footer__logo-img--light" src="/landing-page/assets/pairprep-logo-v2-light.png" alt="PairPrep" width="149" height="49" loading="lazy" />
+          <img class="footer__logo-img footer__logo-img--dark" src="/landing-page/assets/pairprep-logo-v2-dark.png" alt="" aria-hidden="true" width="149" height="49" loading="lazy" />
+        </a>
+        <p class="footer__summary">
+          A shared coding room for mock interviews and pair programming — a live editor,
+          safe code runs, hidden tests, replay and a scorecard, in one link.
+        </p>
+        <div class="footer__ctas">
+          <a class="btn btn--primary btn--sm" href="/login" target="_top">
+            Start a practice room
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </a>
+          <a class="btn btn--ghost btn--sm" href="#how">See how it works</a>
+        </div>
+        <ul class="footer__badges" aria-label="Platform highlights">
+          <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/></svg>Sandboxed code runs</li>
+          <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M6 21V10M10 21V6M14 21v-8M18 21V3"/></svg>Session replay</li>
+          <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V8l8-5 8 5v13"/><path d="M9 21v-6h6v6"/></svg>Built for students</li>
+        </ul>
+        <div class="footer__contact">
+          <span class="footer__contact-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></span>
+          <div class="footer__contact-body">
+            <p class="footer__contact-label">Get in touch</p>
+            <a class="footer__contact-mail" href="/contact" target="_top">Open an issue on GitHub</a>
+          </div>
+          <a class="footer__contact-link" href="#faq">FAQ
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </a>
+        </div>
+      </div>
+
+      <nav class="footer__cols" aria-label="Footer">
+        <div class="footer__col">
+          <h3 class="footer__heading">The room</h3>
+          <ul class="footer__links" data-footer-anchors>
+            <li><a href="#features-g-practice">Live editor</a></li>
+            <li><a href="#features-g-assess">Run code</a></li>
+            <li><a href="#features-g-learn">Rooms and roles</a></li>
+            <li><a href="#features-g-practice">Themes and fonts</a></li>
+            <li><a href="#features-g-career">Reliability</a></li>
+          </ul>
+        </div>
+        <div class="footer__col">
+          <h3 class="footer__heading">Interview</h3>
+          <ul class="footer__links" data-footer-anchors>
+            <li><a href="#new">Interview mode</a></li>
+            <li><a href="#features-g-interview">Hidden tests</a></li>
+            <li><a href="#features-g-interview">Problem bank</a></li>
+            <li><a href="#features-g-insights">Replay and scorecard</a></li>
+          </ul>
+        </div>
+        <div class="footer__col">
+          <h3 class="footer__heading">Who it&rsquo;s for</h3>
+          <ul class="footer__links" data-footer-anchors>
+            <li><a href="#how">Candidates</a></li>
+            <li><a href="#new">Interviewers</a></li>
+            <li><a href="#features">Study pairs</a></li>
+          </ul>
+        </div>
+        <div class="footer__col">
+          <h3 class="footer__heading">PairPrep</h3>
+          <ul class="footer__links" data-footer-anchors>
+            <li><a href="#about">About PairPrep</a></li>
+            <li><a href="#how">How it works</a></li>
+            <li><a href="#faq">FAQ</a></li>
+            <li><a href="/contact" target="_top">Contact us</a></li>
+          </ul>
+        </div>
+      </nav>
+    </div>
+
+    <div class="footer__base">
+      <div class="footer__base-left">
+        <p class="footer__copy">&copy; 2026 PairPrep. All rights reserved.</p>
+        <ul class="footer__legal-links">
+        </ul>
+      </div>
+      <div class="footer__base-right">
+        <div class="footer__theme" role="group" aria-label="Colour theme" data-footer-theme>
+          <button type="button" data-set-theme="light" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+            Light
+          </button>
+          <button type="button" data-set-theme="dark" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg>
+            Dark
+          </button>
+        </div>
+        <a class="footer__top-link" href="#top" aria-label="Back to top">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
+        </a>
+      </div>
+    </div>
+    <p class="footer__note">Everything you need for live pair programming and mock interviews, built into one room.</p>
+  </div>
+
+  <!-- Oversized wordmark, cropped by the footer edge. Decorative only. -->
+  <p class="footer__wordmark" aria-hidden="true">PairPrep</p>
+</footer>
+
+  <script src="vendor/gsap.min.js"></script>
+  <script src="vendor/ScrollTrigger.min.js"></script>
+  <script src="vendor/SplitText.min.js"></script>
+  <script src="vendor/lenis.min.js"></script>
+  <script src="js/core.js"></script>
+  <script src="js/device.js"></script>
+  <script defer src="js/demos/admin.js"></script>
+  <script defer src="js/demos/analytics.js"></script>
+  <script defer src="js/demos/anvi.js"></script>
+  <script defer src="js/demos/assessment.js"></script>
+  <script defer src="js/demos/coding.js"></script>
+  <script defer src="js/demos/dashboard.js"></script>
+  <script defer src="js/demos/interview.js"></script>
+  <script defer src="js/demos/learning.js"></script>
+  <script defer src="js/demos/resume.js"></script>
+  <script defer src="js/sections/faq-cta.js"></script>
+  <script defer src="js/sections/features.js"></script>
+  <script defer src="js/sections/hero.js"></script>
+  <script defer src="js/sections/how.js"></script>
+  <script defer src="js/sections/manifesto.js"></script>
+  <script defer src="js/sections/nav.js"></script>
+</body>
+</html>

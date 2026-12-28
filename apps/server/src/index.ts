@@ -61,10 +61,21 @@ app.use(
         styleSrc: ["'self'", "'unsafe-inline'"],
         imgSrc: ["'self'", "data:", "https:"],
         connectSrc: ["'self'", "ws:", "wss:"],
+        frameAncestors: ["'none'"],
       },
     },
   })
 );
+
+// Allow ONLY the static same-origin /landing-page/* bundle to be framed inside '/'
+app.use("/landing-page", (_req, res, next) => {
+  res.setHeader("X-Frame-Options", "SAMEORIGIN");
+  res.setHeader(
+    "Content-Security-Policy-Report-Only",
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' ws: wss:; worker-src 'self' blob:; frame-ancestors 'self'; base-uri 'self'; form-action 'self'; object-src 'none'"
+  );
+  next();
+});
 
 // Global IP-based rate limiting (100 requests per minute per IP, configurable)
 app.use(apiRateLimiter);

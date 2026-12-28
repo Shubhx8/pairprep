@@ -363,4 +363,240 @@ test.describe("T22a LeetCode Function-Mode Run Samples & Batch Submit", () => {
       await mongoose.disconnect();
     }
   });
+
+  test("language switch swaps starter code atomically across 2 peers and preserves per-language drafts", async ({
+    browser,
+    baseURL,
+  }) => {
+    const appBase = baseURL || "http://localhost:5174";
+    const urlObj = new URL(appBase);
+
+    const mongoUri =
+      process.env["MONGODB_URI"] || "mongodb://127.0.0.1:27017/pairprep_e2e";
+    await mongoose.connect(mongoUri);
+    const problemJson = JSON.parse(
+      fs.readFileSync(path.resolve("content/problems/bank/pilot-two-sum.json"), "utf8")
+    ) as {
+      slug: string;
+      title: string;
+      difficulty: string;
+      topics: string[];
+      category?: string;
+      tracks?: string[];
+      roadmapOrder?: number;
+      source: string;
+      license: string;
+      statementMd: string;
+      constraintsMd: string;
+      executionMode: string;
+      entrypoint: string;
+      paramMeta: Array<{ name: string; type: string }>;
+      returnType: string;
+      compareMode: string;
+      samples: Array<{ input: string; expected: string; explanation?: string }>;
+      starterCode: { python: string; cpp: string; javascript: string };
+      tests: Array<{
+        order: number;
+        input: string;
+        expected: string;
+        isHidden: boolean;
+        timeLimitMs: number;
+      }>;
+    };
+
+    const db = mongoose.connection.db!;
+    const problemsCol = db.collection("problems");
+    const testsCol = db.collection("problem_tests");
+
+    await problemsCol.updateOne(
+      { slug: problemJson.slug },
+      {
+        $set: {
+          title: problemJson.title,
+          difficulty: problemJson.difficulty,
+          topics: problemJson.topics,
+          ...(problemJson.category ? { category: problemJson.category } : {}),
+          ...(problemJson.tracks ? { tracks: problemJson.tracks } : {}),
+          ...(problemJson.roadmapOrder !== undefined
+            ? { roadmapOrder: problemJson.roadmapOrder }
+            : {}),
+          source: problemJson.source,
+          license: problemJson.license,
+          statementMd: problemJson.statementMd,
+          constraintsMd: problemJson.constraintsMd,
+          executionMode: problemJson.executionMode,
+          entrypoint: problemJson.entrypoint,
+          paramMeta: problemJson.paramMeta,
+          returnType: problemJson.returnType,
+          compareMode: problemJson.compareMode,
+          samples: problemJson.samples,
+          starterCode: problemJson.starterCode,
+          ownerId: null,
+          visibility: "bank",
+          testCount: problemJson.tests.length,
+          hiddenTestCount: problemJson.tests.filter((t) => t.isHidden).length,
+        },
+      },
+      { upsert: true }
+    );
+    const saved = await problemsCol.findOne({ slug: problemJson.slug });
+    const problemId = String(saved!._id);
+    await testsCol.deleteMany({ problemId });
+    await testsCol.insertMany(
+      problemJson.tests.map((t) => ({
+        problemId,
+        order: t.order,
+        input: t.input,
+        expected: t.expected,
+        isHidden: t.isHidden,
+        timeLimitMs: t.timeLimitMs,
+      }))
+    );
+
+    const ownerSeed = await seedE2EUserAndSession({
+      displayName: "Host Lang",
+      email: `host.lang.${Date.now()}.${Math.floor(Math.random() * 10000)}@pairprep.com`,
+    });
+    const peerSeed = await seedE2EUserAndSession({
+      displayName: "Peer Lang",
+      email: `peer.lang.${Date.now()}.${Math.floor(Math.random() * 10000)}@pairprep.com`,
+    });
+
+    const hostCtx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const peerCtx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    let roomSlug = "";
+
+    try {
+      await hostCtx.addCookies([
+        {
+          name: SESSION_COOKIE_NAME,
+          value: ownerSeed.cookie.value,
+          domain: urlObj.hostname,
+          path: "/",
+          httpOnly: true,
+          sameSite: "Lax",
+        },
+      ]);
+      await peerCtx.addCookies([
+        {
+          name: SESSION_COOKIE_NAME,
+          value: peerSeed.cookie.value,
+          domain: urlObj.hostname,
+          path: "/",
+          httpOnly: true,
+          sameSite: "Lax",
+        },
+      ]);
+
+      const createRes = await hostCtx.request.post(`${appBase}/api/v1/rooms`, {
+        headers: { "X-Requested-With": "pairprep" },
+        data: {
+          title: "Language Switch Starter Test",
+          language: "python",
+          problemId,
+        },
+      });
+      expect(createRes.status()).toBe(201);
+      roomSlug = ((await createRes.json()) as { room: { slug: string } }).room.slug;
+
+      const hostPage = await hostCtx.newPage();
+      const peerPage = await peerCtx.newPage();
+
+      await hostPage.goto(`${appBase}/r/${roomSlug}`);
+      await expect(hostPage.getByTestId("problem-panel-title")).toContainText("Two Sum", {
+        timeout: 15_000,
+      });
+      await expect(hostPage.locator(".monaco-editor .view-lines")).toContainText(
+        "class Solution:",
+        { timeout: 15_000 }
+      );
+
+      // Peer joins same room and sees Python starter
+      await peerPage.goto(`${appBase}/r/${roomSlug}`);
+      const joinBtn = peerPage.getByRole("button", { name: /Join as Peer Lang/i });
+      await expect(joinBtn).toBeVisible({ timeout: 10_000 });
+      await joinBtn.click();
+      await expect(peerPage.locator(".monaco-editor .view-lines")).toContainText(
+        "class Solution:",
+        { timeout: 15_000 }
+      );
+      await expect(hostPage.getByRole("status").first()).toContainText("Synced", {
+        timeout: 15_000,
+      });
+      await expect(peerPage.getByRole("status").first()).toContainText("Synced", {
+        timeout: 15_000,
+      });
+
+      // Host switches Python -> C++: BOTH host and peer swap to C++ starter with zero duplication
+      await hostPage.locator("#language-select").selectOption("cpp");
+      await expect(hostPage.getByText("main.cpp")).toBeVisible({ timeout: 5_000 });
+      await expect(peerPage.getByText("main.cpp")).toBeVisible({ timeout: 5_000 });
+
+      for (const p of [hostPage, peerPage]) {
+        await expect(p.locator(".monaco-editor .view-lines")).toContainText(
+          "class Solution {",
+          { timeout: 8_000 }
+        );
+        await expect(p.locator(".monaco-editor .view-lines")).not.toContainText(
+          "def twoSum",
+          { timeout: 5_000 }
+        );
+        const text = (await p.locator(".monaco-editor .view-lines").innerText()).replace(
+          /\u00a0/g,
+          " "
+        );
+        expect(text.split("class Solution").length - 1).toBe(1);
+      }
+
+      // Host edits C++ code
+      const hostInput = hostPage.locator(".monaco-editor textarea.inputarea");
+      await hostInput.focus();
+      const mod = process.platform === "darwin" ? "Meta" : "Control";
+      await hostPage.keyboard.press(`${mod}+KeyA`);
+      await hostPage.keyboard.press("Backspace");
+      const cppDraft = "class Solution { /* host_cpp_draft */ };";
+      await hostPage.keyboard.insertText(cppDraft);
+      await expect(hostPage.locator(".monaco-editor .view-lines")).toContainText(
+        "host_cpp_draft",
+        { timeout: 5_000 }
+      );
+
+      // Host switches C++ -> JavaScript: sees JS starter (not C++ draft)
+      await hostPage.locator("#language-select").selectOption("javascript");
+      await expect(hostPage.getByText("main.js")).toBeVisible({ timeout: 5_000 });
+      await expect(hostPage.locator(".monaco-editor .view-lines")).toContainText(
+        "var twoSum = function(nums, target)",
+        { timeout: 8_000 }
+      );
+      await expect(hostPage.locator(".monaco-editor .view-lines")).not.toContainText(
+        "host_cpp_draft",
+        { timeout: 5_000 }
+      );
+
+      // Host switches JavaScript -> C++: exact C++ edit is restored
+      await hostPage.locator("#language-select").selectOption("cpp");
+      await expect(hostPage.getByText("main.cpp")).toBeVisible({ timeout: 5_000 });
+      await expect(hostPage.locator(".monaco-editor .view-lines")).toContainText(
+        "host_cpp_draft",
+        { timeout: 8_000 }
+      );
+      await expect(peerPage.locator(".monaco-editor .view-lines")).toContainText(
+        "host_cpp_draft",
+        { timeout: 8_000 }
+      );
+    } finally {
+      if (roomSlug) {
+        await hostCtx.request
+          .delete(`${appBase}/api/v1/rooms/${roomSlug}`, {
+            headers: { "X-Requested-With": "pairprep" },
+          })
+          .catch(() => {});
+      }
+      await hostCtx.close();
+      await peerCtx.close();
+      await ownerSeed.cleanup();
+      await peerSeed.cleanup();
+      await mongoose.disconnect();
+    }
+  });
 });

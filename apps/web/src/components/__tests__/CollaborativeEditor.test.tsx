@@ -338,4 +338,82 @@ describe("CollaborativeEditor", () => {
       doc.destroy();
     }
   });
+
+  it("swaps starter code atomically on local language change and does not double-insert on remote updates", () => {
+    const hostDoc = new Y.Doc();
+    const peerDoc = new Y.Doc();
+    const starterCode = {
+      python: "class Solution:\n    pass\n",
+      cpp: "class Solution {\n};\n",
+      javascript: "function solve() {}\n",
+    };
+    hostDoc.getText("code").insert(0, starterCode.python);
+    Y.applyUpdate(peerDoc, Y.encodeStateAsUpdate(hostDoc));
+
+    const hostOnLanguageChange = vi.fn();
+    const peerOnLanguageChange = vi.fn();
+
+    const { rerender: rerenderHost } = render(
+      <CollaborativeEditor
+        doc={hostDoc}
+        provider={null}
+        status="connected"
+        isSynced={true}
+        error={null}
+        language="python"
+        problemId="prob-1"
+        starterCode={starterCode}
+        onLanguageChange={hostOnLanguageChange}
+      />
+    );
+
+    render(
+      <CollaborativeEditor
+        doc={peerDoc}
+        provider={null}
+        status="connected"
+        isSynced={true}
+        error={null}
+        language="python"
+        problemId="prob-1"
+        starterCode={starterCode}
+        onLanguageChange={peerOnLanguageChange}
+      />
+    );
+
+    // Wire host -> peer CRDT sync
+    hostDoc.on("update", (u: Uint8Array) => {
+      Y.applyUpdate(peerDoc, u, "remote");
+    });
+
+    const hostSelect = screen.getAllByRole("combobox")[0]!;
+    fireEvent.change(hostSelect, { target: { value: "cpp" } });
+
+    expect(hostOnLanguageChange).toHaveBeenCalledTimes(1);
+    expect(hostOnLanguageChange).toHaveBeenCalledWith("cpp");
+    expect(peerOnLanguageChange).toHaveBeenCalledTimes(1);
+    expect(peerOnLanguageChange).toHaveBeenCalledWith("cpp");
+
+    expect(hostDoc.getText("code").toString()).toBe(starterCode.cpp);
+    expect(peerDoc.getText("code").toString()).toBe(starterCode.cpp);
+
+    // Rerender host on cpp and ensure zero re-insertion
+    rerenderHost(
+      <CollaborativeEditor
+        doc={hostDoc}
+        provider={null}
+        status="connected"
+        isSynced={true}
+        error={null}
+        language="cpp"
+        problemId="prob-1"
+        starterCode={starterCode}
+        onLanguageChange={hostOnLanguageChange}
+      />
+    );
+    expect(peerDoc.getText("code").toString()).toBe(starterCode.cpp);
+
+    hostDoc.destroy();
+    peerDoc.destroy();
+  });
 });

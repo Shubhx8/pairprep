@@ -3158,6 +3158,12 @@ export default function RoomPage() {
                       error={sync.error}
                       language={selectedLanguage ?? fullRoom.language}
                       onLanguageChange={setSelectedLanguage}
+                      problemId={attachedProblemId}
+                      starterCode={
+                        attachedProblemId && problemDetail?.id === attachedProblemId
+                          ? problemDetail.starterCode
+                          : null
+                      }
                       onRun={() => void handleRunCode()}
                       onTypingUsersChange={setTypingUsers}
                       readOnly={
@@ -3542,6 +3548,12 @@ export default function RoomPage() {
                     error={sync.error}
                     language={selectedLanguage ?? fullRoom.language}
                     onLanguageChange={setSelectedLanguage}
+                    problemId={attachedProblemId}
+                    starterCode={
+                      attachedProblemId && problemDetail?.id === attachedProblemId
+                        ? problemDetail.starterCode
+                        : null
+                    }
                     onRun={() => void handleRunCode()}
                     onTypingUsersChange={setTypingUsers}
                     readOnly={

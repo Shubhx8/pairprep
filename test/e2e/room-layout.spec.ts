@@ -245,6 +245,7 @@ test.describe("Task 14 — Resizable Layout, Editor Options, Export & Responsive
         page.getByTestId("export-code-button").click(),
       ]);
       expect(cppDownload.suggestedFilename()).toBe("Layout-Export-Test.cpp");
+      expect(await readDownloadText(cppDownload)).toBe("");
 
       await page.locator("#language-select").selectOption("javascript");
       const [jsDownload] = await Promise.all([
@@ -252,7 +253,16 @@ test.describe("Task 14 — Resizable Layout, Editor Options, Export & Responsive
         page.getByTestId("export-code-button").click(),
       ]);
       expect(jsDownload.suggestedFilename()).toBe("Layout-Export-Test.js");
-      expect(await readDownloadText(jsDownload)).toContain('print("export_ok")');
+      expect(await readDownloadText(jsDownload)).toBe("");
+
+      // Switching back to Python restores the preserved Python draft
+      await page.locator("#language-select").selectOption("python");
+      const [pyRestoreDownload] = await Promise.all([
+        page.waitForEvent("download"),
+        page.getByTestId("export-code-button").click(),
+      ]);
+      expect(pyRestoreDownload.suggestedFilename()).toBe("Layout-Export-Test.py");
+      expect(await readDownloadText(pyRestoreDownload)).toContain('print("export_ok")');
     } finally {
       await context.close();
     }

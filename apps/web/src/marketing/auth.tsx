@@ -21,7 +21,7 @@ import {
   Timer,
   Users,
 } from "lucide-react";
-import { Logo } from "./landing.js";
+import { Logo } from "./chrome.js";
 import { ThemeQuickToggle } from "../components/workspace/ThemeQuickToggle.js";
 
 const natureBg = "/images/auth-nature.webp";

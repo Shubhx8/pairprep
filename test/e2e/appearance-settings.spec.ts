@@ -65,14 +65,19 @@ test.describe("Task 15 — Real Dark Mode, 14 Themes, Fonts, Size, Quick Toggle 
     const page = await context.newPage();
 
     try {
-      // 1. Landing page: toggle Real Dark <-> Light
+      // 1. Landing page (same-origin /landing-page/index.html iframe): toggle dark <-> light and sync to parent html
       await page.goto("/");
+      const landingFrame = page.frameLocator('iframe[src="/landing-page/index.html"]');
+      await expect(landingFrame.locator("[data-theme-toggle]")).toBeVisible({
+        timeout: 15_000,
+      });
       await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-      await expect(page.getByTestId("theme-quick-toggle")).toBeVisible();
-      await page.getByTestId("theme-quick-toggle").click();
+      await landingFrame.locator("[data-theme-toggle]").click();
+      await expect(landingFrame.locator("html")).toHaveAttribute("data-theme", "light");
       await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
       await expect(page.locator("html")).toHaveAttribute("data-theme-polarity", "light");
-      await page.getByTestId("theme-quick-toggle").click();
+      await landingFrame.locator("[data-theme-toggle]").click();
+      await expect(landingFrame.locator("html")).toHaveAttribute("data-theme", "dark");
       await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
       await expect(page.locator("html")).toHaveAttribute("data-theme-polarity", "dark");
 

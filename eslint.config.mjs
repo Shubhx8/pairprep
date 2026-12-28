@@ -16,6 +16,7 @@ export default tseslint.config(
       ".vscode/**",
       ".idea/**",
       "scripts/load/k6-phase1-smoke.js",
+      "apps/web/public/landing-page/**",
     ],
   },
   js.configs.recommended,

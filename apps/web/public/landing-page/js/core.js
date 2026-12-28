@@ -85,7 +85,9 @@
 
   PP.setTheme = function (next, originEl) {
     if (next === PP.theme()) return;
-    if (!document.startViewTransition || PP.reducedMotion) return applyTheme(next);
+    var inIframe = false;
+    try { inIframe = window.self !== window.top; } catch (e) { inIframe = true; }
+    if (!document.startViewTransition || PP.reducedMotion || inIframe) return applyTheme(next);
 
     // Circular reveal expanding from the toggle button.
     var r = originEl ? originEl.getBoundingClientRect() : { left: innerWidth / 2, top: 0, width: 0, height: 0 };

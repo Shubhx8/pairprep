@@ -37,9 +37,9 @@ const LANGUAGES = [
   { key: "javascript", ext: ".js" },
 ];
 
-// Representative 9-problem smoke set covering every judge type & compare mode:
-// stdio, int[], unordered_array, bool, TreeNode, string[][], unordered_nested_array,
-// ListNode, char[][], void+mutateParamIndex, and double/float_1e5.
+// Representative 10-problem smoke set covering every judge type & compare mode:
+// stdio, int[], unordered_array, unordered_outer_array, bool, TreeNode, string[][],
+// unordered_nested_array, ListNode, char[][], void+mutateParamIndex, and double/float_1e5.
 const DEFAULT_SAMPLE_SLUGS = [
   "two-target-sum",
   "longest-unique-window",
@@ -47,6 +47,7 @@ const DEFAULT_SAMPLE_SLUGS = [
   "pilot-valid-parentheses",
   "pilot-invert-binary-tree",
   "group-anagrams",
+  "k-closest-points-to-origin",
   "reverse-linked-list",
   "surrounded-regions",
   "median-of-two-sorted-arrays",
@@ -254,6 +255,193 @@ function validateBankIntegrity(problems) {
     errors.push(
       `Expected unique pairprep-150 roadmapOrder 1..150, got ${seenOrders.size}`
     );
+  }
+
+  // Static uniqueness / non-ambiguity invariants for single-answer problems (T22c)
+  for (const p of problems) {
+    if (p.slug === "pilot-two-sum" || p.slug === "two-sum-ii-input-array-is-sorted") {
+      for (const t of p.tests) {
+        const [nums, target] = JSON.parse(t.input);
+        if (p.slug === "two-sum-ii-input-array-is-sorted") {
+          for (let i = 1; i < nums.length; i++) {
+            if (nums[i] < nums[i - 1]) {
+              errors.push(`${p.slug} test[${t.order}]: nums not sorted non-decreasing`);
+              break;
+            }
+          }
+        } else {
+          if (nums.some((x) => x < -1e9 || x > 1e9)) {
+            errors.push(`${p.slug} test[${t.order}]: num out of [-1e9, 1e9]`);
+          }
+          if (target < -2e9 || target > 2e9) {
+            errors.push(`${p.slug} test[${t.order}]: target out of [-2e9, 2e9]`);
+          }
+        }
+        const seen = new Map();
+        let pairs = 0;
+        for (let i = 0; i < nums.length; i++) {
+          const need = target - nums[i];
+          if (seen.has(need)) pairs += seen.get(need);
+          seen.set(nums[i], (seen.get(nums[i]) || 0) + 1);
+        }
+        if (pairs !== 1) {
+          errors.push(`${p.slug} test[${t.order}]: expected 1 valid pair, got ${pairs}`);
+        }
+      }
+    } else if (p.slug === "top-k-frequent-elements") {
+      for (const t of p.tests) {
+        const [nums, k] = JSON.parse(t.input);
+        const freq = new Map();
+        for (const x of nums) freq.set(x, (freq.get(x) || 0) + 1);
+        const freqs = [...freq.values()].sort((a, b) => b - a);
+        if (k > 0 && k < freqs.length && freqs[k - 1] === freqs[k]) {
+          errors.push(
+            `${p.slug} test[${t.order}]: frequency tie at k=${k} (${freqs[k - 1]})`
+          );
+        }
+      }
+    } else if (p.slug === "k-closest-points-to-origin") {
+      for (const t of p.tests) {
+        const [pts, k] = JSON.parse(t.input);
+        const dists = pts.map(([x, y]) => x * x + y * y).sort((a, b) => a - b);
+        if (k > 0 && k < dists.length && dists[k - 1] === dists[k]) {
+          errors.push(
+            `${p.slug} test[${t.order}]: distance tie at k=${k} (${dists[k - 1]})`
+          );
+        }
+      }
+    } else if (p.slug === "minimum-window-substring") {
+      for (const t of p.tests) {
+        const exp = JSON.parse(t.expected);
+        if (typeof exp !== "string" || exp.length === 0) continue;
+        const [s, sub] = JSON.parse(t.input);
+        const need = new Map();
+        for (const c of sub) need.set(c, (need.get(c) || 0) + 1);
+        let missing = sub.length;
+        let l = 0;
+        let bestLen = Infinity;
+        const have = new Map();
+        const bests = new Set();
+        for (let r = 0; r < s.length; r++) {
+          const c = s[r];
+          if (need.has(c)) {
+            const v = (have.get(c) || 0) + 1;
+            have.set(c, v);
+            if (v <= need.get(c)) missing--;
+          }
+          while (missing === 0) {
+            const len = r - l + 1;
+            if (len < bestLen) {
+              bestLen = len;
+              bests.clear();
+              bests.add(s.slice(l, r + 1));
+            } else if (len === bestLen) {
+              bests.add(s.slice(l, r + 1));
+            }
+            const lc = s[l++];
+            if (need.has(lc)) {
+              const v = have.get(lc) - 1;
+              have.set(lc, v);
+              if (v < need.get(lc)) missing++;
+            }
+          }
+        }
+        if (bests.size !== 1) {
+          errors.push(
+            `${p.slug} test[${t.order}]: expected 1 shortest window, got ${bests.size}`
+          );
+        }
+      }
+    } else if (p.slug === "construct-binary-tree-from-preorder-and-inorder") {
+      for (const t of p.tests) {
+        const [pre, ino] = JSON.parse(t.input);
+        if (new Set(pre).size !== pre.length || new Set(ino).size !== ino.length) {
+          errors.push(`${p.slug} test[${t.order}]: duplicate node values in input`);
+        }
+        if (
+          [...pre].sort((a, b) => a - b).join(",") !==
+          [...ino].sort((a, b) => a - b).join(",")
+        ) {
+          errors.push(`${p.slug} test[${t.order}]: preorder/inorder value mismatch`);
+        }
+      }
+    } else if (p.slug === "gas-station") {
+      for (const t of p.tests) {
+        const [gas, cost] = JSON.parse(t.input);
+        const exp = JSON.parse(t.expected);
+        const n = gas.length;
+        const valid = [];
+        for (let start = 0; start < n; start++) {
+          let tank = 0;
+          let ok = true;
+          for (let step = 0; step < n; step++) {
+            const idx = (start + step) % n;
+            tank += gas[idx] - cost[idx];
+            if (tank < 0) {
+              ok = false;
+              break;
+            }
+          }
+          if (ok) valid.push(start);
+        }
+        if (exp === -1) {
+          if (valid.length !== 0) {
+            errors.push(`${p.slug} test[${t.order}]: expected -1, got valid=${valid}`);
+          }
+        } else if (valid.length !== 1 || valid[0] !== exp) {
+          errors.push(
+            `${p.slug} test[${t.order}]: expected unique start ${exp}, got valid=${valid}`
+          );
+        }
+      }
+    } else if (p.slug === "hand-of-straights") {
+      for (const t of p.tests) {
+        const [hand, groupSize] = JSON.parse(t.input);
+        if (groupSize < 1 || groupSize > hand.length) {
+          errors.push(
+            `${p.slug} test[${t.order}]: groupSize=${groupSize} out of [1, ${hand.length}]`
+          );
+        }
+      }
+    } else if (p.slug === "single-number") {
+      for (const t of p.tests) {
+        const [nums] = JSON.parse(t.input);
+        if (nums.some((x) => x < -30000 || x > 30000)) {
+          errors.push(`${p.slug} test[${t.order}]: num out of [-30000, 30000]`);
+        }
+      }
+    } else if (
+      p.slug === "contains-duplicate" ||
+      p.slug === "longest-consecutive-sequence"
+    ) {
+      for (const t of p.tests) {
+        const [nums] = JSON.parse(t.input);
+        if (nums.some((x) => x < -1e9 || x > 1e9)) {
+          errors.push(`${p.slug} test[${t.order}]: num out of [-1e9, 1e9]`);
+        }
+      }
+    } else if (p.slug === "daily-temperatures") {
+      for (const t of p.tests) {
+        const [temps] = JSON.parse(t.input);
+        if (temps.some((x) => x < 30 || x > 100)) {
+          errors.push(`${p.slug} test[${t.order}]: temp out of [30, 100]`);
+        }
+      }
+    } else if (p.slug === "merge-two-sorted-lists") {
+      for (const t of p.tests) {
+        const [l1, l2] = JSON.parse(t.input);
+        if (l1.some((x) => x < -100 || x > 100) || l2.some((x) => x < -100 || x > 100)) {
+          errors.push(`${p.slug} test[${t.order}]: Node.val out of [-100, 100]`);
+        }
+      }
+    } else if (p.slug === "remove-nth-node-from-end-of-list") {
+      for (const t of p.tests) {
+        const [head] = JSON.parse(t.input);
+        if (head.some((x) => x < 0 || x > 100)) {
+          errors.push(`${p.slug} test[${t.order}]: Node.val out of [0, 100]`);
+        }
+      }
+    }
   }
 
   return { errors, warnings, totalTests };

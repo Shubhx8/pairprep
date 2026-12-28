@@ -23,7 +23,7 @@
     }
   ],
   "returnType": "int[][]",
-  "compareMode": "unordered_nested_array",
+  "compareMode": "unordered_outer_array",
   "samples": [
     {
       "input": "[[[1,3],[-2,2]],1]",

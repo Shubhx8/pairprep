@@ -13,11 +13,70 @@ import {
 } from "../problems/index.js";
 
 describe("T22a @pairprep/shared/judge", () => {
-  it("supports all 4 compareMode modes deterministically", () => {
+  it("supports all 5 compareMode modes deterministically", () => {
     expect(compareJudgeValues([0, 1], [0, 1], "exact")).toBe(true);
     expect(compareJudgeValues([1, 0], [0, 1], "exact")).toBe(false);
     expect(compareJudgeValues([1, 0], [0, 1], "unordered_array")).toBe(true);
     expect(compareJudgeValues([1, 1], [1, 2], "unordered_array")).toBe(false);
+
+    // unordered_outer_array: outer order ignored, inner tuple order strictly preserved, multiset
+    expect(
+      compareJudgeValues(
+        [
+          [3, 4],
+          [1, 2],
+        ],
+        [
+          [1, 2],
+          [3, 4],
+        ],
+        "unordered_outer_array"
+      )
+    ).toBe(true);
+    expect(
+      compareJudgeValues(
+        [["a", "b"], ["aa"]],
+        [["aa"], ["a", "b"]],
+        "unordered_outer_array"
+      )
+    ).toBe(true);
+    expect(
+      compareJudgeValues(
+        [
+          [2, 1],
+          [3, 4],
+        ],
+        [
+          [1, 2],
+          [3, 4],
+        ],
+        "unordered_outer_array"
+      )
+    ).toBe(false);
+    expect(compareJudgeValues([[3, 2, 1]], [[1, 2, 3]], "unordered_outer_array")).toBe(
+      false
+    );
+    expect(compareJudgeValues([["b", "a"]], [["a", "b"]], "unordered_outer_array")).toBe(
+      false
+    );
+    // Duplicate multiplicity must match (multiset, not set)
+    expect(
+      compareJudgeValues(
+        [
+          [1, 2],
+          [1, 2],
+          [3, 4],
+        ],
+        [
+          [1, 2],
+          [3, 4],
+          [3, 4],
+        ],
+        "unordered_outer_array"
+      )
+    ).toBe(false);
+
+    // unordered_nested_array: both outer and inner reordering allowed (sets-of-sets)
     expect(
       compareJudgeValues(
         [
@@ -31,6 +90,14 @@ describe("T22a @pairprep/shared/judge", () => {
         "unordered_nested_array"
       )
     ).toBe(true);
+    expect(
+      compareJudgeValues(
+        [["bat"], ["tea", "eat"]],
+        [["eat", "tea"], ["bat"]],
+        "unordered_nested_array"
+      )
+    ).toBe(true);
+
     expect(compareJudgeValues(3.141592, 3.14159, "float_1e5")).toBe(true);
     expect(compareJudgeValues(3.15, 3.14159, "float_1e5")).toBe(false);
   });

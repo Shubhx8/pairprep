@@ -50,6 +50,7 @@ export const JudgeValueTypeSchema = z.enum([
 export const JudgeCompareModeSchema = z.enum([
   "exact",
   "unordered_array",
+  "unordered_outer_array",
   "unordered_nested_array",
   "float_1e5",
 ]);

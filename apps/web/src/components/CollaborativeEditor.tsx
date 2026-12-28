@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef, type FC } from "react";
+import { useState, useEffect, useCallback, useRef, lazy, Suspense, type FC } from "react";
 import type * as monaco from "monaco-editor";
 import type * as Y from "yjs";
 import type { HocuspocusProvider } from "@hocuspocus/provider";
@@ -23,11 +23,14 @@ import {
   type TypingUserInfo,
 } from "../hooks/useLiveChangeIndicators.js";
 import { useFollowMode } from "../hooks/useFollowMode.js";
+import type { AuthorJoinedPayload } from "@pairprep/shared/authorship";
 import type { FollowStopReason } from "../hooks/useRoomFollow.js";
 import type { FollowTarget } from "@pairprep/shared/follow";
 import { OffscreenActivityCue } from "./workspace/OffscreenActivityCue.js";
 import { BulkEditNotice } from "./workspace/BulkEditNotice.js";
-import { EditorStatusBar } from "./workspace/EditorStatusBar.js";
+import { EditorStatusBar, type AuthorReadoutInfo } from "./workspace/EditorStatusBar.js";
+
+const AuthorshipLayer = lazy(() => import("./workspace/AuthorshipLayer.js"));
 import {
   loadHighlightsEnabled,
   saveHighlightsEnabled,
@@ -65,6 +68,8 @@ export interface CollaborativeEditorProps {
   followNotice?: string | null;
   onStopFollow?: (reason?: FollowStopReason) => void;
   onDismissFollowNotice?: () => void;
+  roomSlug?: string | null;
+  latestAuthorJoined?: AuthorJoinedPayload | null;
   isVisible?: boolean;
   className?: string;
 }
@@ -112,6 +117,8 @@ export const CollaborativeEditor: FC<CollaborativeEditorProps> = ({
   followNotice = null,
   onStopFollow,
   onDismissFollowNotice,
+  roomSlug = null,
+  latestAuthorJoined = null,
   isVisible = true,
   className = "",
 }) => {
@@ -135,11 +142,16 @@ export const CollaborativeEditor: FC<CollaborativeEditorProps> = ({
   const [localHighlightsEnabled, setLocalHighlightsEnabled] = useState<boolean>(() =>
     loadHighlightsEnabled()
   );
+  const [localShowAuthors, setLocalShowAuthors] = useState(false);
+  const [activeAuthorReadout, setActiveAuthorReadout] =
+    useState<AuthorReadoutInfo | null>(null);
   const effectiveEditorSettings: UserEditorSettings = editorSettings ?? {
     ...DEFAULT_EDITOR_SETTINGS,
     liveHighlights: localHighlightsEnabled,
+    showAuthors: localShowAuthors,
   };
   const highlightsEnabled = effectiveEditorSettings.liveHighlights;
+  const showAuthors = effectiveEditorSettings.showAuthors;
 
   const onRunRef = useRef(onRun);
   onRunRef.current = onRun;
@@ -153,6 +165,15 @@ export const CollaborativeEditor: FC<CollaborativeEditorProps> = ({
       setLocalHighlightsEnabled(next);
     }
   }, [highlightsEnabled, onUpdateEditorSettings]);
+
+  const handleToggleShowAuthors = useCallback(() => {
+    const next = !showAuthors;
+    if (onUpdateEditorSettings) {
+      onUpdateEditorSettings({ showAuthors: next });
+    } else {
+      setLocalShowAuthors(next);
+    }
+  }, [showAuthors, onUpdateEditorSettings]);
 
   const handleExportCode = useCallback(() => {
     const code = doc?.getText("code").toString() ?? editor?.getValue() ?? "";
@@ -208,7 +229,8 @@ export const CollaborativeEditor: FC<CollaborativeEditorProps> = ({
     user,
   });
 
-  // Live change indicators (PRD LIVE-1..8): client-only, zero server storage
+  // Live change indicators (PRD LIVE-1..8): client-only, zero server storage.
+  // Suppress overlapping background fills while Show authors is active (keep 1.5px underline).
   const liveIndicators = useLiveChangeIndicators({
     editor,
     doc,
@@ -217,6 +239,7 @@ export const CollaborativeEditor: FC<CollaborativeEditorProps> = ({
     isSynced,
     fieldName: "code",
     highlightsEnabled,
+    suppressBackgroundFill: showAuthors,
   });
 
   // Follow mode awareness publisher & viewport tracker (PRD FM-1..FM-2)
@@ -577,6 +600,22 @@ export const CollaborativeEditor: FC<CollaborativeEditorProps> = ({
         />
       )}
 
+      {/* Lazy-loaded Authorship Layer (hook + legend, 0 B when showAuthors is false) */}
+      {showAuthors && (
+        <Suspense fallback={null}>
+          <AuthorshipLayer
+            editor={editor}
+            monacoApi={monacoApi}
+            doc={doc}
+            roomSlug={roomSlug}
+            language={language}
+            fieldName="code"
+            latestAuthorJoined={latestAuthorJoined}
+            onActiveAuthorChange={setActiveAuthorReadout}
+          />
+        </Suspense>
+      )}
+
       {/* Editor Body */}
       <div className="flex-1 relative min-h-[120px]">
         {followingTarget && (
@@ -649,6 +688,9 @@ export const CollaborativeEditor: FC<CollaborativeEditorProps> = ({
         followNotice={followNotice}
         onStopFollowing={onStopFollow ? () => onStopFollow("manual") : undefined}
         onDismissFollowNotice={onDismissFollowNotice}
+        showAuthors={showAuthors}
+        onToggleShowAuthors={handleToggleShowAuthors}
+        activeAuthorReadout={activeAuthorReadout}
         vimStatusBarRef={setVimStatusNode}
       />
     </div>

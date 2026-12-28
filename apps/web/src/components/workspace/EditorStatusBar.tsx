@@ -2,6 +2,14 @@ import type { FC } from "react";
 import type { TabSize, UserEditorSettings } from "@pairprep/shared";
 import type { SupportedEditorLanguage } from "../CodeEditor.js";
 import type { RoomSyncStatus } from "../../hooks/useRoomSync.js";
+import { getReadableForeground } from "@pairprep/shared";
+
+export interface AuthorReadoutInfo {
+  label: string;
+  color: string;
+  initial: string;
+  isMixed: boolean;
+}
 import {
   Users,
   Wifi,
@@ -13,6 +21,7 @@ import {
   Sparkles,
   Slash,
   Eye,
+  PenLine,
   X,
 } from "lucide-react";
 import { useUserSettingsContext } from "../../lib/UserSettingsContext.js";
@@ -33,6 +42,9 @@ export interface EditorStatusBarProps {
   followNotice?: string | null;
   onStopFollowing?: () => void;
   onDismissFollowNotice?: () => void;
+  showAuthors?: boolean;
+  onToggleShowAuthors?: () => void;
+  activeAuthorReadout?: AuthorReadoutInfo | null;
   vimStatusBarRef?: (node: HTMLDivElement | null) => void;
   className?: string;
 }
@@ -60,6 +72,9 @@ export const EditorStatusBar: FC<EditorStatusBarProps> = ({
   followNotice,
   onStopFollowing,
   onDismissFollowNotice,
+  showAuthors = false,
+  onToggleShowAuthors,
+  activeAuthorReadout = null,
   vimStatusBarRef,
   className = "",
 }) => {
@@ -234,6 +249,34 @@ export const EditorStatusBar: FC<EditorStatusBarProps> = ({
           </span>
         )}
 
+        {showAuthors && activeAuthorReadout && (
+          <>
+            <span className="text-border-subtle" aria-hidden="true">
+              |
+            </span>
+            <span
+              aria-live="polite"
+              data-testid="status-bar-author-readout"
+              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-medium border border-border-subtle bg-surface-subtle text-text-primary max-w-[170px] overflow-hidden transition-colors duration-150 motion-reduce:transition-none"
+            >
+              <span
+                aria-hidden="true"
+                className="inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full text-[8px] font-bold leading-none"
+                style={{
+                  backgroundColor: activeAuthorReadout.color,
+                  color: getReadableForeground(activeAuthorReadout.color),
+                }}
+              >
+                {activeAuthorReadout.initial}
+              </span>
+              <span className="truncate">
+                {activeAuthorReadout.label}
+                {activeAuthorReadout.isMixed ? " (mixed)" : ""}
+              </span>
+            </span>
+          </>
+        )}
+
         {editorSettings.keymap === "vim" && (
           <>
             <span className="text-border-subtle" aria-hidden="true">
@@ -329,6 +372,29 @@ export const EditorStatusBar: FC<EditorStatusBarProps> = ({
           >
             <Hash className="h-3 w-3" aria-hidden="true" />
             <span>Lines</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={
+              onToggleShowAuthors ??
+              (() => onUpdateEditorSettings({ showAuthors: !editorSettings.showAuthors }))
+            }
+            data-testid="show-authors-toggle"
+            aria-pressed={showAuthors}
+            title={
+              showAuthors
+                ? "Hide code authorship colors and initials"
+                : "Show who wrote each part of the code"
+            }
+            className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+              showAuthors
+                ? "bg-primary/15 text-primary"
+                : "text-text-secondary hover:bg-surface-hover hover:text-text-primary"
+            }`}
+          >
+            <PenLine className="h-3 w-3" aria-hidden="true" />
+            <span>Authors</span>
           </button>
 
           <button

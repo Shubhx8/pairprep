@@ -54,6 +54,7 @@ export interface UseLiveChangeIndicatorsOptions {
   isSynced: boolean;
   fieldName?: string;
   highlightsEnabled: boolean;
+  suppressBackgroundFill?: boolean;
 }
 
 export interface UseLiveChangeIndicatorsResult {
@@ -271,7 +272,10 @@ const LIGHT_THEME_SELECTORS = [
  * Uses 0.13 alpha on dark polarity so Python comments (#858592) retain >= 4.5:1 WCAG contrast,
  * and 0.24 alpha on light themes.
  */
-function buildLiveIndicatorCss(authors: Map<string, AuthorMeta>): string {
+function buildLiveIndicatorCss(
+  authors: Map<string, AuthorMeta>,
+  suppressBackgroundFill = false
+): string {
   const rules: string[] = [];
   authors.forEach((author, key) => {
     const darkBgTint = hexToRgba(author.color, 0.13);
@@ -285,19 +289,23 @@ function buildLiveIndicatorCss(authors: Map<string, AuthorMeta>): string {
 
     rules.push(`
 .pairprep-edit-${key} {
-  background-color: ${darkBgTint};
+  background-color: ${suppressBackgroundFill ? "transparent" : darkBgTint};
   border-bottom: 1.5px solid ${borderCol};
 }
 ${lightSelectors} {
-  background-color: ${lightBgTint};
+  background-color: ${suppressBackgroundFill ? "transparent" : lightBgTint};
 }
 .pairprep-gutter-${key} {
-  background-color: ${author.color};
+  ${
+    suppressBackgroundFill
+      ? "display: none;"
+      : `background-color: ${author.color};
   color: ${fgCol};
-  box-shadow: inset 2px 0 0 ${author.color};
+  box-shadow: inset 2px 0 0 ${author.color};`
+  }
 }
 .pairprep-gutter-${key}::after {
-  content: "${escapedInitial}";
+  content: "${suppressBackgroundFill ? "" : escapedInitial}";
 }
 `);
   });
@@ -336,6 +344,7 @@ export function useLiveChangeIndicators(
     isSynced,
     fieldName = "code",
     highlightsEnabled,
+    suppressBackgroundFill = false,
   } = options;
 
   const [typingUsers, setTypingUsers] = useState<TypingUserInfo[]>([]);
@@ -356,6 +365,14 @@ export function useLiveChangeIndicators(
 
   const highlightsEnabledRef = useRef(highlightsEnabled);
   highlightsEnabledRef.current = highlightsEnabled;
+
+  const suppressBgRef = useRef(suppressBackgroundFill);
+  suppressBgRef.current = suppressBackgroundFill;
+  const reflushStylesRef = useRef<() => void>(() => {});
+
+  useEffect(() => {
+    reflushStylesRef.current();
+  }, [suppressBackgroundFill]);
 
   const reducedMotionRef = useRef(reducedMotion);
   reducedMotionRef.current = reducedMotion;
@@ -592,8 +609,9 @@ export function useLiveChangeIndicators(
     const flushStyleSheet = () => {
       styleRafId = null;
       if (!isCurrent || !styleEl) return;
-      styleEl.textContent = buildLiveIndicatorCss(authorStyleMap);
+      styleEl.textContent = buildLiveIndicatorCss(authorStyleMap, suppressBgRef.current);
     };
+    reflushStylesRef.current = flushStyleSheet;
 
     const scheduleStyleSheet = () => {
       if (

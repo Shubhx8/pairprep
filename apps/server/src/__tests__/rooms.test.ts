@@ -131,6 +131,7 @@ describe("Room & Roles API (Task T05)", () => {
       { method: "GET", path: "/:slug/problem" },
       { method: "PATCH", path: "/:slug/problem" },
       { method: "GET", path: "/:slug/messages" },
+      { method: "GET", path: "/:slug/authorship" },
     ];
 
     expect(routeList.length).toBe(expectedRoutes.length);

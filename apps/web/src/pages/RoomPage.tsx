@@ -56,6 +56,7 @@ import type {
   SubmitQueuedEventPayload,
   SubmitStartedEventPayload,
 } from "@pairprep/shared/submissions";
+import type { AuthorJoinedPayload } from "@pairprep/shared/authorship";
 import { getParticipantColor } from "@pairprep/shared";
 import { useUserSettingsContext } from "../lib/UserSettingsContext.js";
 import { useCommandPalette } from "../lib/CommandPaletteContext.js";
@@ -228,6 +229,8 @@ export default function RoomPage() {
   const hydratedLatestRunKeyRef = useRef<string | null>(null);
   const [isSubmittingRun, setIsSubmittingRun] = useState(false);
   const [typingUsers, setTypingUsers] = useState<TypingUserInfo[]>([]);
+  const [latestAuthorJoined, setLatestAuthorJoined] =
+    useState<AuthorJoinedPayload | null>(null);
   const typingMemberIds = useMemo(() => {
     const ids = new Set<string>();
     for (const u of typingUsers) {
@@ -1984,6 +1987,23 @@ export default function RoomPage() {
     };
   }, [roomSocket.socketRef, roomSocket.connectionStatus, roomId, slug]);
 
+  // Subscribe to real-time authorship:author_joined pushes (PRD ATTR-1, ATTR-8)
+  useEffect(() => {
+    setLatestAuthorJoined(null);
+    const socket = roomSocket.socketRef.current;
+    if (!socket || roomSocket.connectionStatus !== "connected" || !roomId) return;
+
+    const onAuthorJoined = (payload: AuthorJoinedPayload) => {
+      if (!payload || payload.roomId !== roomId) return;
+      setLatestAuthorJoined(payload);
+    };
+
+    socket.on("authorship:author_joined", onAuthorJoined);
+    return () => {
+      socket.off("authorship:author_joined", onAuthorJoined);
+    };
+  }, [roomSocket.socketRef, roomSocket.connectionStatus, roomId]);
+
   // Subscribe to real-time interview & timer Socket.IO events (server-authoritative)
   useEffect(() => {
     const socket = roomSocket.socketRef.current;
@@ -2199,6 +2219,14 @@ export default function RoomPage() {
         run: handleResetLayout,
       },
       {
+        id: "editor.showAuthors.toggle",
+        label: settings.editor.showAuthors ? "Hide Code Authors" : "Show Code Authors",
+        category: "Workspace",
+        keywords: ["authors", "authorship", "blame", "attribution", "who wrote"],
+        isActive: settings.editor.showAuthors,
+        run: () => updateEditor({ showAuthors: !settings.editor.showAuthors }, true),
+      },
+      {
         id: "workspace.shortcuts",
         label: "Show Keyboard Shortcuts",
         category: "Workspace",
@@ -2214,6 +2242,7 @@ export default function RoomPage() {
     lifecycleNotice?.type,
     isDesktop,
     settings.layout.consoleCollapsed,
+    settings.editor.showAuthors,
     mobileTab,
     isSubmittingRun,
     isProblemOpen,
@@ -2223,6 +2252,7 @@ export default function RoomPage() {
     handleRunCode,
     toggleProblem,
     toggleMembers,
+    updateEditor,
     toggleChat,
     toggleConsole,
     handleResetLayout,
@@ -3186,6 +3216,8 @@ export default function RoomPage() {
                           : undefined
                       }
                       roomTitle={fullRoom.title}
+                      roomSlug={fullRoom.slug}
+                      latestAuthorJoined={latestAuthorJoined}
                       presentCount={onlineCount}
                       editorSettings={settings.editor}
                       onUpdateEditorSettings={updateEditor}
@@ -3575,6 +3607,8 @@ export default function RoomPage() {
                         : undefined
                     }
                     roomTitle={fullRoom.title}
+                    roomSlug={fullRoom.slug}
+                    latestAuthorJoined={latestAuthorJoined}
                     presentCount={onlineCount}
                     editorSettings={settings.editor}
                     onUpdateEditorSettings={updateEditor}

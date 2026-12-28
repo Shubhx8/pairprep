@@ -13,6 +13,7 @@ import { RoomModel, type IRoom } from "../models/rooms.js";
 import { eventRepo } from "../repos/eventRepo.js";
 import { messageRepo } from "../repos/messageRepo.js";
 import { roomRepo } from "../repos/roomRepo.js";
+import { clearRoomClientCache } from "../sync/hocuspocus.js";
 import { syncRegistry } from "../sync/syncRegistry.js";
 
 export class AlreadyEndedError extends Error {
@@ -195,6 +196,7 @@ export class InterviewTimerService {
     }
     roomRepo.setOnRoomDeletedHook((roomId) => {
       this.untrackRoom(roomId);
+      clearRoomClientCache(roomId);
     });
 
     try {

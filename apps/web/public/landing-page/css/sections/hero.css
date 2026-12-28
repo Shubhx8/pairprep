@@ -36,12 +36,12 @@
   background: radial-gradient(60% 50% at 50% 0%, var(--aurora-1), transparent 70%);
 }
 
-.hero__pin { position: relative; margin-top: clamp(48px, 6vw, 80px); }
+.hero__pin { position: relative; margin-top: clamp(32px, 4vw, 56px); }
 .hero__stage {
   position: relative;
-  /* 1064 = 5% smaller than before; on desktop it is also capped by the
-     viewport height so laptop + notes fit while the section is pinned. */
-  max-width: calc(min(1064px, (100svh - 260px) * 1.447) + var(--gutter) * 2);
+  /* Scale generously up to 1280px while staying comfortably framed inside desktop viewports
+     (hero uses auto-tour instead of a pinned scroll sequence, so the old -260px cap is relaxed). */
+  max-width: calc(min(1280px, (100svh - 140px) * 1.447) + var(--gutter) * 2);
 }
 .hero__device { position: relative; width: 100%; }
 
@@ -105,11 +105,11 @@
 .hero__mark--2 { left: 43.6%; top: 24.2%; width: 26.8%; height: 47.6%; }
 .hero__mark--3 { left: 71.1%; top: 24.2%; width: 27.2%; height: 20.6%; }
 
-/* Ruled captions under the laptop; the active one fills its top rule. */
+/* Ruled captions under the laptop; aligned to the laptop stage width. */
 .hero__notes {
   margin-top: clamp(20px, 2.4vw, 32px);
   display: grid; grid-template-columns: repeat(3, 1fr);
-  max-width: calc(1064px + var(--gutter) * 2);
+  max-width: calc(min(1280px, (100svh - 140px) * 1.447) + var(--gutter) * 2);
 }
 .hero__note-item {
   position: relative;

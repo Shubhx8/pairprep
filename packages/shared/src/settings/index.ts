@@ -69,6 +69,7 @@ export const DEFAULT_EDITOR_SETTINGS = {
   lineNumbers: "on" as LineNumbers,
   bracketPairColorization: true,
   liveHighlights: true,
+  showAuthors: false,
   keymap: "vscode" as EditorKeymap,
 };
 
@@ -121,6 +122,7 @@ export const UserEditorSettingsSchema = z
       .boolean()
       .default(DEFAULT_EDITOR_SETTINGS.bracketPairColorization),
     liveHighlights: z.boolean().default(DEFAULT_EDITOR_SETTINGS.liveHighlights),
+    showAuthors: z.boolean().default(DEFAULT_EDITOR_SETTINGS.showAuthors),
     keymap: EditorKeymapSchema.default(DEFAULT_EDITOR_SETTINGS.keymap),
   })
   .strict();
@@ -286,6 +288,11 @@ export function mergeUserSettings(raw: unknown): UserSettings {
         editorShape.liveHighlights,
         rawEditor["liveHighlights"],
         DEFAULT_EDITOR_SETTINGS.liveHighlights
+      ),
+      showAuthors: pickValidField(
+        editorShape.showAuthors,
+        rawEditor["showAuthors"],
+        DEFAULT_EDITOR_SETTINGS.showAuthors
       ),
       keymap: pickValidField(
         editorShape.keymap,

@@ -32,6 +32,7 @@ export class ClientMapRepo {
         if (existing.actorId !== actorId) {
           rootLogger.warn(
             {
+              event: "attr_client_id_conflict",
               roomId,
               clientId,
               registeredActorId: existing.actorId,
@@ -57,7 +58,13 @@ export class ClientMapRepo {
 
       if (doc && doc.actorId !== actorId) {
         rootLogger.warn(
-          { roomId, clientId, registeredActorId: doc.actorId, claimingActorId: actorId },
+          {
+            event: "attr_client_id_conflict",
+            roomId,
+            clientId,
+            registeredActorId: doc.actorId,
+            claimingActorId: actorId,
+          },
           "Concurrent conflicting Yjs clientId claim race; retaining original author attribution"
         );
         return { record: doc, isConflict: true, isNew: false };
@@ -71,6 +78,7 @@ export class ClientMapRepo {
         if (isConflict && existing) {
           rootLogger.warn(
             {
+              event: "attr_client_id_conflict",
               roomId,
               clientId,
               registeredActorId: existing.actorId,

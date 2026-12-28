@@ -38,6 +38,14 @@
     "./judge/schemas": {
       "types": "./dist/judge/schemas.d.ts",
       "import": "./dist/judge/schemas.js"
+    },
+    "./authorship": {
+      "types": "./dist/authorship/index.d.ts",
+      "import": "./dist/authorship/index.js"
+    },
+    "./authorship/schemas": {
+      "types": "./dist/authorship/schemas.d.ts",
+      "import": "./dist/authorship/schemas.js"
     }
   },
   "scripts": {

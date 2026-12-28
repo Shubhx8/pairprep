@@ -21,15 +21,26 @@ import {
   INTERVIEW_TIME_LIMIT_DEFAULT_SEC,
   toInterviewStateDto,
 } from "@pairprep/shared/interview";
+import { getParticipantColor } from "@pairprep/shared";
+import {
+  SYSTEM_ACTOR_ID,
+  buildAuthorLabelSuffixes,
+  type AuthorInfo,
+  type RoomAuthorshipResponse,
+} from "@pairprep/shared/authorship";
 import { roomRepo } from "../repos/roomRepo.js";
 import { roomBanRepo } from "../repos/roomBanRepo.js";
 import { roomKickRepo } from "../repos/roomKickRepo.js";
 import { roomMemberRepo } from "../repos/roomMemberRepo.js";
+import { clientMapRepo } from "../repos/clientMapRepo.js";
 import { guestRepo } from "../repos/guestRepo.js";
 import { messageRepo } from "../repos/messageRepo.js";
 import { problemRepo } from "../repos/problemRepo.js";
 import { docSnapshotRepo } from "../repos/docSnapshotRepo.js";
 import { docUpdateRepo } from "../repos/docUpdateRepo.js";
+import { UserModel } from "../models/users.js";
+import { GuestModel } from "../models/guests.js";
+import { registerRoomClientCacheEntry } from "../sync/hocuspocus.js";
 import {
   extractCanonicalDocText,
   flushRoom,
@@ -65,7 +76,6 @@ import { IRoom } from "../models/rooms.js";
 import { IRoomMember } from "../models/room_members.js";
 import { rootLogger } from "../middleware/logger.js";
 import { syncRegistry } from "../sync/syncRegistry.js";
-import { clientMapRepo } from "../repos/clientMapRepo.js";
 
 export const roomsRouter = Router();
 
@@ -205,6 +215,8 @@ roomsRouter.post(
           try {
             ydoc.getText("code").insert(0, starterCode);
             const encoded = Y.encodeStateAsUpdate(ydoc);
+            await clientMapRepo.registerClient(room.id, ydoc.clientID, SYSTEM_ACTOR_ID);
+            registerRoomClientCacheEntry(room.id, ydoc.clientID, SYSTEM_ACTOR_ID);
             await docSnapshotRepo.createSnapshot({
               roomId: room.id,
               seq: 0,
@@ -1149,6 +1161,16 @@ roomsRouter.patch(
                   liveDoc.off("update", onUpdate);
                 }
                 if (captured.length > 0) {
+                  await clientMapRepo.registerClient(
+                    currentRoom.id,
+                    liveDoc.clientID,
+                    SYSTEM_ACTOR_ID
+                  );
+                  registerRoomClientCacheEntry(
+                    currentRoom.id,
+                    liveDoc.clientID,
+                    SYSTEM_ACTOR_ID
+                  );
                   const merged =
                     captured.length === 1 ? captured[0]! : Y.mergeUpdates(captured);
                   queueUpdate(currentRoom.id, "system:problem_change", merged, liveDoc);
@@ -1184,6 +1206,16 @@ roomsRouter.patch(
                       try {
                         nextDoc.getText("code").insert(0, nextStarter);
                         const encoded = Y.encodeStateAsUpdate(nextDoc);
+                        await clientMapRepo.registerClient(
+                          currentRoom.id,
+                          nextDoc.clientID,
+                          SYSTEM_ACTOR_ID
+                        );
+                        registerRoomClientCacheEntry(
+                          currentRoom.id,
+                          nextDoc.clientID,
+                          SYSTEM_ACTOR_ID
+                        );
                         await docSnapshotRepo.createSnapshot({
                           roomId: currentRoom.id,
                           seq: 0,
@@ -1215,6 +1247,16 @@ roomsRouter.patch(
                     const nextSeq = updates[updates.length - 1]!.seq + 1;
                     const delta =
                       captured.length === 1 ? captured[0]! : Y.mergeUpdates(captured);
+                    await clientMapRepo.registerClient(
+                      currentRoom.id,
+                      ydoc.clientID,
+                      SYSTEM_ACTOR_ID
+                    );
+                    registerRoomClientCacheEntry(
+                      currentRoom.id,
+                      ydoc.clientID,
+                      SYSTEM_ACTOR_ID
+                    );
                     await docUpdateRepo.appendUpdate({
                       roomId: currentRoom.id,
                       seq: nextSeq,
@@ -1291,6 +1333,193 @@ roomsRouter.get(
         oldestSeq: historyResult.oldestSeq,
         newestSeq: historyResult.newestSeq,
       });
+    } catch (err) {
+      handleRouteError(err, req, res, next);
+    }
+  }
+);
+
+/**
+ * Optional T25 share-token verifier hook for `GET /api/v1/rooms/:slug/authorship?share=...`.
+ * Returns the verified roomId if the share token grants read access, or null otherwise.
+ */
+let authorshipShareTokenVerifier:
+  ((token: string, roomId: string) => Promise<boolean>) | null = null;
+
+export function setAuthorshipShareTokenVerifier(
+  verifier: ((token: string, roomId: string) => Promise<boolean>) | null
+): void {
+  authorshipShareTokenVerifier = verifier;
+}
+
+function getAuthorInitial(name: string): string {
+  const trimmed = name.trim();
+  if (!trimmed) return "?";
+  if (typeof Intl !== "undefined" && "Segmenter" in Intl) {
+    const segments = new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(
+      trimmed
+    );
+    const first = segments[Symbol.iterator]().next();
+    if (!first.done && first.value.segment) {
+      return first.value.segment.toUpperCase();
+    }
+  }
+  return Array.from(trimmed)[0]?.toUpperCase() ?? "?";
+}
+
+/**
+ * GET /api/v1/rooms/:slug/authorship (PRD ATTR-1, ATTR-4, ATTR-8)
+ * Returns server-trusted `client_map` mappings and participant metadata.
+ * `clientMap` includes `{ [cid]: "__system__" }` for starter code while `authors[]`
+ * omits `"__system__"`. Never trusts browser awareness claims or leaks emails.
+ */
+roomsRouter.get(
+  "/:slug/authorship",
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const slug = getParam(req.params.slug);
+      const room = await roomRepo.findBySlug(slug);
+      if (!room) {
+        throw new AppError("Room not found", 404, "ROOM_NOT_FOUND");
+      }
+
+      const shareToken =
+        typeof req.query["share"] === "string" ? req.query["share"].trim() : "";
+      let authorizedByShare = false;
+      if (shareToken) {
+        if (!authorshipShareTokenVerifier) {
+          throw new AppError("Share link not found", 404, "SHARE_NOT_FOUND");
+        }
+        authorizedByShare = await authorshipShareTokenVerifier(shareToken, room.id);
+        if (!authorizedByShare) {
+          throw new AppError("Share link not found", 404, "SHARE_NOT_FOUND");
+        }
+      }
+
+      if (!authorizedByShare) {
+        const principal = req.principal;
+        if (!principal) {
+          throw new AppError("Authentication required", 401, "UNAUTHORIZED");
+        }
+        const isBanned = await roomBanRepo.isBanned(
+          room.id,
+          principal.type,
+          principal.id
+        );
+        if (isBanned) {
+          throw new AppError(
+            "You have been removed from this room and cannot access it",
+            403,
+            "MEMBER_BANNED"
+          );
+        }
+        const isKicked = await roomKickRepo.isKicked(
+          room.id,
+          principal.type,
+          principal.id
+        );
+        if (isKicked) {
+          throw new AppError(
+            "You have been temporarily removed from this room.",
+            403,
+            "MEMBER_KICKED"
+          );
+        }
+        const member = await roomMemberRepo.findMember(room.id, principal.id);
+        if (!member) {
+          throw new AppError("You are not a member of this room", 403, "NOT_A_MEMBER");
+        }
+      }
+
+      const [clientRows, members] = await Promise.all([
+        clientMapRepo.findByRoom(room.id),
+        roomMemberRepo.listMembers(room.id),
+      ]);
+
+      const clientMap: Record<string, string> = {};
+      const actorIds = new Set<string>();
+      for (const row of clientRows) {
+        if (typeof row.clientId !== "number" || !row.actorId) continue;
+        clientMap[String(row.clientId)] = row.actorId;
+        if (row.actorId !== SYSTEM_ACTOR_ID) {
+          actorIds.add(row.actorId);
+        }
+      }
+
+      const memberById = new Map<string, { displayName: string; isGuest: boolean }>();
+      for (const m of members) {
+        memberById.set(m.memberId, {
+          displayName: m.displayName,
+          isGuest: Boolean(m.isGuest),
+        });
+        actorIds.add(m.memberId);
+      }
+
+      // Resolve departed actors safely (display name only — zero email/private fields)
+      const missingActorIds = [...actorIds].filter((id) => !memberById.has(id));
+      if (missingActorIds.length > 0) {
+        const objectIds = missingActorIds.filter((id) => /^[0-9a-fA-F]{24}$/.test(id));
+        const [users, guests] =
+          objectIds.length > 0
+            ? await Promise.all([
+                UserModel.find({ _id: { $in: objectIds } })
+                  .select("displayName")
+                  .lean()
+                  .exec(),
+                GuestModel.find({ _id: { $in: objectIds } })
+                  .select("displayName")
+                  .lean()
+                  .exec(),
+              ])
+            : [[], []];
+        for (const u of users) {
+          memberById.set(String(u._id), {
+            displayName: String(u.displayName || "Former Participant"),
+            isGuest: false,
+          });
+        }
+        for (const g of guests) {
+          memberById.set(String(g._id), {
+            displayName: String(g.displayName || "Guest"),
+            isGuest: true,
+          });
+        }
+      }
+
+      const rawAuthors = [...actorIds]
+        .sort((a, b) => a.localeCompare(b))
+        .map((actorId) => {
+          const resolved = memberById.get(actorId) ?? {
+            displayName: "Former Participant",
+            isGuest: false,
+          };
+          return {
+            actorId,
+            displayName: resolved.displayName.trim() || "Participant",
+            isGuest: resolved.isGuest,
+          };
+        });
+
+      const suffixes = buildAuthorLabelSuffixes(rawAuthors);
+      const authors: AuthorInfo[] = rawAuthors.map((a) => {
+        const suffix = suffixes.get(a.actorId);
+        return {
+          actorId: a.actorId,
+          displayName: a.displayName,
+          isGuest: a.isGuest,
+          color: getParticipantColor(a.actorId),
+          initial: getAuthorInitial(a.displayName),
+          ...(suffix ? { labelSuffix: suffix } : {}),
+        };
+      });
+
+      const payload: RoomAuthorshipResponse = {
+        roomId: room.id,
+        authors,
+        clientMap,
+      };
+      res.setHeader("Cache-Control", "no-store");
+      res.json(payload);
     } catch (err) {
       handleRouteError(err, req, res, next);
     }

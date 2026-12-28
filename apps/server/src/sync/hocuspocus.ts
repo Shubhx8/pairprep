@@ -46,10 +46,112 @@ import { roomBanRepo } from "../repos/roomBanRepo.js";
 import { roomKickRepo } from "../repos/roomKickRepo.js";
 import { roomMemberRepo } from "../repos/roomMemberRepo.js";
 import { clientMapRepo } from "../repos/clientMapRepo.js";
+import { getSocketServer } from "../events/socketServer.js";
+import { extractYjsSyncUpdate } from "./yjsFrameInspector.js";
+import { getParticipantColor } from "@pairprep/shared";
+import {
+  AuthorshipServerEventName,
+  SYSTEM_ACTOR_ID,
+  type AuthorJoinedPayload,
+} from "@pairprep/shared/authorship";
 import { rootLogger } from "../middleware/logger.js";
 import type { IRoom } from "../models/rooms.js";
 import type { IRoomMember } from "../models/room_members.js";
 import type { RateLimiterStats } from "./connectionRateLimiter.js";
+
+/**
+ * Thrown inside `beforeHandleMessage` when a connection attempts to advance a Yjs
+ * clientId clock belonging to a different authenticated `actorId`.
+ * Hocuspocus v4 catches this strictly BEFORE `receiver.apply()` and closes ONLY the
+ * offending connection with `{ code, reason }`, leaving the document and peers intact.
+ */
+export class AuthorshipForgeryError extends Error {
+  public readonly code = 4003;
+  public readonly reason = "authorship_client_id_conflict";
+
+  constructor(message = "authorship_client_id_conflict") {
+    super(message);
+    this.name = "AuthorshipForgeryError";
+  }
+}
+
+// Per-room in-memory cache of verified `clientId -> actorId` claims for O(1) hot-path checks
+const roomClientActorCache = new Map<string, Map<number, string>>();
+// Tracks newly reserved clientIds per room so `onChange` persists only verified advances
+const pendingRoomClientPersist = new Map<string, Map<number, string>>();
+
+function getOrCreateRoomClientCache(roomId: string): Map<number, string> {
+  let map = roomClientActorCache.get(roomId);
+  if (!map) {
+    map = new Map<number, string>();
+    roomClientActorCache.set(roomId, map);
+  }
+  return map;
+}
+
+export function registerRoomClientCacheEntry(
+  roomId: string,
+  clientId: number,
+  actorId: string
+): boolean {
+  const map = getOrCreateRoomClientCache(roomId);
+  const existing = map.get(clientId);
+  if (existing !== undefined && existing !== actorId) {
+    return false;
+  }
+  map.set(clientId, actorId);
+  return true;
+}
+
+export function clearRoomClientCache(roomId: string): void {
+  roomClientActorCache.delete(roomId);
+  pendingRoomClientPersist.delete(roomId);
+}
+
+function getGraphemeInitial(name: string): string {
+  const trimmed = name.trim();
+  if (!trimmed) return "?";
+  if (typeof Intl !== "undefined" && "Segmenter" in Intl) {
+    const segments = new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(
+      trimmed
+    );
+    const first = segments[Symbol.iterator]().next();
+    if (!first.done && first.value.segment) {
+      return first.value.segment.toUpperCase();
+    }
+  }
+  return Array.from(trimmed)[0]?.toUpperCase() ?? "?";
+}
+
+function emitAuthorJoined(
+  roomId: string,
+  clientId: number,
+  actorId: string,
+  displayName: string,
+  isGuest: boolean
+): void {
+  if (actorId === SYSTEM_ACTOR_ID) return;
+  try {
+    const io = getSocketServer();
+    if (!io) return;
+    const payload: AuthorJoinedPayload = {
+      roomId,
+      clientId,
+      actorId,
+      displayName: displayName.trim() || "Participant",
+      isGuest,
+      color: getParticipantColor(actorId),
+      initial: getGraphemeInitial(displayName),
+    };
+    (
+      io.to(`room:${roomId}`) as unknown as {
+        emit: (ev: string, data: unknown) => boolean;
+      }
+    ).emit(AuthorshipServerEventName.AUTHOR_JOINED, payload);
+  } catch {
+    // Non-fatal: clients can fetch GET /authorship if socket notification fails
+  }
+}
 
 export interface ConnectionStats {
   /** Total physical active WebSocket connections across all rooms */
@@ -633,6 +735,7 @@ export function createSyncServer(
           const stillHas = hocuspocusInstance.documents?.has(roomId) ?? false;
           if (!stillHas) {
             unregisterLoadedDocument(roomId);
+            clearRoomClientCache(roomId);
           } else {
             registerLoadedDocument(roomId, data.document);
             if (
@@ -683,6 +786,35 @@ export function createSyncServer(
           throw new Error("Reservation expired before document load");
         }
         await loadDocument(roomId, data.document, { readOnly: ctx?.readOnly });
+        // Hydrate verified client_map cache & pin server Y.Doc clientID to SYSTEM_ACTOR_ID
+        if (mongoose.connection.readyState === 1) {
+          try {
+            const existingRows = await clientMapRepo.findByRoom(roomId);
+            const cache = getOrCreateRoomClientCache(roomId);
+            for (const row of existingRows) {
+              if (typeof row.clientId === "number" && row.actorId) {
+                cache.set(row.clientId, row.actorId);
+              }
+            }
+            if (typeof data.document.clientID === "number") {
+              registerRoomClientCacheEntry(
+                roomId,
+                data.document.clientID,
+                SYSTEM_ACTOR_ID
+              );
+              await clientMapRepo.registerClient(
+                roomId,
+                data.document.clientID,
+                SYSTEM_ACTOR_ID
+              );
+            }
+          } catch (mapErr) {
+            rootLogger.warn(
+              { err: mapErr, roomId },
+              "Failed to hydrate client_map cache during document load"
+            );
+          }
+        }
         if (isShuttingDown) {
           throw new Error("Server is shutting down");
         }
@@ -718,20 +850,49 @@ export function createSyncServer(
 
       if (actorId && mongoose.connection.readyState === 1) {
         try {
-          const clientIds = new Set<number>();
-          if (Array.isArray(data.added)) {
-            for (const id of data.added) {
-              if (typeof id === "number") clientIds.add(id);
-            }
+          // NOTE: Hocuspocus v4 sets `data.states` to ALL clients in the room!
+          // NEVER iterate `data.states` or `data.updated` here (caused false-positive
+          // conflict logs). Inspect ONLY newly added clientIds (`data.added`) and never
+          // overwrite a clientId already registered to a different actorId.
+          const addedIds = Array.isArray(data.added)
+            ? data.added.filter((id): id is number => typeof id === "number")
+            : [];
+          if (addedIds.length === 0) {
+            return;
           }
-          if (Array.isArray(data.states)) {
-            for (const s of data.states) {
-              if (typeof s?.clientId === "number") clientIds.add(s.clientId);
+          const cache = getOrCreateRoomClientCache(roomId);
+          for (const clientId of addedIds) {
+            const cachedOwner = cache.get(clientId);
+            if (cachedOwner !== undefined && cachedOwner !== actorId) {
+              rootLogger.warn(
+                {
+                  event: "attr_awareness_spoof_attempt",
+                  roomId,
+                  clientId,
+                  registeredActorId: cachedOwner,
+                  claimingActorId: actorId,
+                },
+                "Blocked cross-actor awareness clientId claim"
+              );
+              continue;
             }
-          }
-
-          for (const clientId of clientIds) {
-            await clientMapRepo.registerClient(roomId, clientId, actorId);
+            const res = await clientMapRepo.registerClient(roomId, clientId, actorId);
+            if (res.record?.actorId) {
+              cache.set(clientId, res.record.actorId);
+            }
+            if (res.isNew && data.connection) {
+              const ctx = data.connection.context as SyncConnectionContext | undefined;
+              const principal = ctx?.principal;
+              if (principal) {
+                emitAuthorJoined(
+                  roomId,
+                  clientId,
+                  actorId,
+                  principal.displayName,
+                  principal.type === "guest"
+                );
+              }
+            }
           }
         } catch {
           // Ignore registration errors during socket closure or db disconnection
@@ -813,21 +974,45 @@ export function createSyncServer(
       const socketId = data.connection?.socketId ?? data.socketId;
       queueUpdate(data.documentName, authorId, data.update, data.document, socketId);
 
-      // Register Yjs clientIds from update metadata to authenticated actorId (first claim wins)
+      // Persist verified client_map claims reserved in beforeHandleMessage (never trusting
+      // historical `meta.from` dependency clocks).
       if (connContext?.principal?.id && mongoose.connection.readyState === 1) {
         try {
-          const meta = Y.parseUpdateMeta(data.update);
-          for (const clientId of meta.from.keys()) {
-            if (typeof clientId === "number") {
-              await clientMapRepo.registerClient(
+          const actorPrincipal = connContext.principal;
+          const roomPending = pendingRoomClientPersist.get(data.documentName);
+          if (roomPending && roomPending.size > 0) {
+            const toPersist: Array<[number, string]> = [];
+            for (const [cid, claimedActor] of roomPending.entries()) {
+              if (claimedActor === actorPrincipal.id) {
+                toPersist.push([cid, claimedActor]);
+                roomPending.delete(cid);
+              }
+            }
+            if (roomPending.size === 0) {
+              pendingRoomClientPersist.delete(data.documentName);
+            }
+            const cache = getOrCreateRoomClientCache(data.documentName);
+            for (const [clientId, claimedActor] of toPersist) {
+              const res = await clientMapRepo.registerClient(
                 data.documentName,
                 clientId,
-                connContext.principal.id
+                claimedActor
               );
+              if (res.record?.actorId) {
+                cache.set(clientId, res.record.actorId);
+              }
+              if (res.isNew) {
+                emitAuthorJoined(
+                  data.documentName,
+                  clientId,
+                  claimedActor,
+                  actorPrincipal.displayName,
+                  actorPrincipal.type === "guest"
+                );
+              }
             }
           }
         } catch (err) {
-          // Asynchronous client_map failures should be logged so they are observable
           rootLogger.warn(
             { err, roomId: data.documentName, authorId },
             "Failed to register client_map attribution from onChange update"
@@ -892,6 +1077,100 @@ export function createSyncServer(
 
       if (data.connection.readOnly) {
         return;
+      }
+
+      if (data.connection.readOnly) {
+        return;
+      }
+
+      // ATTR-1 two-phase wire-level anti-forgery check:
+      // Reject any SyncStep2 or Update frame advancing a clientId clock owned by a
+      // different actorId (including SYSTEM_ACTOR_ID) strictly BEFORE receiver.apply().
+      const connCtx = data.context as SyncConnectionContext | undefined;
+      const claimingActorId = connCtx?.principal?.id;
+      if (claimingActorId && data.document) {
+        const inspected = extractYjsSyncUpdate(data.update);
+        if (inspected.kind === "sync_step2" || inspected.kind === "update") {
+          let meta: { from: Map<number, number>; to: Map<number, number> } | null = null;
+          try {
+            meta = Y.parseUpdateMeta(inspected.yUpdate);
+          } catch {
+            meta = null;
+          }
+          if (meta) {
+            const serverSV = Y.decodeStateVector(Y.encodeStateVector(data.document));
+            const advancingClientIds: number[] = [];
+            for (const [cid, toClock] of meta.to.entries()) {
+              if (typeof cid !== "number") continue;
+              const currentClock = serverSV.get(cid) ?? 0;
+              if (toClock > currentClock) {
+                advancingClientIds.push(cid);
+              }
+            }
+
+            if (advancingClientIds.length > 0) {
+              const cache = getOrCreateRoomClientCache(data.documentName);
+              // Hydrate missing entries from MongoDB before Phase 1 validation
+              if (mongoose.connection.readyState === 1) {
+                const missingFromCache = advancingClientIds.filter(
+                  (cid) => !cache.has(cid)
+                );
+                if (missingFromCache.length > 0) {
+                  for (const cid of missingFromCache) {
+                    const row = await clientMapRepo.findByClient(data.documentName, cid);
+                    if (row?.actorId) {
+                      cache.set(cid, row.actorId);
+                    }
+                  }
+                }
+              }
+
+              // Phase 1: Validate ALL advancing clientIds BEFORE mutating any cache entry
+              for (const cid of advancingClientIds) {
+                const registeredActorId = cache.get(cid);
+                if (
+                  registeredActorId !== undefined &&
+                  registeredActorId !== claimingActorId
+                ) {
+                  rootLogger.warn(
+                    {
+                      event: "attr_forgery_attempt",
+                      roomId: data.documentName,
+                      socketId,
+                      clientId: cid,
+                      registeredActorId,
+                      claimingActorId,
+                      frameKind: inspected.kind,
+                    },
+                    "Rejected Yjs frame advancing a clientId owned by another author"
+                  );
+                  try {
+                    data.connection?.webSocket?.close(
+                      4003,
+                      "authorship_client_id_conflict"
+                    );
+                  } catch {
+                    // ignore already closed
+                  }
+                  throw new AuthorshipForgeryError();
+                }
+              }
+
+              // Phase 2: All advancing clientIds passed — reserve unclaimed ones atomically
+              let roomPending = pendingRoomClientPersist.get(data.documentName);
+              for (const cid of advancingClientIds) {
+                if (!cache.has(cid)) {
+                  cache.set(cid, claimingActorId);
+                  if (!roomPending) {
+                    roomPending = new Map<number, string>();
+                    pendingRoomClientPersist.set(data.documentName, roomPending);
+                  }
+                  roomPending.set(cid, claimingActorId);
+                }
+              }
+            }
+          }
+        }
       }
 
       // Synchronously reserve admission capacity before document mutation is applied

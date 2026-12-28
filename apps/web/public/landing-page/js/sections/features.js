@@ -59,8 +59,7 @@
       });
       if (lead) lead.classList.add('is-lead');
 
-      // Counts stages, not features (the approved figure is "20+ features";
-      // listed rows include sub-items). Filtered: "Stage 2 of 6", so it is
+      // Counts areas (6 groups covering 30 listed features). Filtered: "Area 2 of 6", so it is
       // clear (especially on phones, which open filtered) that more exist.
       if (countEl) {
         var idx = groups.indexOf(lead);

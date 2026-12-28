@@ -2,7 +2,7 @@
    Manifesto — "Who we are" statement sequence
    Desktop (>= 900px) with motion: the stage is pinned for ~3.3 viewports and
    a single scrubbed timeline plays
-     1. "Placement prep is scattered."  (revealed on entry, lifts + blurs out)
+     1. "Interview practice is scattered."  (revealed on entry, lifts + blurs out)
      2. "Every switch between tools costs you progress." (words rise in, out)
      3. h2 "PairPrep brings it into one place." (words rise in, then lifts)
      4. nine real screens on ONE tilted plane rise from below, flatten to 0deg

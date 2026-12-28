@@ -1,6 +1,6 @@
 /* Demo scene: guided learning. Scoped to the stage (.demo-learning).
    Flat, realistic product UI. The default (CSS) state is the first frame:
-   the Semester 5 subject list; the detail view starts hidden. Tokens only. */
+   the PairPrep 150 hub; the detail view starts hidden. Tokens only. */
 .demo-learning {
   font-family: var(--font-sans);
   --dml-ok: color-mix(in srgb, var(--success) 78%, var(--app-ink));

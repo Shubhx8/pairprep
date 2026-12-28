@@ -1,6 +1,6 @@
 /* ==========================================================================
-   Demo scene — Analytics (Performance & readiness)
-   Scripted recreation of /student/analytics with fictional data.
+   Demo scene — Session Scorecard & Topic Readiness
+   Scripted recreation of /scorecard with fictional data.
    Every state change is a tween or tl.set so the timeline is fully seekable
    and restartable (no onUpdate-driven text).
    ========================================================================== */
@@ -42,10 +42,10 @@
   /* ---- fictional data ---- */
   var READY = 68;
   var MODS = [
-    { k: 'Coding', s: 'DSA accuracy', v: 72 },
-    { k: 'Assessments', s: 'Adjusted average', v: 64 },
-    { k: 'Learning', s: 'Completion', v: 81 },
-    { k: 'Interviews', s: 'Peer feedback average', v: 58 }
+    { k: 'Problem Solving', s: 'Scorecard criterion', v: 76 },
+    { k: 'Code Quality', s: 'Scorecard criterion', v: 68 },
+    { k: 'Communication', s: 'Scorecard criterion', v: 82 },
+    { k: 'Edge Cases', s: 'Hidden test pass rate', v: 60 }
   ];
   var TREND = [41, 44, 43, 50, 53, 57, 62, 68];
   var TOPICS = [
@@ -131,10 +131,10 @@
     root.innerHTML =
       '<div class="dm-an">' +
       '<div class="dm-an__top">' +
-        '<div><div class="dm-an__kicker">Student analytics</div><div class="dm-h3">Performance &amp; readiness</div></div>' +
+        '<div><div class="dm-an__kicker">Session review</div><div class="dm-h3">Scorecard &amp; topic progress</div></div>' +
         '<span class="dm-an__spacer"></span>' +
-        '<span class="dm-an__sync"><i></i>Updated just now</span>' +
-        '<div class="dm-an__tabs" role="presentation"><span aria-selected="true">Overview</span><span>Coding</span><span>Assessments</span><span>Interviews</span><span>Learning</span><span>Placement</span></div>' +
+        '<span class="dm-an__sync"><i></i>Saved to summary</span>' +
+        '<div class="dm-an__tabs" role="presentation"><span aria-selected="true">Summary</span><span>Scorecard</span><span>Topics</span><span>Replay</span><span>Authorship</span><span>Export</span></div>' +
       '</div>' +
 
       /* readiness */
@@ -176,48 +176,48 @@
 
       /* topics */
       '<div class="dm-an__card dm-an__topics">' +
-        '<div class="dm-an__ch"><div><div class="dm-h4">Coding accuracy by topic</div><small>Verified from your submissions</small></div><span class="dm-an__pill">PrepCoding</span></div>' +
+        '<div class="dm-an__ch"><div><div class="dm-h4">PairPrep 150 topic accuracy</div><small>From hidden test submissions</small></div><span class="dm-an__pill">PairPrep 150</span></div>' +
         '<div class="dm-an__trows">' + topics + '</div>' +
       '</div>' +
 
-      /* benchmark */
+      /* track comparison */
       '<div class="dm-an__card dm-an__bench">' +
-        '<div class="dm-an__ch"><div><div class="dm-h4">Company benchmark</div><small>Compare your evidence with company benchmarks.</small></div></div>' +
+        '<div class="dm-an__ch"><div><div class="dm-h4">Track target</div><small>Compare solved accuracy against a target track.</small></div></div>' +
         '<div class="dm-an__select" data-select data-open="0">' + IC.building +
-          '<span class="dm-an__select-lbl"><span class="is-ph" data-sel="a">Select a benchmark</span><span data-sel="b" style="opacity:0">Product SDE benchmark</span></span>' + IC.chev + '</div>' +
+          '<span class="dm-an__select-lbl"><span class="is-ph" data-sel="a">Select a track</span><span data-sel="b" style="opacity:0">Blind 75 target</span></span>' + IC.chev + '</div>' +
         '<div class="dm-an__menu" data-menu>' +
-          '<div class="dm-an__opt"><span class="dm-an__opt-hl"></span><i class="is-a"></i><span>Service SDE benchmark</span><small>5 skills</small></div>' +
-          '<div class="dm-an__opt" data-opt><span class="dm-an__opt-hl" data-opthl></span><i class="is-b"></i><span>Product SDE benchmark</span><small>6 skills</small></div>' +
-          '<div class="dm-an__opt"><span class="dm-an__opt-hl"></span><i class="is-c"></i><span>Data Analyst benchmark</span><small>5 skills</small></div>' +
+          '<div class="dm-an__opt"><span class="dm-an__opt-hl"></span><i class="is-a"></i><span>Arrays &amp; Strings set</span><small>5 topics</small></div>' +
+          '<div class="dm-an__opt" data-opt><span class="dm-an__opt-hl" data-opthl></span><i class="is-b"></i><span>Blind 75 target</span><small>6 topics</small></div>' +
+          '<div class="dm-an__opt"><span class="dm-an__opt-hl"></span><i class="is-c"></i><span>PairPrep 150 target</span><small>17 topics</small></div>' +
         '</div>' +
-        '<div class="dm-an__empty" data-empty>' + IC.bench + '<span>Choose a benchmark to see target vs current.</span></div>' +
+        '<div class="dm-an__empty" data-empty>' + IC.bench + '<span>Choose a track to compare current vs target.</span></div>' +
         '<div class="dm-an__gaps" data-gaps style="opacity:0">' +
           '<div class="dm-an__legend"><span><i></i>Current</span><span><i class="is-t"></i>Target</span><span><i class="is-g"></i>Gap</span></div>' +
           gaps +
-          '<div class="dm-an__verified" data-verified>' + IC.alert + 'Verified gaps:<span class="dm-an__pill dm-an__pill--bad">DP</span><span class="dm-an__pill dm-an__pill--bad">Graphs</span></div>' +
+          '<div class="dm-an__verified" data-verified>' + IC.alert + 'Focus topics:<span class="dm-an__pill dm-an__pill--bad">DP</span><span class="dm-an__pill dm-an__pill--bad">Graphs</span></div>' +
         '</div>' +
       '</div>' +
 
       /* next step */
       '<div class="dm-an__card dm-an__next" data-next>' +
         '<div class="dm-an__next-in">' +
-          '<div class="dm-an__next-k">Recommended next step<span class="dm-an__next-upd" data-upd>Updated for Product SDE</span></div>' +
+          '<div class="dm-an__next-k">Recommended next step<span class="dm-an__next-upd" data-upd>Updated for Blind 75</span></div>' +
           '<div class="dm-an__next-body" data-nextold>' +
-            '<div class="dm-an__next-t">Finish the Graphs module in Learning</div>' +
-            '<div class="dm-an__next-chips"><span class="dm-an__pill">Graphs</span><span class="dm-an__pill">2 lessons left</span></div>' +
-            '<div class="dm-an__next-ev"><b>Evidence:</b> Graphs accuracy 52% across 23 attempts; module 60% complete.</div>' +
+            '<div class="dm-an__next-t">Review Graphs session replay</div>' +
+            '<div class="dm-an__next-chips"><span class="dm-an__pill">Graphs</span><span class="dm-an__pill">1x &middot; 2x &middot; 4x</span></div>' +
+            '<div class="dm-an__next-ev"><b>Evidence:</b> Graphs accuracy 52% across 23 submissions; 2 edge cases missed.</div>' +
           '</div>' +
           '<div class="dm-an__next-body" data-nextbody>' +
             '<div class="dm-an__next-t">Solve 3 medium DP problems</div>' +
             '<div class="dm-an__next-chips"><span class="dm-an__pill">Dynamic Programming</span><span class="dm-an__pill dm-an__diff">Medium × 3</span></div>' +
-            '<div class="dm-an__next-ev"><b>Evidence:</b> DP accuracy 41% across 17 attempts, 29 pts below the Product SDE target.</div>' +
+            '<div class="dm-an__next-ev"><b>Evidence:</b> DP accuracy 41% across 17 submissions, 29 pts below your target.</div>' +
           '</div>' +
-          '<span class="dm-an__go" data-goold>Open Learning' + IC.arrow + '</span>' +
-          '<span class="dm-an__go" data-go>Open QuickPrep' + IC.arrow + '</span>' +
+          '<span class="dm-an__go" data-goold>Open Replay' + IC.arrow + '</span>' +
+          '<span class="dm-an__go" data-go>Open PairPrep 150' + IC.arrow + '</span>' +
         '</div>' +
       '</div>' +
 
-      '<div class="dm-an__foot">' + IC.info + '<b>Readiness is preparation guidance, not a hiring prediction.</b><span>Analytics use tracked PairPrep activity and configured scoring rules.</span></div>' +
+      '<div class="dm-an__foot">' + IC.info + '<b>Summary links are read-only and revocable any time.</b><span>Ratings combine interviewer feedback with hidden test verdicts.</span></div>' +
 
       '<div class="dm-cursor" aria-hidden="true"><span class="dm-cursor__ripple"></span>' +
         '<svg class="dm-cursor__arrow" viewBox="0 0 24 24"><path d="M4 2.5v16.2l4.3-4.1 2.9 6.6 2.9-1.3-2.9-6.4h6z"/></svg></div>' +
@@ -225,11 +225,11 @@
   }
 
   PP.demos.register('analytics', {
-    title: 'Analytics',
-    route: '/student/analytics',
+    title: 'Scorecard & Review',
+    route: '/sessions/summary',
     nav: 'analytics',
-    caption: 'See readiness, consistency and topic accuracy, compare against a company benchmark, and get the next best step.',
-    description: 'Animated recreation of the PairPrep analytics overview with fictional data. Overall readiness is 68 out of 100 with the status "Improving", alongside module scores for Coding, Assessments, Learning and Interviews, a consistency score of 74, a 12-day streak and an eight-week readiness trend. The strongest area is Arrays & Hashing and the focus area is Dynamic Programming, with topic accuracy bars. The cursor opens the company benchmark selector and picks "Product SDE benchmark"; target-versus-current bars appear and mark verified gaps in DP and Graphs, which are also highlighted in the topic list. The recommended next step updates to "Solve 3 medium DP problems", with the evidence behind it and an Open QuickPrep button. A footnote states that readiness is preparation guidance, not a hiring prediction.',
+    caption: 'Review Problem Solving, Code Quality, Communication and Edge Cases alongside topic accuracy.',
+    description: 'Animated recreation of a PairPrep session scorecard and topic readiness summary with fictional data. Scorecard ratings for Problem Solving, Code Quality, Communication and Edge Cases sit beside PairPrep 150 topic accuracy bars. Selecting the Blind 75 target highlights DP and Graphs to revisit and updates the recommended next step.',
     duration: 11200,
     create: function (root) {
       var id = 'dman' + (++uid);

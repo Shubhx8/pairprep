@@ -1,9 +1,7 @@
 /* ==========================================================================
-   Demo scene: Anvi AI — getting unstuck with a direction, not an answer.
-   Wrong Answer on a hidden test -> Ask Anvi -> hint streams in ->
-   student rewrites a few lines themselves -> Run passes -> Submit Accepted.
-   Everything is driven by tweens/sets on one paused timeline (no onUpdate
-   text writes), so seek(), restart() and reduced-motion end states render.
+   Demo scene: Custom Sample Testcases & Run Samples (T22a).
+   Wrong Answer on a test -> add custom Case 4 -> inspect diff ->
+   rewrite with hash map -> Run passes -> Submit Accepted.
    ========================================================================== */
 (function () {
   'use strict';
@@ -71,12 +69,12 @@
     '            seen[x] = i'
   ];
 
-  // Hint copy, word-tokenised so it can "stream" with property tweens.
-  var HINT = 'Starting j at i lets a number pair with itself — that\'s why hidden test 58 fails. ' +
-    'Comparing every pair is also [O(n²)] work. Could you look up the number you still need in [O(1)] time instead?';
+  // Case 4 trace note, word-tokenised so it streams cleanly with property tweens.
+  var HINT = 'Added custom Case 4 (nums = [3,3], target = 6). Nested loop returned [0,0] instead of [0,1]. ' +
+    'Replacing the [O(n²)] loop with a [O(1)] hash map fixes duplicate values.';
   function hintHTML() {
     var out = [];
-    HINT.replace(/\[([^\]]+)\]|(\S+)/g, function (_, mark, word) {
+    HINT.replace(/\[(O\([^)]+\))\]|(\S+)/g, function (_, mark, word) {
       if (mark) out.push('<span class="dm-anvi__w"><mark class="dm-anvi__mark">' + PP.esc(mark) + '</mark></span>');
       else out.push('<span class="dm-anvi__w">' + PP.esc(word) + '</span>');
       return '';
@@ -104,20 +102,20 @@
         '</div>' +
         '<span class="dm-anvi__run">' + ic('play') + 'Run</span>' +
         '<span class="dm-anvi__submit">' + ic('upload') + 'Submit</span>' +
-        '<span class="dm-anvi__ask"><span class="dm-anvi__ask-orb">' + ic('bulb') + '</span>Ask Anvi</span>' +
+        '<span class="dm-anvi__ask"><span class="dm-anvi__ask-orb">' + ic('code') + '</span>Add Case 4</span>' +
         '<span class="dm-anvi__lang">Python 3' + ic('chev') + '</span>' +
       '</div>' +
 
       /* ---------- problem pane ---------- */
       '<section class="dm-anvi__pane dm-anvi__prob">' +
-        '<div class="dm-anvi__tabs"><span class="is-on">Description</span><span>Editorial</span><span>Solution</span><span>Submissions</span></div>' +
+        '<div class="dm-anvi__tabs"><span class="is-on">Description</span><span>Samples</span><span>Testcases</span><span>Submissions</span></div>' +
         '<div class="dm-anvi__probbody">' +
-          '<div class="dm-h3 dm-anvi__title">1. Pair Sum to Target</div>' +
+          '<div class="dm-h3 dm-anvi__title">1. Two Sum</div>' +
           '<div class="dm-anvi__meta">' +
             '<span class="dm-anvi__diff">Easy</span>' +
-            '<span class="dm-anvi__pill">' + ic('tag') + 'Topics</span>' +
-            '<span class="dm-anvi__pill">' + ic('build') + 'Companies</span>' +
-            '<span class="dm-anvi__pill dm-anvi__pill--anvi">' + ic('bulb') + 'Anvi</span>' +
+            '<span class="dm-anvi__pill">' + ic('tag') + 'Arrays</span>' +
+            '<span class="dm-anvi__pill">' + ic('build') + 'PairPrep 150</span>' +
+            '<span class="dm-anvi__pill dm-anvi__pill--anvi">' + ic('code') + 'Case 4</span>' +
           '</div>' +
           '<div class="dm-anvi__desc">' +
             '<p>Given an integer array <code>nums</code> and a value <code>target</code>, find the two positions whose values add up to <code>target</code> and return their indices.</p>' +
@@ -132,29 +130,29 @@
           '</div>' +
         '</div>' +
 
-        /* Anvi panel */
+        /* Custom testcase panel */
         '<aside class="dm-anvi__panel" aria-hidden="true">' +
           '<header class="dm-anvi__ph">' +
-            '<span class="dm-anvi__orb">' + ic('bulb', 'dm-anvi__orb-ic') + '</span>' +
-            '<div class="dm-anvi__ph-txt"><b>Anvi</b><span>Hint</span>' +
-              '<small>Your AI coding guide for a focused next step</small></div>' +
+            '<span class="dm-anvi__orb">' + ic('code', 'dm-anvi__orb-ic') + '</span>' +
+            '<div class="dm-anvi__ph-txt"><b>Custom Case 4</b><span>Run Samples</span>' +
+              '<small>Single-container batch run for Python, C++20 and JS</small></div>' +
             '<span class="dm-anvi__px">' + ic('x') + '</span>' +
           '</header>' +
           '<dl class="dm-anvi__ctx">' +
-            '<div><dt>Looking at</dt><dd>Your submission &middot; Python 3</dd></div>' +
-            '<div><dt>Failed on</dt><dd><code>nums = [3,3], target = 6</code></dd></div>' +
+            '<div><dt>Runtime</dt><dd>C++20 / Python 3 / JS</dd></div>' +
+            '<div><dt>Input</dt><dd><code>nums = [3,3], target = 6</code></dd></div>' +
           '</dl>' +
           '<div class="dm-anvi__hintwrap">' +
-            '<div class="dm-anvi__think">Reading your submission…</div>' +
+            '<div class="dm-anvi__think">Running sample cases…</div>' +
             '<p class="dm-anvi__hint">' + hintHTML() + '</p>' +
           '</div>' +
           '<div class="dm-anvi__note">' + ic('info') +
-            '<div><b>A direction to try, not a full solution.</b><span>Write the fix in your own code — Anvi won’t write it for you.</span></div></div>' +
+            '<div><b>Expected outputs stay outside Docker.</b><span>PairPrep compares JSONL results on the host runner.</span></div></div>' +
           '<dl class="dm-anvi__ctx dm-anvi__rel">' +
-            '<div><dt>Concept</dt><dd>Hash map lookups &middot; O(1) average</dd></div>' +
-            '<div><dt>Revisit</dt><dd>Data Structures &middot; Ch. 1, Hashing</dd></div>' +
+            '<div><dt>Comparison</dt><dd>Unordered array &middot; exact</dd></div>' +
+            '<div><dt>Cases</dt><dd>Case 1, Case 2, Case 3, Case 4</dd></div>' +
           '</dl>' +
-          '<div class="dm-anvi__pfoot"><span class="dm-anvi__fresh">' + ic('refresh') + 'A fresh angle</span><span class="dm-anvi__pmeta">One focused approach</span></div>' +
+          '<div class="dm-anvi__pfoot"><span class="dm-anvi__fresh">' + ic('refresh') + 'Run again</span><span class="dm-anvi__pmeta">Batch JSONL</span></div>' +
         '</aside>' +
       '</section>' +
 
@@ -230,11 +228,11 @@
   }
 
   PP.demos.register('anvi', {
-    title: 'Anvi AI',
-    route: '/problems/pair-sum-to-target',
+    title: 'Custom Testcases',
+    route: '/r/kx7-m2q/testcases',
     nav: 'coding',
-    caption: 'Stuck on a hidden test? Ask Anvi for a direction to try — then write the fix yourself.',
-    description: 'Animated recreation of the PairPrep coding workspace. A Python solution to Pair Sum to Target is submitted and fails a hidden test case with Wrong Answer, 57 of 63 test cases passed. The student presses Ask Anvi; the Anvi panel slides in and points out that starting j at i lets a number pair with itself, notes that comparing every pair is O(n squared), and asks whether the student could look up the number they still need in constant time. A note says this is a direction, not the full solution. The student rewrites a few lines using a hash map, runs the sample cases (3 of 3 passed) and submits: Accepted, 63 of 63 test cases passed.',
+    caption: 'Add custom sample cases, run Python, C++20 or JS in one batch container, and inspect diffs.',
+    description: 'Animated recreation of PairPrep custom sample testcases. A solution fails Case 4 (nums = [3,3], target = 6), the custom Case 4 panel displays the batch runner diff, the code is rewritten with a hash map, and resubmission passes 63 of 63 tests.',
     duration: 13970,
     create: function (root) {
       root.innerHTML = markup();
@@ -318,7 +316,7 @@
       show(st.wa, 1.9);
       tl.to(con, { '--tone': 1, duration: 0.5 }, 1.9);
 
-      /* ---- 2. Ask Anvi ---- */
+      /* ---- 2. Open Custom Case 4 ---- */
       move(P.ask, 2.45, 0.7);
       click(3.15);
       press(q('.dm-anvi__ask'), 3.15);

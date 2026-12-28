@@ -10,7 +10,7 @@
      base3d: false,           // full 3D laptop: lid back + keyboard deck + floor, so the
                               // caller can animate --lid (-90deg closed → 0 open), --tilt,
                               // --lift and --boot (screen power-on overlay, 1 → 0)
-     label: 'PairPrep student dashboard'   // accessible name
+     label: 'PairPrep workspace live walkthrough'   // accessible name
    });
    dev.show('coding');  dev.play();  dev.pause();  dev.el;  dev.stage;  dev.current
 
@@ -36,8 +36,8 @@
   };
   var NAV = ['dashboard', 'learning', 'coding', 'assessments', 'interviews', 'analytics', 'resume', 'challenges'];
   var NAV_LABEL = {
-    dashboard: 'Dashboard', learning: 'Learning', coding: 'PrepCoding', assessments: 'Assessments',
-    interviews: 'Interviews', analytics: 'Analytics', resume: 'Resume', challenges: 'Challenges',
+    dashboard: 'Rooms', learning: 'Problems', coding: 'Editor', assessments: 'Judge',
+    interviews: 'Interview', analytics: 'Scorecard', resume: 'Custom', challenges: 'History',
   };
 
   function svg(path) {
@@ -77,7 +77,7 @@
               '</nav>' +
               '<div class="app__top">' +
                 '<span class="app__title" data-dev-title></span>' +
-                '<span class="app__search">' + svg('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>') + 'Search problems, topics, companies</span>' +
+                '<span class="app__search">' + svg('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>') + 'Search problems, topics, rooms</span>' +
                 '<span class="app__bell">' + svg('<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>') + '</span>' +
                 '<span class="app__me">AS</span>' +
               '</div>' +

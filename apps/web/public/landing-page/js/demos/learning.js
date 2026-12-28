@@ -1,4 +1,4 @@
-/* Demo scene: guided learning (route /student/learning).
+/* Demo scene: PairPrep 150 & Blind 75 problem hub (route /problems).
    Fictional demo data. Stage is 1128 x 680 logical px. */
 (function () {
   'use strict';
@@ -43,23 +43,23 @@
   var CURSOR = '<div class="dm-cursor"><span class="dm-cursor__ring"></span><svg class="dm-cursor__ptr" viewBox="0 0 24 24"><path d="M5 2.8v15.6l4.3-4.1 2.9 6.6 2.6-1.1-2.9-6.5h6z"/></svg></div>';
 
   var SUBJECTS = [
-    { n: 'Data Structures', t: 'Dr. K. Mehra', c: 4, tp: 26, p: 58, ic: 'tree', nx: 'Height & Diameter of a Tree' },
-    { n: 'Operating Systems', t: 'Prof. S. Iyer', c: 5, tp: 31, p: 44, ic: 'cpu', nx: 'Page Replacement Algorithms' },
-    { n: 'Database Management Systems', t: 'Dr. P. Nair', c: 5, tp: 28, p: 71, ic: 'db', nx: 'Transactions & ACID' },
-    { n: 'Computer Networks', t: 'Prof. A. Bose', c: 4, tp: 24, p: 22, ic: 'net', nx: 'Subnetting & CIDR' },
-    { n: 'Design & Analysis of Algorithms', t: 'Dr. R. Khanna', c: 6, tp: 35, p: 35, ic: 'algo', nx: 'Greedy vs Dynamic Programming' },
-    { n: 'Aptitude & Reasoning', t: 'Ms. T. Verma', c: 3, tp: 18, p: 80, ic: 'brain', nx: 'Time, Speed & Distance' },
+    { n: 'Arrays & Hashing', t: 'PairPrep 150', c: 4, tp: 22, p: 68, ic: 'algo', nx: 'Group Anagrams' },
+    { n: 'Two Pointers', t: 'Blind 75', c: 3, tp: 10, p: 60, ic: 'net', nx: 'Container With Most Water' },
+    { n: 'Trees', t: 'PairPrep 150', c: 5, tp: 18, p: 58, ic: 'tree', nx: 'Invert Binary Tree' },
+    { n: 'Graphs', t: 'Blind 75', c: 4, tp: 16, p: 38, ic: 'cpu', nx: 'Course Schedule' },
+    { n: 'Dynamic Programming', t: 'PairPrep 150', c: 5, tp: 24, p: 42, ic: 'db', nx: 'Coin Change' },
+    { n: 'Stack & Queue', t: 'Blind 75', c: 3, tp: 12, p: 75, ic: 'brain', nx: 'Valid Parentheses' },
   ];
   var TOPICS = [
-    { n: 'Binary Tree Traversals', imp: 5, d: 'Easy', done: true },
-    { n: 'Binary Search Trees', imp: 4, d: 'Medium', done: true },
-    { n: 'Height & Diameter of a Tree', imp: 4, d: 'Medium', done: false, target: true },
-    { n: 'Lowest Common Ancestor', imp: 3, d: 'Medium', done: false },
-    { n: 'Segment Trees', imp: 2, d: 'Hard', done: false },
+    { n: 'Invert Binary Tree', imp: 5, d: 'Easy', done: true },
+    { n: 'Balanced Binary Tree', imp: 4, d: 'Easy', done: true },
+    { n: 'Diameter of Binary Tree', imp: 4, d: 'Easy', done: false, target: true },
+    { n: 'Lowest Common Ancestor', imp: 4, d: 'Medium', done: false },
+    { n: 'Binary Tree Max Path Sum', imp: 3, d: 'Hard', done: false },
   ];
   var CHAPTERS = [
-    { n: 'Arrays & Strings', imp: 5, t: 8, d: 8 },
-    { n: 'Linked Lists', imp: 4, t: 6, d: 5 },
+    { n: 'Arrays & Hashing', imp: 5, t: 9, d: 9 },
+    { n: 'Two Pointers', imp: 4, t: 5, d: 4 },
     { n: 'Trees', imp: 5, t: 5, d: 2, open: true },
     { n: 'Graphs', imp: 4, t: 7, d: 0 },
   ];
@@ -68,12 +68,12 @@
     var B = 'dm-learning__';
     var tiles = SUBJECTS.map(function (s, i) {
       return '<div class="' + B + 'tile' + (i === 0 ? ' ' + B + 'tile--ds' : '') + '">' +
-        '<div class="' + B + 'tile-top"><span class="' + B + 'tile-ic">' + ic(s.ic) + '</span><span class="' + B + 'chip">' + s.tp + ' Topics</span></div>' +
+        '<div class="' + B + 'tile-top"><span class="' + B + 'tile-ic">' + ic(s.ic) + '</span><span class="' + B + 'chip">' + s.tp + ' Problems</span></div>' +
         '<b class="' + B + 'tile-n">' + PP.esc(s.n) + '</b>' +
-        '<span class="' + B + 'tile-t"><i>' + s.t.split(' ').pop().charAt(0) + '</i>Instructor: ' + s.t + '</span>' +
+        '<span class="' + B + 'tile-t"><i>P</i>Track: ' + s.t + '</span>' +
         '<span class="' + B + 'tile-nx"><small>Up next</small>' + PP.esc(s.nx) + '</span>' +
         '<div class="' + B + 'tile-p"><div class="' + B + 'track"><i style="width:' + s.p + '%"></i></div><span>' + s.p + '%</span></div>' +
-        '<div class="' + B + 'tile-f"><span>' + ic('play') + s.c * 4 + '</span><span>' + ic('notes') + s.c * 3 + '</span><span>' + ic('help') + s.tp + '</span><em>' + s.c + ' chapters</em></div>' +
+        '<div class="' + B + 'tile-f"><span>' + ic('play') + s.c * 4 + '</span><span>' + ic('notes') + s.c * 3 + '</span><span>' + ic('help') + s.tp + '</span><em>50+ tests</em></div>' +
       '</div>';
     }).join('');
     var rows = TOPICS.map(function (t) {
@@ -92,13 +92,13 @@
 
     var chapters = CHAPTERS.map(function (c, i) {
       var full = c.d === c.t;
-      var body = c.open ? '<div class="' + B + 'body"><div class="' + B + 'thead"><span>Status</span><span>Topic</span><span>Importance</span><span>Difficulty</span><span>Video</span><span>Notes</span><span>Questions</span></div>' + rows + '</div>' : '';
+      var body = c.open ? '<div class="' + B + 'body"><div class="' + B + 'thead"><span>Status</span><span>Problem</span><span>Frequency</span><span>Difficulty</span><span>Run</span><span>Stub</span><span>Action</span></div>' + rows + '</div>' : '';
       return '<div class="' + B + 'ch' + (c.open ? ' ' + B + 'ch--open' : '') + '">' +
         '<div class="' + B + 'ch-h">' +
           ic('chev', B + 'chev') +
-          '<b>Chapter ' + (i + 1) + ': ' + c.n + '</b>' +
+          '<b>' + c.n + '</b>' +
           stars(c.imp) +
-          '<span class="' + B + 'chip">' + c.t + ' Topics</span>' +
+          '<span class="' + B + 'chip">' + c.t + ' Problems</span>' +
           '<span class="' + B + 'mini' + (full ? ' is-full' : '') + '">' +
             '<svg viewBox="0 0 24 24" aria-hidden="true"><circle class="' + B + 'mini-t" cx="12" cy="12" r="9"/><circle class="' + B + 'mini-f" cx="12" cy="12" r="9" stroke-dashoffset="' + (C_MINI * (1 - c.d / c.t)).toFixed(2) + '"/></svg>' +
             (c.open
@@ -127,47 +127,47 @@
       /* ---------- view 1: subjects ---------- */
       '<div class="' + B + 'list">' +
         '<header class="' + B + 'lhead">' +
-          '<div><span class="' + B + 'kicker">Learning Modules</span><div class="dm-h3">Your subjects this semester</div><p>Faculty-curated videos, notes and practice questions, topic by topic.</p></div>' +
-          '<div class="' + B + 'semsum"><b>5 of 6</b><span>subjects in progress</span></div>' +
+          '<div><span class="' + B + 'kicker">Problem Hub</span><div class="dm-h3">PairPrep 150 &amp; Blind 75</div><p>Curated interview tracks with starter stubs, sample cases and 50+ hidden tests.</p></div>' +
+          '<div class="' + B + 'semsum"><b>73 / 150</b><span>problems solved</span></div>' +
         '</header>' +
-        '<div class="' + B + 'sems"><i class="' + B + 'sem-pill"></i><span>Semester 5</span><span>Semester 6</span><span class="is-on">Semester 7</span><span>Semester 8</span></div>' +
+        '<div class="' + B + 'sems"><i class="' + B + 'sem-pill"></i><span>All Problems</span><span>Blind 75</span><span class="is-on">PairPrep 150</span><span>Custom</span></div>' +
         '<div class="' + B + 'tiles">' + tiles + '</div>' +
       '</div>' +
 
-      /* ---------- view 2: subject detail ---------- */
+      /* ---------- view 2: track detail ---------- */
       '<div class="' + B + 'detail">' +
         '<header class="' + B + 'dhead">' +
-          '<span class="' + B + 'back">' + ic('back') + 'My Subjects</span>' +
+          '<span class="' + B + 'back">' + ic('back') + 'All Tracks</span>' +
           '<span class="' + B + 'tile-ic ' + B + 'tone-brand">' + ic('tree') + '</span>' +
-          '<div class="' + B + 'dtitle"><div class="dm-h3">Data Structures</div><span>Instructor: Dr. K. Mehra &middot; Semester 7 &middot; 4 chapters</span></div>' +
+          '<div class="' + B + 'dtitle"><div class="dm-h3">Trees &amp; Traversals</div><span>PairPrep 150 &middot; Blind 75 &middot; 58 tests per problem</span></div>' +
           '<div class="' + B + 'overall">' +
             '<span class="' + B + 'big"><svg viewBox="0 0 60 60" aria-hidden="true"><circle class="' + B + 'big-t" cx="30" cy="30" r="24"/><circle class="' + B + 'big-f" cx="30" cy="30" r="24" stroke-dasharray="' + C_BIG.toFixed(2) + '" stroke-dashoffset="' + (C_BIG * 0.42).toFixed(2) + '"/></svg><b><em class="' + B + 'pct">58</em>%</b></span>' +
-            '<span class="' + B + 'overall-t"><b>Course completion</b><small><em class="' + B + 'done-n">15</em> of 26 topics complete</small></span>' +
+            '<span class="' + B + 'overall-t"><b>Track completion</b><small><em class="' + B + 'done-n">15</em> of 26 problems solved</small></span>' +
           '</div>' +
         '</header>' +
         '<div class="' + B + 'dbody">' +
           '<div class="' + B + 'chapters">' + chapters + '</div>' +
           '<aside class="' + B + 'side">' +
             '<div class="' + B + 'player">' +
-              '<div class="' + B + 'player-h"><b>Video Lesson</b><span>Chapter 3 &middot; Trees</span></div>' +
+              '<div class="' + B + 'player-h"><b>Starter Preview</b><span>Trees &middot; 58 tests</span></div>' +
               '<div class="' + B + 'screen">' +
                 svgTree +
-                '<div class="' + B + 'screen-title"><small>Lesson 3 of 5</small><b>Height &amp; Diameter of a Tree</b></div>' +
+                '<div class="' + B + 'screen-title"><small>Problem 3 of 5</small><b>Diameter of Binary Tree</b></div>' +
                 '<span class="' + B + 'bigplay">' + ic('play') + '</span>' +
-                '<span class="' + B + 'lesson-done">' + ic('check') + 'Lesson watched</span>' +
-                '<div class="' + B + 'empty"><span>' + ic('play') + '</span><b>Pick a topic video to start</b><small>Your watch progress is saved automatically.</small></div>' +
+                '<span class="' + B + 'lesson-done">' + ic('check') + '58/58 passed</span>' +
+                '<div class="' + B + 'empty"><span>' + ic('play') + '</span><b>Pick a problem to preview</b><small>Starter stubs ready in Python, C++20 and JS.</small></div>' +
                 '<div class="' + B + 'scrub"><i class="' + B + 'scrub-f"></i></div>' +
               '</div>' +
               '<div class="' + B + 'ctrls">' +
                 '<span class="' + B + 'pp"><span class="' + B + 'pp-a">' + ic('play') + '</span><span class="' + B + 'pp-b">' + ic('pause') + '</span></span>' +
                 ic('vol') +
-                '<span class="' + B + 'watched">Watched <em class="' + B + 'wn">0</em>%</span>' +
-                '<span class="' + B + 'speed">1x</span>' + ic('full') +
+                '<span class="' + B + 'watched">Tests <em class="' + B + 'wn">0</em>%</span>' +
+                '<span class="' + B + 'speed">Py3</span>' + ic('full') +
               '</div>' +
             '</div>' +
-            '<div class="' + B + 'res-card"><span class="' + B + 'res-ic">' + ic('notes') + '</span><span class="' + B + 'res-t"><b>Study Notes</b><small>Trees &middot; height and diameter (PDF)</small></span><span class="' + B + 'link">View Notes</span></div>' +
-            '<div class="' + B + 'res-card"><span class="' + B + 'res-ic">' + ic('help') + '</span><span class="' + B + 'res-t"><b>Practice Questions</b><small>3 linked problems &middot; 1 Easy, 2 Medium</small></span><span class="' + B + 'link">View Questions</span></div>' +
-            '<div class="' + B + 'res-card"><span class="' + B + 'res-ic ' + B + 'res-ic--brand">' + ic('play') + '</span><span class="' + B + 'res-t"><b>Up next: Lowest Common Ancestor</b><small>Video lesson &middot; 11 min &middot; Medium</small></span><span class="' + B + 'link">Start</span></div>' +
+            '<div class="' + B + 'res-card"><span class="' + B + 'res-ic">' + ic('notes') + '</span><span class="' + B + 'res-t"><b>Starter Stubs</b><small>Python 3 &middot; C++20 &middot; JavaScript</small></span><span class="' + B + 'link">Preview</span></div>' +
+            '<div class="' + B + 'res-card"><span class="' + B + 'res-ic">' + ic('help') + '</span><span class="' + B + 'res-t"><b>Hidden Test Suite</b><small>58 deterministic edge-case tests</small></span><span class="' + B + 'link">Start Room</span></div>' +
+            '<div class="' + B + 'res-card"><span class="' + B + 'res-ic ' + B + 'res-ic--brand">' + ic('play') + '</span><span class="' + B + 'res-t"><b>Up next: Lowest Common Ancestor</b><small>Blind 75 &middot; 59 tests &middot; Medium</small></span><span class="' + B + 'link">Open</span></div>' +
           '</aside>' +
         '</div>' +
       '</div>' +
@@ -175,11 +175,11 @@
   }
 
   PP.demos.register('learning', {
-    title: 'Guided Learning',
-    route: '/student/learning',
+    title: 'Problem Hub',
+    route: '/problems',
     nav: 'learning',
-    caption: 'Semester-wise subjects, video lessons and topic progress in one place.',
-    description: 'Animated walkthrough of PairPrep guided learning with demo data. The Semester 7 subjects appear as tiles with progress. The cursor opens Data Structures, expands Chapter 3: Trees to show topics with importance stars, difficulty, video, notes and practice links, and plays the video lesson on height and diameter of a tree. After the lesson, the topic is marked complete: the chapter moves to three of five topics and course completion rises from 58 to 62 percent.',
+    caption: 'Browse PairPrep 150 and Blind 75 by topic, preview starter stubs, and open a room.',
+    description: 'Animated walkthrough of the PairPrep 150 and Blind 75 problem hub. Browse topic cards, expand the Trees accordion, preview Diameter of Binary Tree with its 58-test suite and starter stubs in Python, C++20 and JS, and mark it solved.',
     duration: 11600,
     create: function (root) {
       root.innerHTML = html();

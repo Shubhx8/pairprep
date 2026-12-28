@@ -16,7 +16,7 @@
         autoplay: true,
         loop: true,
         base3d: true,
-        label: 'PairPrep student dashboard live walkthrough',
+        label: 'PairPrep workspace live walkthrough',
       });
     }
     if (dev) dashboardTour(hero, dev);

@@ -1,7 +1,7 @@
 /* ========================================================================
-   Demo scene: the current student-side ANVI interview room.
-   A complete first frame is rendered before motion begins. The timeline only
-   changes call state, captions and the docked question/transcript panel.
+   Demo scene: Hidden test batch judge & INT-5 role isolation.
+   Compares Candidate View (pass count + verdict only) against Interviewer
+   View (per-test input, expected & actual output) inside the exact layout.
    ======================================================================== */
 (function () {
   'use strict';
@@ -33,7 +33,7 @@
     return '<span class="anvi-demo__mark" aria-hidden="true">' +
       '<span class="anvi-demo__mark-ring anvi-demo__mark-ring--a"></span>' +
       '<span class="anvi-demo__mark-ring anvi-demo__mark-ring--b"></span>' +
-      '<span class="anvi-demo__mark-core">A</span>' +
+      '<span class="anvi-demo__mark-core">P</span>' +
     '</span>';
   }
 
@@ -41,11 +41,11 @@
     return '' +
       '<div class="anvi-demo__backdrop" aria-hidden="true"><i></i><i></i><i></i></div>' +
       '<header class="anvi-demo__header">' +
-        '<div class="anvi-demo__brand">' + anviMark() + '<span><b>AI Mock Interview</b><small>Backend Developer · Product round</small></span></div>' +
+        '<div class="anvi-demo__brand">' + anviMark() + '<span><b>Hidden Test Batch Judge</b><small>Two Sum &middot; INT-5 role isolation</small></span></div>' +
         '<div class="anvi-demo__session">' +
           '<span class="anvi-demo__live"><i></i>Live</span>' +
           '<span class="anvi-demo__timer">' + icon('clock') + '<b data-anvi-time>08:42</b></span>' +
-          '<span class="anvi-demo__end">' + icon('phone') + 'End interview</span>' +
+          '<span class="anvi-demo__end">' + icon('shield') + 'End round</span>' +
         '</div>' +
       '</header>' +
       '<div class="anvi-demo__room">' +
@@ -53,71 +53,71 @@
           '<div class="anvi-demo__tiles">' +
             '<section class="anvi-demo__tile anvi-demo__tile--anvi" data-anvi-tile>' +
               '<div class="anvi-demo__aurora" aria-hidden="true"></div>' +
-              '<div class="anvi-demo__orb" aria-hidden="true"><span class="anvi-demo__orbit anvi-demo__orbit--one"></span><span class="anvi-demo__orbit anvi-demo__orbit--two"></span><span class="anvi-demo__orb-core">' + icon('sparkle') + '</span></div>' +
-              '<div class="anvi-demo__plate"><span class="anvi-demo__levels" data-anvi-levels>' + wave(3, 'anvi-demo__level') + '</span><b>ANVI</b><span>· AI Interviewer</span></div>' +
-              '<span class="anvi-demo__phase anvi-demo__phase--speaking"><i></i>Speaking</span>' +
-              '<span class="anvi-demo__phase anvi-demo__phase--thinking"><i></i>Thinking</span>' +
+              '<div class="anvi-demo__orb" aria-hidden="true"><span class="anvi-demo__orbit anvi-demo__orbit--one"></span><span class="anvi-demo__orbit anvi-demo__orbit--two"></span><span class="anvi-demo__orb-core">' + icon('shield') + '</span></div>' +
+              '<div class="anvi-demo__plate"><span class="anvi-demo__levels" data-anvi-levels>' + wave(3, 'anvi-demo__level') + '</span><b>Candidate</b><span>&middot; 57/60 passed</span></div>' +
+              '<span class="anvi-demo__phase anvi-demo__phase--speaking"><i></i>Isolated</span>' +
+              '<span class="anvi-demo__phase anvi-demo__phase--thinking"><i></i>Judging</span>' +
             '</section>' +
             '<section class="anvi-demo__tile anvi-demo__tile--you" data-you-tile>' +
               '<div class="anvi-demo__you-avatar"><span>AS</span><i></i></div>' +
               '<div class="anvi-demo__you-wave">' + wave(19, 'anvi-demo__you-bar') + '</div>' +
-              '<div class="anvi-demo__plate">' + icon('mic') + '<b>Aarav (You)</b><span>· Mic on</span></div>' +
-              '<span class="anvi-demo__phase anvi-demo__phase--listening"><i></i>Answering</span>' +
+              '<div class="anvi-demo__plate">' + icon('panel') + '<b>Interviewer</b><span>&middot; Full diff</span></div>' +
+              '<span class="anvi-demo__phase anvi-demo__phase--listening"><i></i>Inspecting</span>' +
             '</section>' +
           '</div>' +
-          '<section class="anvi-demo__captions" aria-label="Live captions">' +
-            '<div class="anvi-demo__caption-head"><span>' + icon('captions') + 'Live captions</span><em>English (India)</em></div>' +
+          '<section class="anvi-demo__captions" aria-label="Role isolation summary">' +
+            '<div class="anvi-demo__caption-head"><span>' + icon('shield') + 'Batch judge output</span><em>Single container</em></div>' +
             '<div class="anvi-demo__caption-lines">' +
-              '<p class="anvi-demo__caption anvi-demo__caption--question">Tell me about a performance bottleneck you found, and how you improved it.</p>' +
-              '<p class="anvi-demo__caption anvi-demo__caption--answer">I traced the slow queries, added the right database index, and cached our busiest event requests.</p>' +
-              '<p class="anvi-demo__caption anvi-demo__caption--follow">Good. How did you measure the impact of that change?</p>' +
+              '<p class="anvi-demo__caption anvi-demo__caption--question">Candidate receives: Wrong Answer &middot; 57 / 60 tests passed. Hidden inputs are redacted server-side.</p>' +
+              '<p class="anvi-demo__caption anvi-demo__caption--answer">Interviewer receives: Test #58 &mdash; nums = [3,3], target = 6 &middot; Expected [0,1], Actual [0,0].</p>' +
+              '<p class="anvi-demo__caption anvi-demo__caption--follow">Resubmitted in Python 3 &mdash; 60 / 60 tests passed. Verdict: Accepted (48 ms).</p>' +
             '</div>' +
           '</section>' +
           '<footer class="anvi-demo__footer">' +
-            '<span class="anvi-demo__status anvi-demo__status--speak"><i></i>ANVI is speaking</span>' +
-            '<span class="anvi-demo__status anvi-demo__status--listen"><i></i>ANVI is listening</span>' +
-            '<span class="anvi-demo__status anvi-demo__status--think"><i></i>Preparing a follow-up</span>' +
+            '<span class="anvi-demo__status anvi-demo__status--speak"><i></i>Hidden inputs redacted</span>' +
+            '<span class="anvi-demo__status anvi-demo__status--listen"><i></i>Interviewer sees full diff</span>' +
+            '<span class="anvi-demo__status anvi-demo__status--think"><i></i>Re-running batch judge</span>' +
             '<div class="anvi-demo__controls" role="presentation">' +
-              '<span class="anvi-demo__control">' + icon('mic') + '<small>M</small></span>' +
-              '<span class="anvi-demo__control anvi-demo__control--active">' + icon('captions') + '<small>C</small></span>' +
+              '<span class="anvi-demo__control">' + icon('shield') + '<small>INT</small></span>' +
+              '<span class="anvi-demo__control anvi-demo__control--active">' + icon('captions') + '<small>D</small></span>' +
               '<span class="anvi-demo__control anvi-demo__control--active">' + icon('panel') + '</span>' +
               '<i class="anvi-demo__divider"></i><span class="anvi-demo__hangup">' + icon('phone') + 'End</span>' +
             '</div>' +
           '</footer>' +
         '</main>' +
-        '<aside class="anvi-demo__side" aria-label="Interview panel">' +
-          '<div class="anvi-demo__tabs"><span class="is-active" data-anvi-qtab>Question</span><span data-anvi-ttab>Transcript<i>5</i></span></div>' +
+        '<aside class="anvi-demo__side" aria-label="Problem and submissions">' +
+          '<div class="anvi-demo__tabs"><span class="is-active" data-anvi-qtab>Statement</span><span data-anvi-ttab>Submissions<i>5</i></span></div>' +
           '<div class="anvi-demo__panels">' +
             '<section class="anvi-demo__panel anvi-demo__panel--question" data-anvi-question>' +
-              '<div class="anvi-demo__eyebrow"><span>Current conversation</span><em class="anvi-demo__follow-chip">Follow-up</em></div>' +
-              '<div class="anvi-demo__questions"><p class="anvi-demo__question anvi-demo__question--first">Tell me about a performance bottleneck you found, and how you improved it.</p><p class="anvi-demo__question anvi-demo__question--follow">How did you measure the impact of that change?</p></div>' +
-              '<div class="anvi-demo__tips"><h3>Voice tips</h3>' +
-                '<div><span>' + icon('pause') + '</span><p><b>Pause for 2 seconds</b><small>ANVI takes a pause as the end of your answer.</small></p></div>' +
-                '<div><span>' + icon('repeat') + '</span><p><b>Say “repeat”</b><small>Hear the current question again.</small></p></div>' +
-                '<div><span>' + icon('mic') + '</span><p><b>Just speak naturally</b><small>There is nothing to click while answering.</small></p></div>' +
+              '<div class="anvi-demo__eyebrow"><span>Two Sum &middot; Easy</span><em class="anvi-demo__follow-chip">60 tests</em></div>' +
+              '<div class="anvi-demo__questions"><p class="anvi-demo__question anvi-demo__question--first">Return indices of the two numbers that add up to target. Exactly one valid pair exists.</p><p class="anvi-demo__question anvi-demo__question--follow">Hidden test #58 checks duplicate values: nums = [3,3], target = 6.</p></div>' +
+              '<div class="anvi-demo__tips"><h3>Isolation rules</h3>' +
+                '<div><span>' + icon('shield') + '</span><p><b>Expected never enters Docker</b><small>Comparisons run in the runner host process.</small></p></div>' +
+                '<div><span>' + icon('repeat') + '</span><p><b>Role-scoped payloads</b><small>Candidates see pass counts and verdict only.</small></p></div>' +
+                '<div><span>' + icon('clock') + '</span><p><b>One container per run</b><small>60 tests complete in a single batch pass.</small></p></div>' +
               '</div>' +
             '</section>' +
             '<section class="anvi-demo__panel anvi-demo__panel--transcript" data-anvi-transcript>' +
-              '<div class="anvi-demo__transcript-head"><span>Conversation</span><em>Auto-saved</em></div><ol>' +
-                '<li class="is-anvi">' + anviMark() + '<p><b>ANVI</b><span>Which project best demonstrates your backend engineering skills?</span></p></li>' +
-                '<li class="is-you"><span class="anvi-demo__mini-you">AS</span><p><b>You</b><span>Campus Pulse, an event platform I built with Node.js and PostgreSQL.</span></p></li>' +
-                '<li class="is-anvi">' + anviMark() + '<p><b>ANVI</b><span>Tell me about a performance bottleneck you found, and how you improved it.</span></p></li>' +
-                '<li class="is-you anvi-demo__new-line" data-anvi-answer-line><span class="anvi-demo__mini-you">AS</span><p><b>You</b><span>I traced the slow queries, added the right database index, and cached our busiest event requests.</span></p></li>' +
-                '<li class="is-anvi anvi-demo__new-line" data-anvi-follow-line>' + anviMark() + '<p><b>ANVI</b><span>Good. How did you measure the impact of that change?</span></p></li>' +
+              '<div class="anvi-demo__transcript-head"><span>Hidden test log</span><em>Interviewer only</em></div><ol>' +
+                '<li class="is-anvi">' + anviMark() + '<p><b>Test #01</b><span>[2,7,11,15], 9 &rarr; [0,1] (Accepted)</span></p></li>' +
+                '<li class="is-you"><span class="anvi-demo__mini-you">AS</span><p><b>Test #14</b><span>[-1,-2,-3,-4], -6 &rarr; [1,3] (Accepted)</span></p></li>' +
+                '<li class="is-anvi">' + anviMark() + '<p><b>Test #58</b><span>[3,3], 6 &rarr; Expected [0,1], Got [0,0]</span></p></li>' +
+                '<li class="is-you anvi-demo__new-line" data-anvi-answer-line><span class="anvi-demo__mini-you">AS</span><p><b>Candidate</b><span>Receives Wrong Answer &middot; 57/60 passed only.</span></p></li>' +
+                '<li class="is-anvi anvi-demo__new-line" data-anvi-follow-line>' + anviMark() + '<p><b>Run #2</b><span>Hash map fix &middot; 60/60 Accepted (48 ms).</span></p></li>' +
               '</ol>' +
             '</section>' +
           '</div>' +
-          '<div class="anvi-demo__privacy">' + icon('shield') + '<span><b>Private practice session</b>Your transcript is saved; call audio is not.</span></div>' +
+          '<div class="anvi-demo__privacy">' + icon('shield') + '<span><b>Hidden inputs protected</b>Zero hidden test data is sent to guest candidates.</span></div>' +
         '</aside>' +
       '</div>';
   }
 
   PP.demos.register('interview', {
-    title: 'AI Mock Interview',
-    route: '/student/ai-interviews/room/sde-intern-practice',
+    title: 'Hidden Tests (INT-5)',
+    route: '/r/kx7-m2q/submissions',
     nav: 'interviews',
-    caption: 'Speak naturally with ANVI, follow the live question, and review the conversation as it is transcribed.',
-    description: 'A live student-side ANVI mock interview with an AI interviewer, student call tile, live captions, session timer, question guidance and a real-time transcript. ANVI listens to the student answer and asks a contextual follow-up.',
+    caption: 'Candidates see pass counts and verdict only; interviewers inspect every hidden test result.',
+    description: 'Animated walkthrough of PairPrep INT-5 hidden test judging. Compares the Candidate View (pass count and verdict only, hidden inputs redacted server-side) with the Interviewer View (full input, expected and actual output per test) inside a single isolated batch container.',
     duration: 12400,
     create: function (root) {
       root.innerHTML = markup();

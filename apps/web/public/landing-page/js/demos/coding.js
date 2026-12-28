@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Demo scene: PrepCoding — problem library → workspace → Run → Submit → Accepted
+   Demo scene: PairPrep problem hub → workspace → Run → Submit → Accepted
    Stage: 1128 x 680 logical px. All state changes are render-based GSAP tweens
    (no callbacks), so seek(), restart() and reverse all land on exact frames.
    ========================================================================== */
@@ -25,7 +25,7 @@
     dice: '<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><circle cx="8.5" cy="8.5" r="1.1" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.1" fill="currentColor"/><circle cx="12" cy="12" r="1.1" fill="currentColor"/>',
     play: '<path d="M7 5v14l11-7z" fill="currentColor"/>',
     upload: '<path d="M12 16V5M7 10l5-5 5 5"/><path d="M5 19h14"/>',
-    // Anvi gives a hint, so a plain line lightbulb (no AI sparkle).
+    // Hint icon (plain line lightbulb).
     bulb: '<path d="M9 18h6M10 21.5h4"/><path d="M12 2.5a6.5 6.5 0 0 0-3.8 11.8c.5.4.8 1 .8 1.7V16h6v-.1c0-.7.3-1.3.8-1.7A6.5 6.5 0 0 0 12 2.5z"/>',
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     star: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.5 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
@@ -38,15 +38,15 @@
 
   /* ---------- fictional library data ---------- */
   var ROWS = [
-    { n: 1, t: 'Pair Sum to Target', tags: ['Array', 'Hash Table'], acc: 52.4, d: 'Easy', s: 'none', hit: true },
-    { n: 14, t: 'Longest Unique-Character Window', tags: ['String', 'Sliding Window'], acc: 34.1, d: 'Medium', s: 'solved' },
-    { n: 27, t: 'Widest Container Between Walls', tags: ['Two Pointers', 'Greedy'], acc: 55.0, d: 'Medium', s: 'attempted' },
-    { n: 39, t: 'Rainwater Between Bars', tags: ['Stack', 'Two Pointers'], acc: 61.8, d: 'Hard', s: 'none' },
-    { n: 52, t: 'Pair Sum in a Sorted Array', tags: ['Two Pointers', 'Binary Search'], acc: 60.2, d: 'Medium', s: 'solved', hit: true },
-    { n: 68, t: 'Islands in a Grid', tags: ['Graph', 'BFS'], acc: 58.7, d: 'Medium', s: 'solved' },
-    { n: 85, t: 'Fewest Coins for an Amount', tags: ['Dynamic Programming'], acc: 43.9, d: 'Medium', s: 'attempted' },
-    { n: 103, t: 'Pair Sum in a BST', tags: ['Tree', 'Hash Table'], acc: 61.0, d: 'Easy', s: 'none', hit: true },
-    { n: 117, t: 'Smallest Covering Window', tags: ['String', 'Sliding Window'], acc: 42.6, d: 'Hard', s: 'none' }
+    { n: 1, t: 'Two Sum', tags: ['Arrays', 'Hash Map'], acc: 55, d: 'Easy', s: 'none', hit: true },
+    { n: 14, t: 'Longest Substring Without Repeating', tags: ['String', 'Sliding Window'], acc: 58, d: 'Medium', s: 'solved' },
+    { n: 27, t: 'Container With Most Water', tags: ['Two Pointers', 'Greedy'], acc: 60, d: 'Medium', s: 'attempted' },
+    { n: 39, t: 'Trapping Rain Water', tags: ['Stack', 'Two Pointers'], acc: 60, d: 'Hard', s: 'none' },
+    { n: 52, t: 'Two Sum II - Input Array Is Sorted', tags: ['Two Pointers', 'Binary Search'], acc: 60, d: 'Medium', s: 'solved', hit: true },
+    { n: 68, t: 'Number of Islands', tags: ['Graphs', 'BFS'], acc: 59, d: 'Medium', s: 'solved' },
+    { n: 85, t: 'Coin Change', tags: ['DP', 'Arrays'], acc: 59, d: 'Medium', s: 'attempted' },
+    { n: 103, t: 'Two Sum in a BST', tags: ['Trees', 'Hash Map'], acc: 58, d: 'Easy', s: 'none', hit: true },
+    { n: 117, t: 'Minimum Window Substring', tags: ['String', 'Sliding Window'], acc: 58, d: 'Hard', s: 'none' }
   ];
 
   /* ---------- code (Python 3) ---------- */
@@ -107,7 +107,7 @@
   }
   function titleHTML(r) {
     var t = PP.esc(r.t);
-    if (r.hit) t = t.replace('Pair Sum', '<mark class="' + C + 'mark">Pair Sum</mark>');
+    if (r.hit) t = t.replace('Two Sum', '<mark class="' + C + 'mark">Two Sum</mark>');
     return '<span class="' + C + 'num">' + r.n + '.</span> ' + t;
   }
 
@@ -117,7 +117,7 @@
         '<div class="' + C + 'c ' + C + 'c--st">' + statusIcon(r.s) + '</div>' +
         '<div class="' + C + 'c ' + C + 'c--title">' + titleHTML(r) + '</div>' +
         '<div class="' + C + 'c ' + C + 'c--tags">' + r.tags.map(function (t) { return '<span class="' + C + 'tag">' + t + '</span>'; }).join('') + '</div>' +
-        '<div class="' + C + 'c ' + C + 'c--acc"><span>' + r.acc.toFixed(1) + '%</span><span class="' + C + 'accbar"><b style="width:' + r.acc + '%"></b></span></div>' +
+        '<div class="' + C + 'c ' + C + 'c--acc"><span>' + r.acc + ' tests</span><span class="' + C + 'accbar"><b style="width:' + Math.min(100, Math.round(r.acc / 62 * 100)) + '%"></b></span></div>' +
         '<div class="' + C + 'c ' + C + 'c--diff"><span class="' + C + 'diff ' + C + 'diff--' + diffClass(r.d) + '">' + r.d + '</span></div>' +
         '<div class="' + C + 'c ' + C + 'c--fav">' + ic(I.star) + '</div>' +
         '</div>';
@@ -127,38 +127,38 @@
       '<section class="' + C + 'lib">' +
         '<header class="' + C + 'libhead">' +
           '<div>' +
-            '<p class="' + C + 'kicker">PrepCoding · Library</p>' +
-            '<div class="dm-h3 ' + C + 'h">Questions <span class="' + C + 'count">4,000+</span></div>' +
+            '<p class="' + C + 'kicker">PairPrep · Problem Bank</p>' +
+            '<div class="dm-h3 ' + C + 'h">PairPrep <span class="' + C + 'count">150</span></div>' +
           '</div>' +
           '<div class="' + C + 'headright">' +
             '<div class="' + C + 'progress">' +
-              '<span class="' + C + 'ring"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="14" class="' + C + 'ringbg"/><circle cx="18" cy="18" r="14" class="' + C + 'ringfg" pathLength="100"/></svg><b>152</b></span>' +
+              '<span class="' + C + 'ring"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="14" class="' + C + 'ringbg"/><circle cx="18" cy="18" r="14" class="' + C + 'ringfg" pathLength="100"/></svg><b>73</b></span>' +
               '<div class="' + C + 'progtext"><span>Solved</span>' +
-                '<span class="' + C + 'emh"><i class="' + C + 'dot ' + C + 'dot--easy"></i>86<i class="' + C + 'dot ' + C + 'dot--med"></i>54<i class="' + C + 'dot ' + C + 'dot--hard"></i>12</span>' +
+                '<span class="' + C + 'emh"><i class="' + C + 'dot ' + C + 'dot--easy"></i>21<i class="' + C + 'dot ' + C + 'dot--med"></i>43<i class="' + C + 'dot ' + C + 'dot--hard"></i>9</span>' +
               '</div>' +
             '</div>' +
-            '<span class="' + C + 'surprise">' + ic(I.dice) + 'Surprise me</span>' +
+            '<span class="' + C + 'surprise">' + ic(I.dice) + 'Pick random</span>' +
           '</div>' +
         '</header>' +
         '<div class="' + C + 'toolbar">' +
-          '<div class="' + C + 'search">' + ic(I.search) + '<span class="' + C + 'ph">Search questions</span><span class="' + C + 'q"></span><b class="' + C + 'caret ' + C + 'caret--search"></b></div>' +
+          '<div class="' + C + 'search">' + ic(I.search) + '<span class="' + C + 'ph">Search problems</span><span class="' + C + 'q"></span><b class="' + C + 'caret ' + C + 'caret--search"></b></div>' +
           '<span class="' + C + 'fchip">Topic' + ic(I.chev) + '</span>' +
-          '<span class="' + C + 'fchip">Company' + ic(I.chev) + '</span>' +
+          '<span class="' + C + 'fchip">Track' + ic(I.chev) + '</span>' +
           '<span class="' + C + 'fchip ' + C + 'fchip--diff"><i class="' + C + 'dot ' + C + 'dot--easy"></i><i class="' + C + 'dot ' + C + 'dot--med"></i><i class="' + C + 'dot ' + C + 'dot--hard"></i>Difficulty' + ic(I.chev) + '</span>' +
           '<span class="' + C + 'fchip">Status' + ic(I.chev) + '</span>' +
-          '<span class="' + C + 'sort">' + ic(I.sort) + 'Recently asked</span>' +
+          '<span class="' + C + 'sort">' + ic(I.sort) + 'Track order</span>' +
         '</div>' +
         '<div class="' + C + 'table">' +
           '<div class="' + C + 'thead">' +
             '<div class="' + C + 'c ' + C + 'c--st">Status</div>' +
             '<div class="' + C + 'c ' + C + 'c--title">Title</div>' +
             '<div class="' + C + 'c ' + C + 'c--tags">Topics</div>' +
-            '<div class="' + C + 'c ' + C + 'c--acc">Acceptance</div>' +
+            '<div class="' + C + 'c ' + C + 'c--acc">Tests</div>' +
             '<div class="' + C + 'c ' + C + 'c--diff">Difficulty</div>' +
             '<div class="' + C + 'c ' + C + 'c--fav"></div>' +
           '</div>' +
           '<div class="' + C + 'rows">' + rows + '</div>' +
-          '<div class="' + C + 'tfoot"><span class="' + C + 'shown ' + C + 'shown--all">Showing 9 of 4,000+ questions</span><span class="' + C + 'shown ' + C + 'shown--hit">3 matches for “pair sum”</span><span class="' + C + 'pager">' + ic(I.left) + '<b>1</b><span>2</span><span>3</span>' + ic(I.right) + '</span></div>' +
+          '<div class="' + C + 'tfoot"><span class="' + C + 'shown ' + C + 'shown--all">Showing 9 of 150 problems</span><span class="' + C + 'shown ' + C + 'shown--hit">3 matches for &ldquo;two sum&rdquo;</span><span class="' + C + 'pager">' + ic(I.left) + '<b>1</b><span>2</span><span>3</span>' + ic(I.right) + '</span></div>' +
         '</div>' +
       '</section>';
   }
@@ -183,11 +183,11 @@
       '<section class="' + C + 'ws">' +
         '<header class="' + C + 'strip">' +
           '<span class="' + C + 'iconbtn">' + ic(I.back) + '</span>' +
-          '<span class="' + C + 'crumb">PrepCoding <i>/</i> Arrays &amp; Hashing <i>/</i> <b>Pair Sum to Target</b></span>' +
+          '<span class="' + C + 'crumb">PairPrep <i>/</i> Arrays &amp; Hashing <i>/</i> <b>Two Sum</b></span>' +
           '<span class="' + C + 'navbtns"><span class="' + C + 'iconbtn">' + ic(I.left) + '</span><span class="' + C + 'iconbtn">' + ic(I.list) + '</span><span class="' + C + 'iconbtn">' + ic(I.right) + '</span></span>' +
           '<span class="' + C + 'stripright">' +
             '<span class="' + C + 'timer">' + ic(I.clock) + '<span class="' + C + 'tval">00:06:41</span></span>' +
-            '<span class="' + C + 'anvi">' + ic(I.bulb) + 'Ask Anvi</span>' +
+            '<span class="' + C + 'anvi">' + ic(I.checkCircle) + 'Synced</span>' +
           '</span>' +
         '</header>' +
 
@@ -195,8 +195,8 @@
         '<div class="' + C + 'card ' + C + 'left">' +
           '<div class="' + C + 'tabs"><span class="' + C + 'tab ' + C + 'tab--desc">Description</span><span class="' + C + 'tab">Editorial</span><span class="' + C + 'tab ' + C + 'tab--subs">Submissions</span><i class="' + C + 'tabline"></i></div>' +
           '<div class="' + C + 'stmt">' +
-            '<div class="dm-h4 ' + C + 'ptitle">1. Pair Sum to Target</div>' +
-            '<div class="' + C + 'pmeta"><span class="' + C + 'diff ' + C + 'diff--easy">Easy</span><span class="' + C + 'tag">Array</span><span class="' + C + 'tag">Hash Table</span><span class="' + C + 'pacc">Acceptance 52.4%</span></div>' +
+            '<div class="dm-h4 ' + C + 'ptitle">1. Two Sum</div>' +
+            '<div class="' + C + 'pmeta"><span class="' + C + 'diff ' + C + 'diff--easy">Easy</span><span class="' + C + 'tag">Arrays</span><span class="' + C + 'tag">Hash Map</span><span class="' + C + 'pacc">55 tests</span></div>' +
             '<p class="' + C + 'para">Given an integer array <code>nums</code> and a value <code>target</code>, find the two positions whose values add up to <code>target</code> and return their indices. Exactly one such pair exists, and a position can’t be paired with itself.</p>' +
             '<p class="' + C + 'exh">Example 1</p>' +
             '<div class="' + C + 'ex"><p><b>Input:</b> nums = [2,7,11,15], target = 9</p><p><b>Output:</b> [0,1]</p><p class="' + C + 'exnote"><b>Explanation:</b> nums[0] + nums[1] = 9, so return [0, 1].</p></div>' +
@@ -204,7 +204,7 @@
             '<div class="' + C + 'ex"><p><b>Input:</b> nums = [3,2,4], target = 6</p><p><b>Output:</b> [1,2]</p></div>' +
             '<p class="' + C + 'exh">Constraints</p>' +
             '<ul class="' + C + 'cons"><li><code>2 ≤ nums.length ≤ 10⁴</code></li><li><code>−10⁹ ≤ nums[i], target ≤ 10⁹</code></li><li>Exactly one valid answer exists.</li></ul>' +
-            '<div class="' + C + 'anvihint">' + ic(I.bulb) + '<p><b>Stuck?</b> Press Ask Anvi for a direction to try, not a full solution.</p></div>' +
+            '<div class="' + C + 'anvihint">' + ic(I.bulb) + '<p><b>Batch judge:</b> Runs Python 3, C++20 and JS inside one isolated container.</p></div>' +
           '</div>' +
 
           /* verdict (Submissions tab) */
@@ -214,15 +214,15 @@
               '<div><p class="' + C + 'vlabel">Accepted</p><p class="' + C + 'vsub"><b class="' + C + 'vpass">63</b> / 63 testcases passed</p><p class="' + C + 'vmeta">Submitted just now · Python 3</p></div>' +
             '</div>' +
             '<div class="' + C + 'metrics">' +
-              '<div class="' + C + 'metric">' + ic(I.bolt) + '<span>Runtime</span><p><b class="' + C + 'rt">48</b> ms</p><em>Beats 91.2%</em></div>' +
-              '<div class="' + C + 'metric">' + ic(I.chip) + '<span>Memory</span><p><b>17.6</b> MB</p><em>Beats 64.0%</em></div>' +
+              '<div class="' + C + 'metric">' + ic(I.bolt) + '<span>Runtime</span><p><b class="' + C + 'rt">48</b> ms</p><em>Single container</em></div>' +
+              '<div class="' + C + 'metric">' + ic(I.chip) + '<span>Memory</span><p><b>17.6</b> MB</p><em>128 MB cap</em></div>' +
             '</div>' +
             '<div class="' + C + 'distcard">' +
-              '<div class="' + C + 'disthead"><span>Runtime distribution</span><span class="' + C + 'youtag">You · 48 ms</span></div>' +
+              '<div class="' + C + 'disthead"><span>Per-test execution time</span><span class="' + C + 'youtag">Max · 48 ms</span></div>' +
               '<div class="' + C + 'bars">' + bars + '</div>' +
               '<div class="' + C + 'axis"><span>20 ms</span><span>60 ms</span><span>100 ms</span><span>140 ms</span></div>' +
             '</div>' +
-            '<div class="' + C + 'next"><span>Up next</span><b>52. Pair Sum in a Sorted Array</b>' + ic(I.arrow) + '</div>' +
+            '<div class="' + C + 'next"><span>Up next</span><b>52. Two Sum II - Input Array Is Sorted</b>' + ic(I.arrow) + '</div>' +
           '</div>' +
         '</div>' +
 
@@ -273,11 +273,11 @@
   }
 
   PP.demos.register('coding', {
-    title: 'PrepCoding',
-    route: '/problems',
+    title: 'Editor & Batch Judge',
+    route: '/r/kx7-m2q',
     nav: 'coding',
-    caption: 'Search the library, open a problem, write code, run samples, submit.',
-    description: 'Animated recreation of the PrepCoding screen with fictional data. A student searches the problem library for "pair sum", filtering by topic, company and difficulty, and opens the Easy problem Pair Sum to Target. In the coding workspace the problem statement, examples and constraints sit on the left and a Python editor on the right. The student types a hash-map solution, clicks Run and all 3 sample test cases pass, then clicks Submit. The full test suite is evaluated and the verdict Accepted appears with 63 of 63 test cases passed, a runtime of 48 milliseconds, memory used, and a runtime distribution chart.',
+    caption: 'Write code together, run samples, and submit against the single-container batch judge.',
+    description: 'Animated recreation of the PairPrep coding workspace with fictional data. Search the PairPrep 150 library, open Two Sum, write a Python solution, click Run to verify 3 sample test cases, and click Submit to run all 63 tests inside one isolated container and see Accepted.',
     duration: 13850,
     create: function (root) {
       root.innerHTML =
@@ -335,7 +335,7 @@
       tl.to(q('.' + C + 'search'), { '--focus': 1, duration: 0.25 }, 1.02)
         .set(q('.' + C + 'ph'), { display: 'none' }, 1.12)
         .set(q('.' + C + 'caret--search'), { display: 'inline-block' }, 1.02);
-      var tEnd = typeText(q('.' + C + 'q'), 'pair sum', 1.15, 0.075);
+      var tEnd = typeText(q('.' + C + 'q'), 'two sum', 1.15, 0.075);
 
       // filter rows down to the matches
       var misses = qa('.' + C + 'row.is-miss');

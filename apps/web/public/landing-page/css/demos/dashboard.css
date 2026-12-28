@@ -252,7 +252,7 @@
 .demo-dashboard .dm-dashboard__swap--chip > span { justify-self: end; font-weight: 700; color: var(--app-ink-2); }
 .demo-dashboard .dm-dashboard__swap--chip > .dm-dashboard__sw-b { color: var(--dmd-ok); }
 
-/* Prep Score */
+/* Batch judge */
 .demo-dashboard .dm-dashboard__prep { flex: none; }
 .demo-dashboard .dm-dashboard__private {
   display: inline-flex; align-items: center; gap: 4px;

@@ -1,8 +1,7 @@
 /* ==========================================================================
-   Demo scene — Prep Resume
-   Scripted recreation of /student/resume with fictional data (Aarav Sharma).
-   Every state change is a tween or tl.set so the timeline is fully seekable
-   and restartable (no onUpdate-driven text).
+   Demo scene — Custom Problem Builder (PB-4)
+   Scripted recreation of /problems/new with fictional data.
+   Keeps exact 3-column outline/form/preview DOM, CSS, and animations.
    ========================================================================== */
 (function () {
   'use strict';
@@ -56,18 +55,18 @@
   }
 
   var DATA = {
-    name: 'Aarav Sharma',
-    head: 'Software Engineer · Backend',
-    bullet: 'Reduced API latency by 38% by caching hot queries'
+    name: 'Valid Parentheses',
+    head: 'Easy · Stack · Strings',
+    bullet: 'Input: "([{}])"  ->  Expected: true'
   };
 
   var SECTIONS = [
-    { key: 'basic', name: 'Basic Details', ic: IC.user, tag: 'FIXED HEADER', lock: true },
-    { key: 'edu', name: 'Education', ic: IC.cap },
-    { key: 'exp', name: 'Experience', ic: IC.brief },
-    { key: 'proj', name: 'Projects', ic: IC.code },
-    { key: 'skills', name: 'Technical Skills', ic: IC.bolt },
-    { key: 'ach', name: 'Achievements', ic: IC.award }
+    { key: 'basic', name: 'Details', ic: IC.user, tag: 'SLUG & META', lock: true },
+    { key: 'edu', name: 'Starter Code', ic: IC.cap },
+    { key: 'exp', name: 'Constraints', ic: IC.brief },
+    { key: 'proj', name: 'Hidden Tests', ic: IC.code },
+    { key: 'skills', name: 'Sample Cases', ic: IC.bolt },
+    { key: 'ach', name: 'Compare Mode', ic: IC.award }
   ];
 
   function rowsHTML() {
@@ -94,8 +93,8 @@
 
       /* ---- top bar ---- */
       '<div class="dm-resume__card dm-resume__top">' +
-        '<div class="dm-resume__title"><div class="dm-h3">Prep Resume</div>' +
-          '<div class="dm-resume__meta"><span class="dm-resume__pill dm-resume__pill--brand">Professional A4</span>' +
+        '<div class="dm-resume__title"><div class="dm-h3">Custom Problem</div>' +
+          '<div class="dm-resume__meta"><span class="dm-resume__pill dm-resume__pill--brand">PB-4 Spec</span>' +
           '<span class="dm-resume__save"><span data-save="ok"><i class="dm-resume__dot"></i>Saved</span>' +
           '<span data-save="dirty" style="opacity:0"><i class="dm-resume__dot dm-resume__dot--warn"></i>Unsaved changes</span></span></div>' +
         '</div>' +
@@ -105,57 +104,57 @@
                         '<circle class="dm-resume__ring-track" cx="25" cy="25" r="20"/>' +
             '<circle class="dm-resume__ring-bar" data-ring cx="25" cy="25" r="20" pathLength="100"/>' +
           '</svg><span class="dm-resume__ring-val"><span data-odo-q>' + odo(2) + '</span><small>%</small></span></div>' +
-          '<div><div class="dm-resume__kicker">Resume quality</div>' +
-            '<div class="dm-resume__q-status"><span data-qs="a">Good progress</span><span data-qs="b" style="opacity:0">Strong foundation</span></div></div>' +
+          '<div><div class="dm-resume__kicker">Schema check</div>' +
+            '<div class="dm-resume__q-status"><span data-qs="a">Validating tests</span><span data-qs="b" style="opacity:0">Ready to save</span></div></div>' +
         '</div>' +
         '<div class="dm-resume__checks">' +
-          '<div class="dm-resume__check" data-check="m"><span class="dm-resume__check-ic"><span class="is-todo"></span><span class="is-done">' + IC.check + '</span></span>Measurable results' +
+          '<div class="dm-resume__check" data-check="m"><span class="dm-resume__check-ic"><span class="is-todo"></span><span class="is-done">' + IC.check + '</span></span>Visible sample' +
             '<span class="dm-resume__check-val"><span data-cv="a">0</span><span data-cv="b" style="opacity:0">1</span></span></div>' +
-          '<div class="dm-resume__check" data-check="b"><span class="dm-resume__check-ic"><span class="is-todo"></span><span class="is-done">' + IC.check + '</span></span>Bullet count' +
+          '<div class="dm-resume__check" data-check="b"><span class="dm-resume__check-ic"><span class="is-todo"></span><span class="is-done">' + IC.check + '</span></span>Hidden tests' +
             '<span class="dm-resume__check-val"><span data-cv="a">4</span><span data-cv="b" style="opacity:0">5</span></span></div>' +
         '</div>' +
         '<div class="dm-resume__sugg">' +
-          '<div data-sugg="a">' + IC.bulb + '<span>Add a number or measurable result where it is genuinely available.</span></div>' +
-          '<div data-sugg="b" style="opacity:0">' + IC.bulb + '<span>Consider adding GitHub or a portfolio link.</span></div>' +
+          '<div data-sugg="a">' + IC.bulb + '<span>Add at least one visible sample and one hidden test case.</span></div>' +
+          '<div data-sugg="b" style="opacity:0">' + IC.bulb + '<span>UTF-8 payload limit OK &middot; safe Markdown preview active.</span></div>' +
         '</div>' +
         '<button class="dm-resume__dl" type="button" tabindex="-1">' +
-          '<span class="dm-resume__dl-face" data-dl="a">' + IC.dl + 'Download PDF</span>' +
-          '<span class="dm-resume__dl-face" data-dl="b" style="opacity:0"><i class="dm-resume__spin"></i>Preparing</span>' +
+          '<span class="dm-resume__dl-face" data-dl="a">' + IC.dl + 'Save Problem</span>' +
+          '<span class="dm-resume__dl-face" data-dl="b" style="opacity:0"><i class="dm-resume__spin"></i>Saving</span>' +
         '</button>' +
       '</div>' +
 
       /* ---- outline ---- */
       '<div class="dm-resume__card dm-resume__outline">' +
-        '<div class="dm-resume__head"><div class="dm-h4">Document outline</div><span>Drag to arrange sections</span></div>' +
+        '<div class="dm-resume__head"><div class="dm-h4">Problem outline</div><span>Drag to reorder sections</span></div>' +
         '<div class="dm-resume__rows">' + rowsHTML() + '</div>' +
       '</div>' +
 
       /* ---- form ---- */
       '<div class="dm-resume__card dm-resume__form">' +
         '<div class="dm-resume__panel" data-panel="basic">' +
-          '<div class="dm-resume__head"><div class="dm-h4">Basic Details</div><span class="dm-resume__pill dm-resume__pill--ok">Ready</span></div>' +
+          '<div class="dm-resume__head"><div class="dm-h4">Details</div><span class="dm-resume__pill dm-resume__pill--ok">Ready</span></div>' +
           '<div class="dm-resume__fields"><div class="dm-resume__grid">' +
-            '<label class="dm-resume__field"><span class="dm-resume__label">Full Name</span>' +
+            '<label class="dm-resume__field"><span class="dm-resume__label">Problem title</span>' +
               '<span class="dm-resume__input">' + PP.esc(DATA.name) + '</span></label>' +
-            '<label class="dm-resume__field"><span class="dm-resume__label">Professional headline</span>' +
+            '<label class="dm-resume__field"><span class="dm-resume__label">Tags &amp; difficulty</span>' +
               '<span class="dm-resume__input">' + PP.esc(DATA.head) + '</span></label>' +
-            '<label class="dm-resume__field"><span class="dm-resume__label">Location</span><span class="dm-resume__input">Dehradun, India</span></label>' +
-            '<label class="dm-resume__field"><span class="dm-resume__label">Email</span><span class="dm-resume__input">aarav.sharma@example.com</span></label>' +
-            '<label class="dm-resume__field"><span class="dm-resume__label">LinkedIn</span><span class="dm-resume__input">linkedin.com/in/your-name</span></label>' +
-            '<label class="dm-resume__field"><span class="dm-resume__label">GitHub <em>Optional</em></span><span class="dm-resume__input"><span class="dm-resume__ph">github.com/username</span></span></label>' +
+            '<label class="dm-resume__field"><span class="dm-resume__label">Mode</span><span class="dm-resume__input">stdio / function</span></label>' +
+            '<label class="dm-resume__field"><span class="dm-resume__label">Visibility</span><span class="dm-resume__input">private (PB-4)</span></label>' +
+            '<label class="dm-resume__field"><span class="dm-resume__label">Time limit</span><span class="dm-resume__input">5000 ms</span></label>' +
+            '<label class="dm-resume__field"><span class="dm-resume__label">Memory limit <em>Default</em></span><span class="dm-resume__input"><span class="dm-resume__ph">128 MB</span></span></label>' +
           '</div></div>' +
         '</div>' +
         '<div class="dm-resume__panel" data-panel="proj" style="opacity:0;visibility:hidden">' +
-          '<div class="dm-resume__head"><div class="dm-h4">Projects</div><span class="dm-resume__pill dm-resume__pill--ok">Ready</span></div>' +
+          '<div class="dm-resume__head"><div class="dm-h4">Hidden Tests</div><span class="dm-resume__pill dm-resume__pill--ok">Ready</span></div>' +
           '<div class="dm-resume__fields">' +
-            '<span class="dm-resume__label">Project title</span>' +
-            '<span class="dm-resume__input">Campus Pulse — Event discovery API</span>' +
-            '<span class="dm-resume__label" style="margin-top:8px">Description bullets <em>Action + work + result</em></span>' +
+            '<span class="dm-resume__label">Test suite label</span>' +
+            '<span class="dm-resume__input">Delimiter nesting edge cases</span>' +
+            '<span class="dm-resume__label" style="margin-top:8px">Cases <em>Expected never enters Docker</em></span>' +
             '<div class="dm-resume__bullets">' +
-              '<div class="dm-resume__bul"><span class="dm-resume__input">Designed a REST API serving event listings to student clubs.</span></div>' +
-              '<div class="dm-resume__bul"><span class="dm-resume__input">Added role-based access and audit logs for club admins.</span></div>' +
+              '<div class="dm-resume__bul"><span class="dm-resume__input">Input: "()"  ->  Expected: true</span></div>' +
+              '<div class="dm-resume__bul"><span class="dm-resume__input">Input: "(]"  ->  Expected: false</span></div>' +
               '<div class="dm-resume__bul dm-resume__bul--new" data-newbul><span class="dm-resume__input" data-in="bul" data-focus="0"><span class="dm-resume__t" data-t="bul-in">' + chars(DATA.bullet) + '</span><span class="dm-resume__caret"></span></span></div>' +
-              '<span class="dm-resume__add">' + IC.plus + 'Add bullet</span>' +
+              '<span class="dm-resume__add">' + IC.plus + 'Add test</span>' +
             '</div>' +
           '</div>' +
         '</div>' +
@@ -163,33 +162,33 @@
 
       /* ---- preview ---- */
       '<div class="dm-resume__card dm-resume__pane">' +
-        '<div class="dm-resume__pane-bar"><div class="dm-h4">Resume preview</div><span class="dm-resume__pill">Live</span><span class="dm-resume__spacer"></span>' +
-          '<span class="dm-resume__pagepill"><span class="dm-resume__pagedots"><i></i><i></i></span>Page 1 of 2</span></div>' +
+        '<div class="dm-resume__pane-bar"><div class="dm-h4">Markdown preview</div><span class="dm-resume__pill">Live</span><span class="dm-resume__spacer"></span>' +
+          '<span class="dm-resume__pagepill"><span class="dm-resume__pagedots"><i></i><i></i></span>Safe HTML</span></div>' +
         '<div class="dm-resume__paper2" aria-hidden="true"></div>' +
         '<div class="dm-resume__paper">' +
           '<div class="dm-resume__pv-name">' +
             PP.esc(DATA.name) + '</div>' +
           '<div class="dm-resume__pv-head">' + PP.esc(DATA.head) + '</div>' +
-          '<div class="dm-resume__pv-contact">Dehradun, India  ·  aarav.sharma@example.com  ·  linkedin.com/in/your-name</div>' +
+          '<div class="dm-resume__pv-contact">mode: function  ·  visibility: private  ·  128 MB / 5s sandbox</div>' +
           '<div class="dm-resume__pv-rule"></div>' +
-          '<div class="dm-resume__sec"><div class="dm-h5">Education</div>' +
-            '<div class="dm-resume__pv-row"><span>Your University</span><span>2023 – 2027</span></div>' +
-            '<div class="dm-resume__pv-sub">B.Tech, Computer Science and Engineering · CGPA 8.6</div></div>' +
-          '<div class="dm-resume__sec dm-resume__sec--exp" data-pv="exp"><span class="dm-resume__hl" data-hl="exp"></span><div class="dm-h5">Experience</div>' +
-            '<div class="dm-resume__pv-row"><span>Backend Intern, a Bengaluru startup</span><span>May – Jul 2026</span></div>' +
-            '<div class="dm-resume__pv-sub">Summer internship</div>' +
-            '<ul class="dm-resume__pv-ul"><li>Built REST endpoints for an internal inventory dashboard in Node.js.</li><li>Wrote integration tests for order and payment flows.</li></ul></div>' +
-          '<div class="dm-resume__sec" data-pv="proj"><span class="dm-resume__hl" data-hl="proj"></span><div class="dm-h5">Projects</div>' +
-            '<div class="dm-resume__pv-row"><span>Campus Pulse — Event discovery API</span><span>2026</span></div>' +
-            '<div class="dm-resume__pv-sub">Node.js · PostgreSQL · Redis</div>' +
-            '<ul class="dm-resume__pv-ul"><li>Designed a REST API serving event listings to student clubs.</li><li>Added role-based access and audit logs for club admins.</li>' +
+          '<div class="dm-resume__sec"><div class="dm-h5">Statement</div>' +
+            '<div class="dm-resume__pv-row"><span>Balanced delimiter check</span><span>isValid(s)</span></div>' +
+            '<div class="dm-resume__pv-sub">Return true if every opening bracket closes in the correct order.</div></div>' +
+          '<div class="dm-resume__sec dm-resume__sec--exp" data-pv="exp"><span class="dm-resume__hl" data-hl="exp"></span><div class="dm-h5">Constraints</div>' +
+            '<div class="dm-resume__pv-row"><span>String length</span><span>1 &le; |s| &le; 10,000</span></div>' +
+            '<div class="dm-resume__pv-sub">Allowed characters only</div>' +
+            '<ul class="dm-resume__pv-ul"><li>Characters are limited to (, ), [, ], { and }.</li><li>Empty strings are treated as valid in base cases.</li></ul></div>' +
+          '<div class="dm-resume__sec" data-pv="proj"><span class="dm-resume__hl" data-hl="proj"></span><div class="dm-h5">Hidden Tests</div>' +
+            '<div class="dm-resume__pv-row"><span>Delimiter nesting edge cases</span><span>INT-5</span></div>' +
+            '<div class="dm-resume__pv-sub">Host-side exact JSON comparison</div>' +
+            '<ul class="dm-resume__pv-ul"><li>Input: "()" &rarr; Expected: true</li><li>Input: "(]" &rarr; Expected: false</li>' +
             '<li class="is-new" data-pv-new><span class="dm-resume__t" data-t="bul-pv">' + chars(DATA.bullet) + '</span></li></ul></div>' +
-          '<div class="dm-resume__sec"><div class="dm-h5">Technical Skills</div>' +
-            '<div class="dm-resume__pv-ul"><div class="dm-resume__pv-kv" style="height:14px"><b>Languages:</b> C++, Java, Python, JavaScript</div>' +
-            '<div class="dm-resume__pv-kv" style="height:14px"><b>Backend:</b> Node.js, Express, PostgreSQL, Redis</div>' +
-            '<div class="dm-resume__pv-kv" style="height:14px"><b>Tools:</b> Git, Docker, Postman, Linux</div></div></div>' +
-          '<div class="dm-resume__sec"><div class="dm-h5">Achievements</div>' +
-            '<ul class="dm-resume__pv-ul"><li>Finalist, inter-college hackathon (2026).</li><li>Core member, college coding club.</li></ul></div>' +
+          '<div class="dm-resume__sec"><div class="dm-h5">Starter Code</div>' +
+            '<div class="dm-resume__pv-ul"><div class="dm-resume__pv-kv" style="height:14px"><b>Python:</b> def isValid(self, s: str) -&gt; bool:</div>' +
+            '<div class="dm-resume__pv-kv" style="height:14px"><b>C++20:</b> bool isValid(string s)</div>' +
+            '<div class="dm-resume__pv-kv" style="height:14px"><b>JavaScript:</b> function isValid(s)</div></div></div>' +
+          '<div class="dm-resume__sec"><div class="dm-h5">Limits</div>' +
+            '<ul class="dm-resume__pv-ul"><li>128 KiB max test suite payload (UTF-8).</li><li>Zero network access inside sandbox containers.</li></ul></div>' +
         '</div>' +
         '<div class="dm-resume__thumbs" aria-hidden="true">' + thumb(1, true) + thumb(2, false) + '</div>' +
         '<div class="dm-resume__fade"></div>' +
@@ -197,18 +196,18 @@
 
       /* ---- toast + cursor ---- */
       '<div class="dm-resume__toast" role="status"><span class="dm-resume__toast-ic">' + IC.file + '</span>' +
-        '<div><b>PDF ready</b><span>Aarav_Sharma_Resume.pdf · 2 pages · A4</span></div></div>' +
+        '<div><b>Problem saved</b><span>valid-parentheses &middot; 5 tests &middot; private</span></div></div>' +
       '<div class="dm-cursor" aria-hidden="true"><span class="dm-cursor__ripple"></span>' +
         '<svg class="dm-cursor__arrow" viewBox="0 0 24 24"><path d="M4 2.5v16.2l4.3-4.1 2.9 6.6 2.9-1.3-2.9-6.4h6z"/></svg></div>' +
       '</div>';
   }
 
   PP.demos.register('resume', {
-    title: 'Prep Resume',
-    route: '/student/resume',
+    title: 'Custom Problem Builder',
+    route: '/problems/new',
     nav: 'resume',
-    caption: 'Arrange sections, write measurable bullets, watch the A4 preview and quality score update, download a PDF.',
-    description: 'Animated recreation of the PairPrep Prep Resume for a fictional student, Aarav Sharma. The Projects section is dragged above Experience in the document outline and the live A4 preview reorders to match. The Projects editor opens and a new bullet, "Reduced API latency by 38% by caching hot queries", is typed and appears in the preview as it is written. The resume quality ring rises from 62% to 86%, the Measurable results and Bullet count checks turn green, and the suggestion changes. Finally Download PDF is clicked and a "PDF ready" notification appears.',
+    caption: 'Author custom problems with starter stubs, hidden tests, and live safe Markdown preview.',
+    description: 'Animated recreation of the PairPrep PB-4 custom problem builder. Hidden Tests is dragged above Constraints, a new test case is typed and mirrored in the live Markdown preview, schema validation rises to 86%, and Save Problem shows a Problem saved confirmation.',
     duration: 11100,
     create: function (root) {
       build(root);

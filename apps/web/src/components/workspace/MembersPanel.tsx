@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useRef, useCallback } from "react";
+import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { type RoomMemberDetailDto, getParticipantColor } from "@pairprep/shared";
+import { buildDisplayNameLabels, formatFollowLabel } from "@pairprep/shared/follow";
 import { formatTypingLabel } from "../../lib/liveIndicatorHelpers.js";
 import {
   Users,
@@ -219,6 +220,22 @@ export function MembersPanel({
     m.displayName.toLowerCase().includes(searchQuery.trim().toLowerCase())
   );
 
+  // Disambiguate duplicate display names deterministically (#1, #2 by memberId)
+  const displayLabels = useMemo(
+    () =>
+      buildDisplayNameLabels(
+        members
+          .filter((item): item is RoomMemberDetailDto & { memberId: string } =>
+            Boolean(item.memberId)
+          )
+          .map((item) => ({
+            memberId: item.memberId,
+            displayName: item.displayName,
+          }))
+      ),
+    [members]
+  );
+
   return (
     <aside
       id="members-panel"
@@ -319,6 +336,9 @@ export function MembersPanel({
                 ? "Offline"
                 : "Unavailable";
             const participantColor = getParticipantColor(m.memberId || m.id);
+            const resolvedDisplayName = m.memberId
+              ? formatFollowLabel(m.memberId, m.displayName, displayLabels)
+              : m.displayName;
             const isTypingRow = Boolean(
               typingMemberIds &&
               (typingMemberIds.has(m.id) ||
@@ -364,7 +384,7 @@ export function MembersPanel({
                 <div className="flex flex-col min-w-0 justify-center">
                   <div className="flex items-center gap-1.5 leading-tight">
                     <span className="truncate font-semibold text-text-primary text-xs">
-                      {m.displayName}
+                      {resolvedDisplayName}
                     </span>
                     {isCurrent && (
                       <span className="text-[10px] text-primary font-mono font-semibold shrink-0">
@@ -426,8 +446,8 @@ export function MembersPanel({
                     aria-pressed={isFollowingThis}
                     title={
                       isFollowingThis
-                        ? `Following ${m.displayName} (click to stop)`
-                        : `Click to follow ${m.displayName}`
+                        ? `Following ${resolvedDisplayName} (click to stop)`
+                        : `Click to follow ${resolvedDisplayName}`
                     }
                     data-testid={`follow-member-${m.id}`}
                     onClick={() => onToggleFollow?.(canonicalMemberId!, m.displayName)}

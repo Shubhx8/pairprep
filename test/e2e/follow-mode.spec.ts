@@ -144,7 +144,7 @@ test.describe("T22 Follow Mode (FM-1, FM-2, FM-3)", () => {
       await expect(followBtn).toBeVisible();
       await followBtn.click();
 
-      await expect(guestPage.getByTestId("status-bar-following")).toContainText(
+      await expect(guestPage.getByTestId("floating-follow-pill")).toContainText(
         "Following Alice Follow"
       );
       await expect(ownerPage.getByTestId("status-bar-followers")).toContainText(
@@ -200,12 +200,12 @@ test.describe("T22 Follow Mode (FM-1, FM-2, FM-3)", () => {
       await expect(guestPage.getByTestId("command-palette")).toBeVisible({
         timeout: 5000,
       });
-      await expect(guestPage.getByTestId("status-bar-following")).toBeVisible();
+      await expect(guestPage.getByTestId("floating-follow-pill")).toBeVisible();
       await guestPage.keyboard.press("Escape");
       await expect(guestPage.getByTestId("command-palette")).toBeHidden({
         timeout: 3000,
       });
-      await expect(guestPage.getByTestId("status-bar-following")).toBeVisible();
+      await expect(guestPage.getByTestId("floating-follow-pill")).toBeVisible();
 
       // Manual wheel inside Bob's editor stops following & clears Alice's badge (FM-2, FM-3)
       const guestBox = await guestPage.locator(".monaco-editor").first().boundingBox();
@@ -226,7 +226,7 @@ test.describe("T22 Follow Mode (FM-1, FM-2, FM-3)", () => {
       // Axe accessibility check on desktop while Follow active
       await followBtn.focus();
       await guestPage.keyboard.press("Enter");
-      await expect(guestPage.getByTestId("status-bar-following")).toBeVisible();
+      await expect(guestPage.getByTestId("floating-follow-pill")).toBeVisible();
       await expect(ownerPage.getByTestId("status-bar-followers")).toBeVisible({
         timeout: 10_000,
       });
@@ -235,14 +235,59 @@ test.describe("T22 Follow Mode (FM-1, FM-2, FM-3)", () => {
         .analyze();
       expect(axeRes.violations, "Axe violations on Follow Mode").toEqual([]);
 
-      // Target disconnects last tab -> follower exits cleanly with offline notice
+      // T22d regression: short follower retains target's visible cursor after tiny target scroll
       await ownerTab2.close();
+      await ownerPage.bringToFront();
+      await ownerPage.mouse.click(
+        ownerBox!.x + ownerBox!.width / 2,
+        ownerBox!.y + ownerBox!.height / 2
+      );
+      await ownerPage.keyboard.press("Control+Home");
+      await guestPage.setViewportSize({ width: 1440, height: 500 });
+      await guestPage.waitForTimeout(300);
+      for (let i = 0; i < 18; i++) {
+        await ownerPage.keyboard.press("ArrowDown");
+      }
+      await ownerPage.waitForTimeout(300);
+      const ownerCurText = await ownerPage.getByTestId("status-bar-cursor").textContent();
+      const ownerLn = Number.parseInt(
+        /Ln\s+(\d+)/.exec(ownerCurText || "")?.[1] ?? "0",
+        10
+      );
+      expect(ownerLn).toBeGreaterThan(15);
+      // Tiny scroll by owner (cursor stays visible to owner!)
+      await ownerPage.mouse.move(
+        ownerBox!.x + ownerBox!.width / 2,
+        ownerBox!.y + ownerBox!.height / 2
+      );
+      await ownerPage.mouse.wheel(0, 60);
+      await guestPage.waitForTimeout(400);
+      const guestShortMax = await guestPage.evaluate(() => {
+        const nums = Array.from(document.querySelectorAll(".line-numbers"))
+          .map((el) => Number.parseInt(el.textContent?.trim() ?? "", 10))
+          .filter((n) => Number.isFinite(n) && n > 0);
+        return nums.length > 0 ? Math.max(...nums) : 0;
+      });
+      expect(
+        guestShortMax,
+        `Short follower must still display owner's visible cursor Ln ${ownerLn}`
+      ).toBeGreaterThanOrEqual(ownerLn);
+
+      // T22d regression: target page reload keeps follower connected & restores FM-3 badge
+      await ownerPage.reload({ waitUntil: "domcontentloaded" });
+      await expect(ownerPage.getByTestId("status-bar-followers")).toContainText(
+        "Bob Follower is following you",
+        { timeout: 15_000 }
+      );
+      await expect(guestPage.getByTestId("floating-follow-pill")).toBeVisible();
+
+      // Target disconnects last tab -> follower exits cleanly after 4s grace window
       await ownerPage.close();
       await expect(guestPage.getByTestId("follow-notice")).toContainText(
         "Alice Follow went offline",
-        { timeout: 10_000 }
+        { timeout: 12_000 }
       );
-      await expect(guestPage.getByTestId("status-bar-following")).toBeHidden();
+      await expect(guestPage.getByTestId("floating-follow-pill")).toBeHidden();
 
       // Mobile 360x800 zero horizontal overflow
       await guestPage.setViewportSize({ width: 360, height: 800 });

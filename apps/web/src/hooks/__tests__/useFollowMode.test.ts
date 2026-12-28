@@ -13,6 +13,10 @@ function createFakeAwareness(localClientId: number) {
 
   return {
     states,
+    getLocalState: () => states.get(localClientId) ?? null,
+    setLocalState: vi.fn((next: Record<string, unknown>) => {
+      states.set(localClientId, { ...next });
+    }),
     setLocalStateField: vi.fn((key: string, value: unknown) => {
       const cur = states.get(localClientId) ?? {};
       states.set(localClientId, { ...cur, [key]: value });
@@ -126,32 +130,52 @@ describe("useFollowMode", () => {
       })
     );
 
-    // Initial publish on mount
-    expect(awareness.setLocalStateField).toHaveBeenCalledWith("viewportTopLine", 1);
+    // Initial publish on mount is ONE single atomic setLocalState call (no torn writes)
+    expect(awareness.setLocalState).toHaveBeenCalledTimes(1);
+    expect(awareness.setLocalState).toHaveBeenCalledWith(
+      expect.objectContaining({
+        viewportTopLine: 1,
+        viewportBottomLine: 20,
+        viewportUpdatedAt: expect.any(Number),
+      })
+    );
+    expect(awareness.setLocalStateField).not.toHaveBeenCalled();
     // Zero remote listeners attached when idle
     expect(awareness.listenerCount()).toBe(0);
     expect(fake.addSpy).not.toHaveBeenCalled();
 
-    awareness.setLocalStateField.mockClear();
+    awareness.setLocalState.mockClear();
 
     // Advance past initial publish window, then burst 3 scrolls within 50ms
     vi.advanceTimersByTime(FOLLOW_VIEWPORT_THROTTLE_MS);
     fake.setVisibleRange(12, 31);
     fake.fireScroll(true); // leading publish immediately
-    expect(awareness.setLocalStateField).toHaveBeenCalledWith("viewportTopLine", 12);
+    expect(awareness.setLocalState).toHaveBeenCalledTimes(1);
+    expect(awareness.setLocalState).toHaveBeenCalledWith(
+      expect.objectContaining({
+        viewportTopLine: 12,
+        viewportBottomLine: 31,
+      })
+    );
 
-    awareness.setLocalStateField.mockClear();
+    awareness.setLocalState.mockClear();
     vi.advanceTimersByTime(30);
     fake.setVisibleRange(25, 44);
     fake.fireScroll(true);
     vi.advanceTimersByTime(20);
     fake.setVisibleRange(40, 59);
     fake.fireScroll(true);
-    expect(awareness.setLocalStateField).not.toHaveBeenCalled();
+    expect(awareness.setLocalState).not.toHaveBeenCalled();
 
-    // Trailing fires precisely at 100ms mark with latest line (40)
+    // Trailing fires precisely at 100ms mark with latest bounds (40..59) in one atomic call
     vi.advanceTimersByTime(50);
-    expect(awareness.setLocalStateField).toHaveBeenCalledWith("viewportTopLine", 40);
+    expect(awareness.setLocalState).toHaveBeenCalledTimes(1);
+    expect(awareness.setLocalState).toHaveBeenCalledWith(
+      expect.objectContaining({
+        viewportTopLine: 40,
+        viewportBottomLine: 59,
+      })
+    );
 
     unmount();
     doc.destroy();
@@ -206,10 +230,14 @@ describe("useFollowMode", () => {
     fake.fireScroll(true);
     expect(onStopFollow).not.toHaveBeenCalled();
 
-    // Modifiers & Ctrl/Meta shortcuts must NOT exit
+    // Modifiers, lock/function keys & Ctrl/Meta/Alt shortcuts must NOT exit
     fake.fireKeyDown({ key: "Shift" });
+    fake.fireKeyDown({ key: "CapsLock" });
+    fake.fireKeyDown({ key: "NumLock" });
+    fake.fireKeyDown({ key: "F1" });
     fake.fireKeyDown({ key: "k", metaKey: true });
     fake.fireKeyDown({ key: "k", ctrlKey: true });
+    fake.fireKeyDown({ key: "Tab", altKey: true });
     expect(onStopFollow).not.toHaveBeenCalled();
 
     // Passive capture wheel/touchmove registered so Monaco stopPropagation cannot swallow exit
@@ -258,6 +286,62 @@ describe("useFollowMode", () => {
     );
 
     expect(fake.mocks.setScrollTop).toHaveBeenCalledWith((55 - 1) * 20, 0);
+    doc.destroy();
+  });
+
+  it("keeps target's visible cursor in view on a shorter follower viewport even after a tiny target scroll", () => {
+    const doc = new Y.Doc();
+    doc.getText("code").insert(0, "a".repeat(1200));
+    const awareness = createFakeAwareness(doc.clientID);
+    const provider = { awareness } as unknown as HocuspocusProvider;
+    const fake = createFakeEditor();
+    // Shorter follower viewport sees only 12 lines
+    fake.setVisibleRange(1, 12);
+
+    // Target cursor at line 21 (offset 200 -> Math.floor(200/10)+1 = 21)
+    const headRel = Y.createRelativePositionFromTypeIndex(doc.getText("code"), 200);
+    const remoteClientId = doc.clientID + 42;
+
+    // Target can see lines 3..29 (including cursor at 21), and viewportUpdatedAt > cursorUpdatedAt
+    awareness.states.set(remoteClientId, {
+      user: { memberId: "target-1", name: "Alice" },
+      viewportTopLine: 3,
+      viewportBottomLine: 29,
+      viewportUpdatedAt: 2500,
+      cursorUpdatedAt: 1000,
+      selection: { head: headRel },
+    });
+
+    renderHook(() =>
+      useFollowMode({
+        editor: fake.editor,
+        doc,
+        provider,
+        followingTarget: { memberId: "target-1", displayName: "Alice" },
+      })
+    );
+
+    // Must keep line 21 visible rather than snapping back to 3..14
+    expect(fake.mocks.revealLineInCenterIfOutsideViewport).toHaveBeenCalledWith(21, 0);
+    expect(fake.mocks.setScrollTop).not.toHaveBeenCalled();
+
+    // Now target deliberately scrolls away (lines 90..116, cursor 21 no longer visible to target)
+    fake.mocks.revealLineInCenterIfOutsideViewport.mockClear();
+    awareness.states.set(remoteClientId, {
+      user: { memberId: "target-1", name: "Alice" },
+      viewportTopLine: 90,
+      viewportBottomLine: 116,
+      viewportUpdatedAt: 4000,
+      cursorUpdatedAt: 1000,
+      selection: { head: headRel },
+    });
+    act(() => {
+      awareness.emitChange();
+    });
+
+    expect(fake.mocks.setScrollTop).toHaveBeenCalledWith((90 - 1) * 20, 0);
+    expect(fake.mocks.revealLineInCenterIfOutsideViewport).not.toHaveBeenCalled();
+
     doc.destroy();
   });
 });

@@ -33,7 +33,7 @@ import {
 } from "../lib/liveIndicatorHelpers.js";
 import { buildExportFilename, downloadCodeFile } from "../lib/exportCode.js";
 import type { RoomSyncStatus } from "../hooks/useRoomSync.js";
-import { FileCode, Lock, Code2, Activity, Sparkles, Download } from "lucide-react";
+import { FileCode, Lock, Code2, Activity, Sparkles, Download, Eye } from "lucide-react";
 
 export interface CollaborativeEditorProps {
   doc: Y.Doc | null;
@@ -56,6 +56,7 @@ export interface CollaborativeEditorProps {
   appearanceSettings?: UserAppearanceSettings;
   onFontSizeChange?: (nextFontSize: number) => void;
   followingTarget?: FollowTarget | null;
+  followingTargetLabel?: string | null;
   followerNames?: readonly string[];
   followNotice?: string | null;
   onStopFollow?: (reason?: FollowStopReason) => void;
@@ -100,6 +101,7 @@ export const CollaborativeEditor: FC<CollaborativeEditorProps> = ({
   appearanceSettings,
   onFontSizeChange,
   followingTarget = null,
+  followingTargetLabel = null,
   followerNames = [],
   followNotice = null,
   onStopFollow,
@@ -563,6 +565,31 @@ export const CollaborativeEditor: FC<CollaborativeEditorProps> = ({
 
       {/* Editor Body */}
       <div className="flex-1 relative min-h-[120px]">
+        {followingTarget && (
+          <div className="pointer-events-none absolute top-2.5 left-1/2 -translate-x-1/2 z-20 flex justify-center max-w-[calc(100%-2rem)]">
+            <div
+              aria-live="polite"
+              data-testid="floating-follow-pill"
+              className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-primary/40 bg-surface/95 backdrop-blur-sm px-2.5 py-1 text-[11px] font-medium text-primary shadow-sm transition-opacity duration-150 motion-reduce:transition-none"
+            >
+              <Eye className="h-3 w-3 shrink-0" aria-hidden="true" />
+              <span className="truncate">
+                Following {followingTargetLabel ?? followingTarget.displayName}
+              </span>
+              {onStopFollow && (
+                <button
+                  type="button"
+                  onClick={() => onStopFollow("manual")}
+                  data-testid="stop-following-button"
+                  aria-label={`Stop following ${followingTargetLabel ?? followingTarget.displayName}`}
+                  className="ml-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-semibold bg-primary/10 hover:bg-primary/20 text-primary cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring shrink-0"
+                >
+                  Stop
+                </button>
+              )}
+            </div>
+          </div>
+        )}
         {liveIndicators.topCue && (
           <OffscreenActivityCue
             cue={liveIndicators.topCue}
@@ -603,7 +630,7 @@ export const CollaborativeEditor: FC<CollaborativeEditorProps> = ({
         editorSettings={effectiveEditorSettings}
         onUpdateEditorSettings={onUpdateEditorSettings}
         interviewAutocompleteEnabled={interviewAutocompleteEnabled}
-        followingTargetName={followingTarget?.displayName ?? null}
+        followingTargetName={null}
         followerNames={followerNames}
         followNotice={followNotice}
         onStopFollowing={onStopFollow ? () => onStopFollow("manual") : undefined}

@@ -903,6 +903,7 @@ export default function RoomPage() {
     socketRef: roomSocket.socketRef,
     connectionStatus: roomSocket.connectionStatus,
     roomId,
+    members,
     onStartFollowOnMobile: () => {
       if (!isDesktop) {
         setMobileTab("editor");
@@ -3184,6 +3185,7 @@ export default function RoomPage() {
                       onUpdateEditorSettings={updateEditor}
                       isVisible={true}
                       followingTarget={roomFollow.followingTarget}
+                      followingTargetLabel={roomFollow.followingTargetLabel}
                       followerNames={roomFollow.followerNames}
                       followNotice={roomFollow.followNotice}
                       onStopFollow={roomFollow.stopFollow}
@@ -3507,6 +3509,24 @@ export default function RoomPage() {
             </div>
 
             <div className="flex-1 min-h-0 flex flex-col p-2 overflow-hidden">
+              {/* Cross-tab Follow notice when user is on Problem/Chat/Participants (<1024px) */}
+              {mobileTab !== "editor" && roomFollow.followNotice && (
+                <div
+                  aria-live="polite"
+                  data-testid="mobile-follow-notice"
+                  className="mb-2 flex items-center justify-between gap-2 rounded-lg border border-primary/30 bg-primary/10 px-3 py-1.5 text-xs font-medium text-primary shrink-0"
+                >
+                  <span>{roomFollow.followNotice}</span>
+                  <button
+                    type="button"
+                    onClick={roomFollow.dismissFollowNotice}
+                    aria-label="Dismiss follow notice"
+                    className="rounded p-0.5 hover:bg-primary/20 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              )}
               {/* Keep CollaborativeEditor mounted across tab switches (never unmount Monaco/Yjs) */}
               <div
                 className={
@@ -3548,6 +3568,7 @@ export default function RoomPage() {
                     onUpdateEditorSettings={updateEditor}
                     isVisible={mobileTab === "editor"}
                     followingTarget={roomFollow.followingTarget}
+                    followingTargetLabel={roomFollow.followingTargetLabel}
                     followerNames={roomFollow.followerNames}
                     followNotice={roomFollow.followNotice}
                     onStopFollow={roomFollow.stopFollow}

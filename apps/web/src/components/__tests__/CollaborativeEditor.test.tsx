@@ -219,6 +219,7 @@ describe("CollaborativeEditor", () => {
         awareness: {
           getStates: vi.fn(() => new Map()),
           getLocalState: vi.fn(() => ({})),
+          setLocalState: vi.fn(),
           setLocalStateField: vi.fn(),
           on: vi.fn(),
           off: vi.fn(),

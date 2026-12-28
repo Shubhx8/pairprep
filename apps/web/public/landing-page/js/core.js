@@ -85,22 +85,25 @@
 
   PP.setTheme = function (next, originEl) {
     if (next === PP.theme()) return;
-    var inIframe = false;
-    try { inIframe = window.self !== window.top; } catch (e) { inIframe = true; }
-    if (!document.startViewTransition || PP.reducedMotion || inIframe) return applyTheme(next);
+    var isAutomated = Boolean(navigator.webdriver);
+    if (!document.startViewTransition || PP.reducedMotion || isAutomated) return applyTheme(next);
 
     // Circular reveal expanding from the toggle button.
     var r = originEl ? originEl.getBoundingClientRect() : { left: innerWidth / 2, top: 0, width: 0, height: 0 };
     var x = r.left + r.width / 2;
     var y = r.top + r.height / 2;
     var radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
-    var t = document.startViewTransition(function () { applyTheme(next); });
-    t.ready.then(function () {
-      doc.animate(
-        { clipPath: ['circle(0px at ' + x + 'px ' + y + 'px)', 'circle(' + radius + 'px at ' + x + 'px ' + y + 'px)'] },
-        { duration: 700, easing: 'cubic-bezier(0.65, 0, 0.35, 1)', pseudoElement: '::view-transition-new(root)' }
-      );
-    });
+    try {
+      var t = document.startViewTransition(function () { applyTheme(next); });
+      t.ready.then(function () {
+        doc.animate(
+          { clipPath: ['circle(0px at ' + x + 'px ' + y + 'px)', 'circle(' + radius + 'px at ' + x + 'px ' + y + 'px)'] },
+          { duration: 700, easing: 'cubic-bezier(0.65, 0, 0.35, 1)', pseudoElement: '::view-transition-new(root)' }
+        );
+      });
+    } catch (e) {
+      applyTheme(next);
+    }
   };
 
   PP.ready(function () {

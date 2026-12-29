@@ -34,7 +34,7 @@
 
     # Sensitive application routes: prevent search indexing and referrer leakage
     @app_routes {
-        path /r/* /dashboard /dashboard/* /problems /problems/*
+        path /r/* /s/* /dashboard /dashboard/* /problems /problems/*
     }
     header @app_routes {
         X-Robots-Tag "noindex, nofollow"
@@ -43,7 +43,7 @@
 
     # Public routes use strict-origin-when-cross-origin (avoiding matcher-order overwrite)
     @public_routes {
-        not path /r/* /dashboard /dashboard/* /problems /problems/*
+        not path /r/* /s/* /dashboard /dashboard/* /problems /problems/*
     }
     header @public_routes Referrer-Policy "strict-origin-when-cross-origin"
 

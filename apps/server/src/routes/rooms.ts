@@ -324,7 +324,7 @@ roomsRouter.get(
 
     try {
       const room = await roomRepo.findBySlug(slug);
-      if (!room) {
+      if (!room || room.status === "deleted") {
         throw new AppError("Room not found", 404, "ROOM_NOT_FOUND");
       }
 
@@ -435,7 +435,7 @@ roomsRouter.post(
 
     try {
       const room = await roomRepo.findBySlug(slug);
-      if (!room) {
+      if (!room || room.status === "deleted") {
         throw new AppError("Room not found", 404, "ROOM_NOT_FOUND");
       }
 
@@ -1461,7 +1461,7 @@ roomsRouter.get(
     try {
       const slug = getParam(req.params.slug);
       const room = await roomRepo.findBySlug(slug);
-      if (!room) {
+      if (!room || room.status === "deleted") {
         throw new AppError("Room not found", 404, "ROOM_NOT_FOUND");
       }
 

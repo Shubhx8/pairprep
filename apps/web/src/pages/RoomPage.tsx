@@ -119,6 +119,11 @@ const CustomProblemForm = lazy(() =>
     default: m.CustomProblemForm,
   }))
 );
+const LazyScorecardPanel = lazy(() =>
+  import("../components/workspace/ScorecardPanel.js").then((m) => ({
+    default: m.ScorecardPanel,
+  }))
+);
 import {
   Code2,
   Users,
@@ -140,6 +145,7 @@ import {
   PanelRightClose,
   Settings,
   Command,
+  ClipboardCheck,
   History,
   Pencil,
   Slash,
@@ -201,6 +207,13 @@ function EditorLoadingSkeleton() {
 export default function RoomPage() {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
+  const [scorecardOpen, setScorecardOpen] = useState(false);
+  const [scorecardMounted, setScorecardMounted] = useState(false);
+  const scorecardFlushRef = useRef<(() => Promise<void>) | null>(null);
+  const didNavigateSummaryRef = useRef(false);
+  const handleRegisterScorecardFlush = useCallback((fn: (() => Promise<void>) | null) => {
+    scorecardFlushRef.current = fn;
+  }, []);
   const { user } = useAuth();
   const { settings, updateLayout, updateEditor, resetLayout, openSettings } =
     useUserSettingsContext();
@@ -1401,6 +1414,9 @@ export default function RoomPage() {
     try {
       setIsEnding(true);
       setEndError(null);
+      if (scorecardFlushRef.current) {
+        await scorecardFlushRef.current();
+      }
       const res = await roomApi.endRoom(slug);
       setRoom((prev) => (prev ? { ...prev, status: "ended" } : prev));
       if (res.serverNow) {
@@ -1415,6 +1431,14 @@ export default function RoomPage() {
         message: "This room has ended and is now in read-only mode.",
       });
       setIsEndModalOpen(false);
+      if (
+        features.scorecard &&
+        room?.type === "interview" &&
+        !didNavigateSummaryRef.current
+      ) {
+        didNavigateSummaryRef.current = true;
+        navigate(`/r/${encodeURIComponent(slug)}/summary`);
+      }
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : "Failed to end session";
       setEndError(message);
@@ -2068,6 +2092,15 @@ export default function RoomPage() {
             ? "The interview timer expired and this session is now read-only."
             : "This interview session has ended and is now in read-only mode.",
       });
+      if (
+        features.scorecard &&
+        room?.type === "interview" &&
+        slug &&
+        !didNavigateSummaryRef.current
+      ) {
+        didNavigateSummaryRef.current = true;
+        navigate(`/r/${encodeURIComponent(slug)}/summary`);
+      }
     };
 
     const onTimerSync = (payload: TimerSyncPayload) => {
@@ -2104,6 +2137,8 @@ export default function RoomPage() {
     roomSocket.connectionStatus,
     room?.type,
     roomId,
+    slug,
+    navigate,
     applyMonotonicServerNow,
   ]);
 
@@ -2605,6 +2640,15 @@ export default function RoomPage() {
                 : "This interview session has ended and is now in read-only mode."
               : "This room has ended and is in read-only mode."}
           </span>
+          {features.scorecard && (
+            <Link
+              to={`/r/${encodeURIComponent(fullRoom.slug)}/summary`}
+              data-testid="room-ended-summary-link"
+              className="inline-flex items-center gap-1 rounded-md border border-border-subtle bg-surface-subtle px-2 py-0.5 text-[11px] font-medium text-text-primary hover:bg-surface-hover transition-colors"
+            >
+              View Summary
+            </Link>
+          )}
         </div>
       )}
 
@@ -2837,6 +2881,28 @@ export default function RoomPage() {
               <span className="hidden 2xl:inline">Replay</span>
             </Link>
           )}
+
+          {/* Interview Scorecard Trigger (T25 SC-1, interviewer only, lazy mounted) */}
+          {features.scorecard &&
+            fullRoom.type === "interview" &&
+            currentMember?.role === "interviewer" && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setScorecardMounted(true);
+                  setScorecardOpen((v) => !v);
+                }}
+                data-testid="room-scorecard-button"
+                aria-expanded={scorecardOpen}
+                aria-label="Open scorecard"
+                title="Open interview scorecard"
+                className="gap-1.5 text-xs h-7 px-1.5 sm:h-8 sm:px-2.5"
+              >
+                <ClipboardCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="hidden 2xl:inline">Scorecard</span>
+              </Button>
+            )}
 
           {/* Share Link Button */}
           <Button
@@ -4117,6 +4183,20 @@ export default function RoomPage() {
           </ModalContent>
         </Modal>
       )}
+      {features.scorecard &&
+        scorecardMounted &&
+        fullRoom.type === "interview" &&
+        currentMember?.role === "interviewer" &&
+        slug && (
+          <Suspense fallback={null}>
+            <LazyScorecardPanel
+              slug={slug}
+              isOpen={scorecardOpen}
+              onClose={() => setScorecardOpen(false)}
+              onRegisterFlush={handleRegisterScorecardFlush}
+            />
+          </Suspense>
+        )}
     </div>
   );
 }

@@ -54,6 +54,14 @@
     "./replay/schemas": {
       "types": "./dist/replay/schemas.d.ts",
       "import": "./dist/replay/schemas.js"
+    },
+    "./scorecard": {
+      "types": "./dist/scorecard/index.d.ts",
+      "import": "./dist/scorecard/index.js"
+    },
+    "./scorecard/schemas": {
+      "types": "./dist/scorecard/schemas.d.ts",
+      "import": "./dist/scorecard/schemas.js"
     }
   },
   "scripts": {

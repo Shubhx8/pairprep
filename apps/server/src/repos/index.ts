@@ -11,3 +11,5 @@ export * from "./idempotencyRepo.js";
 export * from "./problemRepo.js";
 export * from "./problemTestRepo.js";
 export * from "./submissionRepo.js";
+export * from "./scorecardRepo.js";
+export * from "./candidateReflectionRepo.js";

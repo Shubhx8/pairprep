@@ -580,13 +580,23 @@ export const ReplayPage: FC = () => {
           </h1>
           <p className="text-sm text-text-secondary">{errorMessage}</p>
           <div className="flex justify-center gap-2">
-            <Link
-              to="/dashboard"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-fg hover:bg-primary-hover transition-colors"
-            >
-              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-              Back to Dashboard
-            </Link>
+            {shareToken ? (
+              <Link
+                to={`/s/${encodeURIComponent(shareToken)}`}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-fg hover:bg-primary-hover transition-colors"
+              >
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                Back to Summary
+              </Link>
+            ) : (
+              <Link
+                to="/dashboard"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-fg hover:bg-primary-hover transition-colors"
+              >
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                Back to Dashboard
+              </Link>
+            )}
           </div>
         </div>
       </main>
@@ -605,11 +615,11 @@ export const ReplayPage: FC = () => {
       <header className="h-12 shrink-0 border-b border-border-subtle bg-surface px-3 flex items-center justify-between gap-2 min-w-0">
         <div className="flex items-center gap-2 min-w-0">
           <Link
-            to={`/r/${slug}`}
+            to={shareToken ? `/s/${encodeURIComponent(shareToken)}` : `/r/${slug}`}
             className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-text-secondary hover:text-text-primary hover:bg-surface-hover transition-colors shrink-0 min-h-[32px]"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            <span className="hidden sm:inline">Room</span>
+            <span className="hidden sm:inline">{shareToken ? "Summary" : "Room"}</span>
           </Link>
           <span className="text-border-subtle hidden sm:inline" aria-hidden="true">
             /
@@ -705,10 +715,10 @@ export const ReplayPage: FC = () => {
                 step here.
               </p>
               <Link
-                to={`/r/${slug}`}
+                to={shareToken ? `/s/${encodeURIComponent(shareToken)}` : `/r/${slug}`}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-fg hover:bg-primary-hover transition-colors"
               >
-                Return to room
+                {shareToken ? "Back to Summary" : "Return to room"}
               </Link>
             </div>
           ) : (

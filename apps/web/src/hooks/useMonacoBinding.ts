@@ -315,22 +315,29 @@ export function useMonacoBinding(
     // inside Monaco events can never re-enter editor.deltaDecorations() recursively.
     const capturedCursorDisposables: monaco.IDisposable[] = [];
     const mutableEditor = editor as unknown as {
-      onDidChangeCursorSelection: monaco.editor.IStandaloneCodeEditor["onDidChangeCursorSelection"];
+      onDidChangeCursorSelection?: monaco.editor.IStandaloneCodeEditor["onDidChangeCursorSelection"];
     };
-    const origOnCursorSel = editor.onDidChangeCursorSelection.bind(editor);
-    mutableEditor.onDidChangeCursorSelection = ((
-      ...args: Parameters<typeof origOnCursorSel>
-    ) => {
-      const d = origOnCursorSel(...args);
-      capturedCursorDisposables.push(d);
-      return d;
-    }) as typeof origOnCursorSel;
+    const origOnCursorSel =
+      typeof editor.onDidChangeCursorSelection === "function"
+        ? editor.onDidChangeCursorSelection.bind(editor)
+        : null;
+    if (origOnCursorSel) {
+      mutableEditor.onDidChangeCursorSelection = ((
+        ...args: Parameters<typeof origOnCursorSel>
+      ) => {
+        const d = origOnCursorSel(...args);
+        capturedCursorDisposables.push(d);
+        return d;
+      }) as typeof origOnCursorSel;
+    }
 
     let activeBinding: MonacoBinding;
     try {
       activeBinding = new MonacoBinding(ytext, model, new Set([editor]), awareness);
     } finally {
-      mutableEditor.onDidChangeCursorSelection = origOnCursorSel;
+      if (origOnCursorSel) {
+        mutableEditor.onDidChangeCursorSelection = origOnCursorSel;
+      }
     }
 
     let isBindingDestroyed = false;

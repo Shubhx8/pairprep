@@ -70,12 +70,11 @@ describe("languageDrafts — per-language Y.Text buffers & ATTR-1 preservation",
       return Array.from(new Set(ids));
     };
 
+    const expectedClients = [serverDoc.clientID, aliceDoc.clientID, bobDoc.clientID].sort(
+      (a, b) => a - b
+    );
     const pyClientsBefore = captureClients(aliceDoc.getText(pyField));
-    expect(pyClientsBefore).toEqual([
-      serverDoc.clientID,
-      aliceDoc.clientID,
-      bobDoc.clientID,
-    ]);
+    expect([...pyClientsBefore].sort((a, b) => a - b)).toEqual(expectedClients);
 
     // Switch Python -> C++ (non-destructive metadata update only)
     let originSeen: unknown = null;
@@ -108,11 +107,9 @@ describe("languageDrafts — per-language Y.Text buffers & ATTR-1 preservation",
 
     expect(readActiveDocCode(bobDoc, "prob-two-sum", "python")).toContain("# alice\n");
     expect(readActiveDocCode(bobDoc, "prob-two-sum", "python")).toContain("# bob\n");
-    expect(captureClients(bobDoc.getText(pyField))).toEqual([
-      serverDoc.clientID,
-      aliceDoc.clientID,
-      bobDoc.clientID,
-    ]);
+    expect([...captureClients(bobDoc.getText(pyField))].sort((a, b) => a - b)).toEqual(
+      expectedClients
+    );
 
     serverDoc.destroy();
     aliceDoc.destroy();

@@ -1,3 +1,6 @@
+import fs from "node:fs";
+import path from "node:path";
+import mongoose from "mongoose";
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { seedE2EUserAndSession, SESSION_COOKIE_NAME } from "./support/sessionHarness.js";
@@ -194,6 +197,7 @@ test.describe("T23 Authorship Attribution (ATTR-2, ATTR-3, ATTR-4, ATTR-7, ATTR-
       await sam2Ctx.close();
       await aliceSeed.cleanup();
       await bobSeed.cleanup();
+      await mongoose.disconnect().catch(() => {});
     }
   });
 
@@ -246,6 +250,57 @@ test.describe("T23 Authorship Attribution (ATTR-2, ATTR-3, ATTR-4, ATTR-7, ATTR-
       expect(createRes.status()).toBe(201);
       roomSlug = ((await createRes.json()) as { room: { slug: string } }).room.slug;
 
+      const mongoUri =
+        process.env["MONGODB_URI"] || "mongodb://127.0.0.1:27017/pairprep_e2e";
+      await mongoose.connect(mongoUri);
+      const problemJson = JSON.parse(
+        fs.readFileSync(path.resolve("content/problems/bank/pilot-two-sum.json"), "utf8")
+      ) as {
+        slug: string;
+        title: string;
+        difficulty: string;
+        topics: string[];
+        source: string;
+        license: string;
+        statementMd: string;
+        constraintsMd: string;
+        executionMode: string;
+        entrypoint: string;
+        paramMeta: Array<{ name: string; type: string }>;
+        returnType: string;
+        compareMode: string;
+        samples: Array<{ input: string; expected: string; explanation?: string }>;
+        starterCode: { python: string; cpp: string; javascript: string };
+        tests: Array<{ isHidden: boolean }>;
+      };
+      const problemsCol = mongoose.connection.db!.collection("problems");
+      await problemsCol.updateOne(
+        { slug: problemJson.slug },
+        {
+          $set: {
+            title: problemJson.title,
+            difficulty: problemJson.difficulty,
+            topics: problemJson.topics,
+            source: problemJson.source,
+            license: problemJson.license,
+            statementMd: problemJson.statementMd,
+            constraintsMd: problemJson.constraintsMd,
+            executionMode: problemJson.executionMode,
+            entrypoint: problemJson.entrypoint,
+            paramMeta: problemJson.paramMeta,
+            returnType: problemJson.returnType,
+            compareMode: problemJson.compareMode,
+            samples: problemJson.samples,
+            starterCode: problemJson.starterCode,
+            visibility: "bank",
+            ownerId: null,
+            testCount: problemJson.tests.length,
+            hiddenTestCount: problemJson.tests.filter((t) => t.isHidden).length,
+          },
+          $setOnInsert: { slug: problemJson.slug },
+        },
+        { upsert: true }
+      );
       const problemRes = await aliceCtx.request.get(
         `${appBase}/api/v1/problems/pilot-two-sum`
       );
@@ -408,6 +463,7 @@ test.describe("T23 Authorship Attribution (ATTR-2, ATTR-3, ATTR-4, ATTR-7, ATTR-
       await bobCtx.close();
       await aliceSeed.cleanup();
       await bobSeed.cleanup();
+      await mongoose.disconnect().catch(() => {});
     }
   });
 });

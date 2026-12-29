@@ -161,11 +161,18 @@ export class ReplayEngine {
         ? this.updates[this.updates.length - 1]!.seq
         : (this.baseSnapshot?.seq ?? -1);
 
-    for (const row of rows) {
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i]!;
       if (row.seq <= existingLastSeq) continue;
       this.updates.push(row);
       this.updateBytes.push(base64ToUint8Array(row.updateB64));
-      this.updateTsMs.push(Date.parse(row.ts) || 0);
+      const rawTs = Date.parse(row.ts) || 0;
+      const prevTs =
+        this.updateTsMs.length > 0
+          ? this.updateTsMs[this.updateTsMs.length - 1]
+          : undefined;
+      const clampedTs = prevTs !== undefined ? Math.max(prevTs, rawTs) : rawTs;
+      this.updateTsMs.push(clampedTs);
     }
 
     // Adaptive checkpoint interval bounds RAM even on 10,000+ update rooms
@@ -175,6 +182,7 @@ export class ReplayEngine {
   /** Finds the latest update index with `ts <= targetTsMs` (`-1` if before first update). */
   public findIndexForTimestamp(targetTsMs: number): number {
     if (this.updates.length === 0) return -1;
+    if (targetTsMs >= this.getEndTsMs()) return this.updates.length - 1;
     let lo = 0;
     let hi = this.updateTsMs.length - 1;
     let ans = -1;

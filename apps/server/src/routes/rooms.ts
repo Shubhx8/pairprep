@@ -1383,25 +1383,6 @@ roomsRouter.patch(
         );
       }
 
-      try {
-        await eventRepo.appendEvent({
-          roomId: room.id,
-          userId: callerId,
-          type: "problem",
-          payload: {
-            title: nextProblem ? nextProblem.title : "Cleared problem",
-          },
-        });
-      } catch (eventErr) {
-        rootLogger.warn(
-          {
-            roomId: room.id,
-            errorName: eventErr instanceof Error ? eventErr.name : "Error",
-          },
-          "Failed to append problem change replay event"
-        );
-      }
-
       res.json({
         room: toRoomDto(updatedRoom!),
         codeSeeded,

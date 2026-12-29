@@ -222,12 +222,23 @@ test.describe("T20 Interview Mode Lifecycle, Timer Skew, UIX-9 & Mobile", () => 
       await interviewerPage.setViewportSize({ width: 1280, height: 800 });
       await candidatePage.setViewportSize({ width: 1280, height: 800 });
 
-      // 9. End session -> both show read-only ended banner
+      // 9. End session -> both auto-navigate to Summary (INT-8) and room remains read-only
       await interviewerPage.getByTestId("end-session-button").click();
       await interviewerPage
         .getByRole("button", { name: /^End Session$/i })
         .last()
         .click();
+      await interviewerPage.waitForURL(new RegExp(`/r/${roomSlug}/summary$`), {
+        timeout: 10_000,
+      });
+      await candidatePage.waitForURL(new RegExp(`/r/${roomSlug}/summary$`), {
+        timeout: 10_000,
+      });
+      await expect(interviewerPage.getByTestId("summary-page")).toBeVisible();
+      await expect(candidatePage.getByTestId("summary-page")).toBeVisible();
+
+      await interviewerPage.getByTestId("summary-back-to-room").click();
+      await candidatePage.getByTestId("summary-back-to-room").click();
       await expect(interviewerPage.getByTestId("room-ended-banner")).toBeVisible({
         timeout: 10_000,
       });

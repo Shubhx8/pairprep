@@ -14,3 +14,5 @@ export * from "./room_kicks.js";
 export * from "./problems.js";
 export * from "./problem_tests.js";
 export * from "./submissions.js";
+export * from "./scorecards.js";
+export * from "./candidate_reflections.js";

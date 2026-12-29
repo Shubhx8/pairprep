@@ -21,8 +21,10 @@ import { authRouter } from "./routes/auth.js";
 import { meRouter } from "./routes/me.js";
 import { attachSyncServer, SyncServerInstance } from "./sync/hocuspocus.js";
 import { attachSocketServer, SocketServerInstance } from "./events/socketServer.js";
-import { roomsRouter } from "./routes/rooms.js";
-import { replayRouter } from "./routes/replay.js";
+import { roomsRouter, setAuthorshipShareTokenVerifier } from "./routes/rooms.js";
+import { replayRouter, setReplayShareTokenVerifier } from "./routes/replay.js";
+import { scorecardsRouter } from "./routes/scorecards.js";
+import { verifySummaryShareToken } from "./services/summaryShareService.js";
 import { interviewsRouter } from "./routes/interviews.js";
 import { problemsRouter } from "./routes/problems.js";
 import { defaultRunQueue, getDefaultRunnerClient, runsRouter } from "./routes/runs.js";
@@ -185,6 +187,11 @@ app.use("/api/v1/rooms", roomsRouter);
 
 // 8.1 replayRouter (RP-2, RP-5, RP-6 paginated replay & compacted snapshot loader)
 app.use("/api/v1/rooms", replayRouter);
+
+// 8.2 scorecardsRouter (SC-1..SC-5, CONC-3, RP-5 shareable summary & reflection)
+setAuthorshipShareTokenVerifier(verifySummaryShareToken);
+setReplayShareTokenVerifier(verifySummaryShareToken);
+app.use("/api/v1", scorecardsRouter);
 
 // 8a. interviewsRouter (INT-2, INT-3, INT-7, UIX-9 lifecycle controls)
 app.use("/api/v1/rooms", interviewsRouter);

@@ -12,6 +12,7 @@ const ProblemsPage = lazy(() => import("./pages/ProblemsPage.js"));
 const DashboardPage = lazy(() => import("./pages/DashboardPage.js"));
 const RoomPage = lazy(() => import("./pages/RoomPage.js"));
 const ReplayPage = lazy(() => import("./pages/ReplayPage.js"));
+const SummaryPage = lazy(() => import("./pages/SummaryPage.js"));
 const NotFoundPage = lazy(() => import("./pages/NotFoundPage.js"));
 const PrivacyPage = lazy(() => import("./marketing/privacy.js"));
 const TermsPage = lazy(() => import("./marketing/terms.js"));
@@ -110,7 +111,8 @@ export default function App() {
                 />
                 <Route path="/r/:slug" element={<RoomPage />} />
                 <Route path="/r/:slug/replay" element={<ReplayPage />} />
-                <Route path="/r/:slug/replay" element={<ReplayPage />} />
+                <Route path="/r/:slug/summary" element={<SummaryPage />} />
+                <Route path="/s/:shareToken" element={<SummaryPage />} />
                 <Route path="/privacy" element={<PrivacyPage />} />
                 <Route path="/terms" element={<TermsPage />} />
                 <Route path="/contact" element={<ContactPage />} />

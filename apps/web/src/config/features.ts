@@ -1,7 +1,7 @@
 export const features = {
   interviewMode: true,
   sessionReplay: true,
-  scorecard: false,
+  scorecard: true,
   showRoadmap: false,
 };
 export type FeatureFlags = typeof features;

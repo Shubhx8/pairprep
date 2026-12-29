@@ -155,28 +155,30 @@ test.describe("T24 Session Replay (RP-2, RP-3, RP-5, ATTR-6)", () => {
         "true"
       );
 
-      // Save temp screenshots for dark & light visual inspection
-      await alicePage.screenshot({
-        path: "C:/Users/Shubham Sanap/.gemini/antigravity/brain/6be7e608-2829-4327-8985-094e6702ec2c/scratch/t24-replay-dark.png",
-        fullPage: false,
-      });
+      // Axe WCAG 2.1 AA check (0 violations) on settled dark theme
+      // and settled light theme (wait for transition-colors to finish)
+      const speed4x = alicePage.getByTestId("replay-speed-4x");
+      await expect(speed4x).toHaveCSS("background-color", "rgb(16, 185, 129)");
+      await expect(speed4x).toHaveCSS("color", "rgb(2, 44, 34)");
+      const darkAxe = await new AxeBuilder({ page: alicePage })
+        .withTags(["wcag2a", "wcag2aa"])
+        .analyze();
+      expect(darkAxe.violations).toEqual([]);
+
       await alicePage.evaluate(() => {
         document.documentElement.setAttribute("data-theme", "light");
       });
-      await alicePage.waitForTimeout(150);
-      await alicePage.screenshot({
-        path: "C:/Users/Shubham Sanap/.gemini/antigravity/brain/6be7e608-2829-4327-8985-094e6702ec2c/scratch/t24-replay-light.png",
-        fullPage: false,
-      });
+      await expect(speed4x).toHaveCSS("background-color", "rgb(6, 95, 70)");
+      await expect(speed4x).toHaveCSS("color", "rgb(255, 255, 255)");
+      const lightAxe = await new AxeBuilder({ page: alicePage })
+        .withTags(["wcag2a", "wcag2aa"])
+        .analyze();
+      expect(lightAxe.violations).toEqual([]);
+
       await alicePage.evaluate(() => {
         document.documentElement.setAttribute("data-theme", "dark");
       });
-
-      // Axe WCAG 2.1 AA check (0 violations)
-      const axeResults = await new AxeBuilder({ page: alicePage })
-        .withTags(["wcag2a", "wcag2aa"])
-        .analyze();
-      expect(axeResults.violations).toEqual([]);
+      await expect(speed4x).toHaveCSS("background-color", "rgb(16, 185, 129)");
 
       // 360x800 zero horizontal overflow check
       await alicePage.setViewportSize({ width: 360, height: 800 });

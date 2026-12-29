@@ -1,4 +1,16 @@
+import mongoose from "mongoose";
+import type { Server } from "socket.io";
 import { UserModel, IUser } from "../models/users.js";
+import { RoomModel } from "../models/rooms.js";
+import { RoomMemberModel } from "../models/room_members.js";
+import { ProblemModel } from "../models/problems.js";
+import { ProblemTestModel } from "../models/problem_tests.js";
+import { MessageModel } from "../models/messages.js";
+import { EventModel } from "../models/events.js";
+import { SubmissionModel } from "../models/submissions.js";
+import { CandidateReflectionModel } from "../models/candidate_reflections.js";
+import { outboxService } from "../events/outboxService.js";
+import { clientMapRepo } from "./clientMapRepo.js";
 import { mergeUserSettings, type UserSettings } from "@pairprep/shared";
 
 export class UserRepo {
@@ -174,6 +186,99 @@ export class UserRepo {
     return Array.isArray(updated.savedProblemIds)
       ? updated.savedProblemIds.map(String)
       : [];
+  }
+
+  /**
+   * Immediately deletes a user account and cascades all owned rooms, custom problems,
+   * reflections, memberships, and sessions while preserving other owners' rooms safely.
+   */
+  public async deleteAccountCascade(userId: string, io?: Server): Promise<boolean> {
+    // 1. Delete every room owned by this user via the durable outbox eviction pipeline
+    const ownedRooms = await RoomModel.find({
+      ownerId: userId,
+      status: { $ne: "deleted" },
+    })
+      .select("_id slug")
+      .lean()
+      .exec();
+
+    for (const owned of ownedRooms) {
+      const rid = String(owned._id);
+      try {
+        await outboxService.executeRoomDeletion({
+          roomId: rid,
+          slug: String(owned.slug),
+          io,
+        });
+      } catch {
+        // Proceed idempotently if room was concurrently deleted
+      }
+      await clientMapRepo.deleteByRoom(rid);
+    }
+
+    // 2. Delete user's private custom problems and their tests
+    const customProblems = await ProblemModel.find({
+      visibility: "private",
+      ownerId: userId,
+    })
+      .select("_id")
+      .lean()
+      .exec();
+    if (customProblems.length > 0) {
+      const problemIds = customProblems.map((p) => String(p._id));
+      await ProblemTestModel.deleteMany({ problemId: { $in: problemIds } }).exec();
+      await ProblemModel.deleteMany({ _id: { $in: problemIds } }).exec();
+    }
+
+    // 3. Remove memberships in other owners' rooms & safely decrement memberCount
+    await CandidateReflectionModel.deleteMany({ candidateMemberId: userId }).exec();
+    const otherMemberships = await RoomMemberModel.find({
+      memberId: userId,
+      removedAt: null,
+    })
+      .select("roomId")
+      .lean()
+      .exec();
+    const otherRoomIds = [...new Set(otherMemberships.map((m) => m.roomId))];
+    await RoomMemberModel.deleteMany({ memberId: userId }).exec();
+    for (const rid of otherRoomIds) {
+      const remainingCount = await RoomMemberModel.countDocuments({
+        roomId: rid,
+        removedAt: null,
+      }).exec();
+      await RoomModel.updateOne(
+        { _id: rid, status: { $ne: "deleted" } },
+        { $set: { memberCount: Math.max(1, remainingCount) } }
+      ).exec();
+    }
+
+    // 4. Anonymize denormalized display names inside other owners' rooms (zero PII kept)
+    await Promise.all([
+      MessageModel.updateMany(
+        { authorId: userId },
+        { $set: { authorName: "Deleted User" } }
+      ).exec(),
+      SubmissionModel.updateMany(
+        { userId },
+        { $set: { "submittedBy.displayName": "Deleted User" } }
+      ).exec(),
+      EventModel.updateMany(
+        { userId, "payload.memberName": { $exists: true } },
+        { $set: { "payload.memberName": "Deleted User" } }
+      ).exec(),
+    ]);
+
+    // 5. Purge all MongoDB sessions for this user (validated 24-hex ObjectId only — zero ReDoS)
+    if (mongoose.connection.readyState === 1 && /^[a-f0-9]{24}$/i.test(userId)) {
+      const pattern = `"passport":\\{"user":"${userId}"\\}`;
+      await mongoose.connection
+        .collection("sessions")
+        .deleteMany({ session: { $regex: pattern } });
+    }
+
+    // 6. Delete user document (removes email, displayName, avatarUrl, settings, savedProblemIds)
+    const deleted = await UserModel.findByIdAndDelete(userId).exec();
+    return deleted !== null;
   }
 }
 

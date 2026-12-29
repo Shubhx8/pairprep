@@ -138,6 +138,8 @@ export function useRoomSocket({
   const deliberatelyClosedRef = useRef(false);
   const currentMemberRef = useRef(currentMember);
   currentMemberRef.current = currentMember;
+  const slugRef = useRef(slug);
+  slugRef.current = slug;
   const currentMemberId = currentMember?.id;
   const inFlightDeliveredIdsRef = useRef<Set<string>>(new Set());
   const confirmedDeliveredIdsRef = useRef<Set<string>>(new Set());
@@ -684,8 +686,10 @@ export function useRoomSocket({
   acknowledgeUndeliveredMessagesRef.current = acknowledgeUndeliveredMessages;
 
   // Main socket lifecycle effect: lazy load socket.io-client inside room chunk only
+  // Keyed on roomId (not slug) so room link rotation keeps the socket connected without flicker.
   useEffect(() => {
-    if (!enabled || !roomId || !slug || !currentMemberId) {
+    const activeSlug = slugRef.current;
+    if (!enabled || !roomId || !activeSlug || !currentMemberId) {
       setConnectionStatus("idle");
       return;
     }
@@ -694,7 +698,7 @@ export function useRoomSocket({
     let isCancelled = false;
 
     // Load initial chat history on mount
-    fetchChatHistory(slug).then((initialHistory) => {
+    fetchChatHistory(activeSlug).then((initialHistory) => {
       if (!isCancelled) {
         messagesRef.current = initialHistory;
         setMessages(initialHistory);
@@ -744,8 +748,8 @@ export function useRoomSocket({
           // If reconnecting from previous disconnect, execute state catch-up
           if (isReconnectingRef.current) {
             isReconnectingRef.current = false;
-            if (slug) {
-              reconcileOnReconnect(slug);
+            if (slugRef.current) {
+              reconcileOnReconnect(slugRef.current);
             }
           }
         };
@@ -1089,7 +1093,6 @@ export function useRoomSocket({
   }, [
     enabled,
     roomId,
-    slug,
     currentMemberId,
     serverUrl,
     fetchChatHistory,

@@ -127,6 +127,8 @@ describe("Room & Roles API (Task T05)", () => {
       { method: "PATCH", path: "/:slug/members/:id" },
       { method: "DELETE", path: "/:slug/members/:id" },
       { method: "POST", path: "/:slug/end" },
+      { method: "PATCH", path: "/:slug" },
+      { method: "POST", path: "/:slug/rotate-link" },
       { method: "DELETE", path: "/:slug" },
       { method: "GET", path: "/:slug/problem" },
       { method: "PATCH", path: "/:slug/problem" },
@@ -281,7 +283,30 @@ describe("Room & Roles API (Task T05)", () => {
         .set("X-Requested-With", "pairprep");
       expect(endViewer.status).toBe(403);
 
-      // Endpoint 7: DELETE /api/v1/rooms/:slug (Owner only)
+      // Endpoint 7: PATCH /api/v1/rooms/:slug & POST /api/v1/rooms/:slug/rotate-link (Owner only)
+      const patchRoomEditor = await editorAgent
+        .patch(`/api/v1/rooms/${slug}`)
+        .set("X-Requested-With", "pairprep")
+        .send({ title: "Hijacked Title" });
+      expect(patchRoomEditor.status).toBe(403);
+
+      const patchRoomGuest = await guestThisRoom
+        .patch(`/api/v1/rooms/${slug}`)
+        .set("X-Requested-With", "pairprep")
+        .send({ title: "Guest Title" });
+      expect(patchRoomGuest.status).toBe(401);
+
+      const rotateViewer = await viewerAgent
+        .post(`/api/v1/rooms/${slug}/rotate-link`)
+        .set("X-Requested-With", "pairprep");
+      expect(rotateViewer.status).toBe(403);
+
+      const rotateGuest = await guestThisRoom
+        .post(`/api/v1/rooms/${slug}/rotate-link`)
+        .set("X-Requested-With", "pairprep");
+      expect(rotateGuest.status).toBe(401);
+
+      // Endpoint 8: DELETE /api/v1/rooms/:slug (Owner only)
       const delNonMember = await nonMemberAgent
         .delete(`/api/v1/rooms/${slug}`)
         .set("X-Requested-With", "pairprep");

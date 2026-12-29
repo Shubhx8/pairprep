@@ -1,6 +1,10 @@
 import { Router, Request, Response, NextFunction } from "express";
+import { rateLimit, ipKeyGenerator } from "express-rate-limit";
 import { z } from "zod";
+import { config } from "../config.js";
 import { requireAuth } from "../middleware/requireAuth.js";
+import { SESSION_COOKIE_NAME } from "../middleware/session.js";
+import { getSocketServer } from "../events/socketServer.js";
 import { userRepo } from "../repos/userRepo.js";
 import { problemRepo } from "../repos/problemRepo.js";
 import { SubmissionModel } from "../models/submissions.js";
@@ -49,10 +53,36 @@ function daysInMonth(year: number, month1Based: number): number {
   return new Date(Date.UTC(year, month1Based, 0)).getUTCDate();
 }
 
-export const meRouter = Router();
+const DeleteAccountBodySchema = z
+  .object({
+    confirm: z.literal("DELETE"),
+  })
+  .strict();
 
-// PRD 6.1: Profile routes require authentication
-meRouter.use(requireAuth);
+const deleteAccountLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 5,
+  keyGenerator: (req: Request) =>
+    req.user?.id || req.principal?.id || ipKeyGenerator(req.ip || "127.0.0.1"),
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (req: Request, res: Response) => {
+    const requestId =
+      (res.getHeader("X-Request-Id") as string) ||
+      (req.headers["x-request-id"] as string) ||
+      "";
+    res.setHeader("Retry-After", "60");
+    res.status(429).json({
+      error: {
+        code: "RATE_LIMIT_EXCEEDED",
+        message: "Too many account deletion attempts, please try again later",
+        requestId,
+      },
+    });
+  },
+});
+
+export const meRouter = Router();
 
 // Apply Cache-Control: no-store to me endpoints
 meRouter.use((_req: Request, res: Response, next: NextFunction) => {
@@ -60,6 +90,93 @@ meRouter.use((_req: Request, res: Response, next: NextFunction) => {
   res.setHeader("Pragma", "no-cache");
   next();
 });
+
+/**
+ * DELETE /api/v1/me (T26)
+ * Mounted BEFORE requireAuth so guests explicitly receive 403 FORBIDDEN (not 401).
+ */
+meRouter.delete(
+  "/",
+  deleteAccountLimiter,
+  async (req: Request, res: Response, next: NextFunction) => {
+    const requestId =
+      (res.getHeader("X-Request-Id") as string) ||
+      (req.headers["x-request-id"] as string) ||
+      "";
+
+    if (!req.principal) {
+      res.status(401).json({
+        error: {
+          code: "UNAUTHORIZED",
+          message: "Authentication required",
+          requestId,
+        },
+      });
+      return;
+    }
+
+    if (req.principal.type === "guest" || !req.user) {
+      res.status(403).json({
+        error: {
+          code: "FORBIDDEN",
+          message: "Only signed-in accounts can be deleted",
+          requestId,
+        },
+      });
+      return;
+    }
+
+    if (req.user.disabled) {
+      res.status(401).json({
+        error: {
+          code: "UNAUTHORIZED",
+          message: "Session is invalid or expired",
+          requestId,
+        },
+      });
+      return;
+    }
+
+    const parsed = DeleteAccountBodySchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: {
+          code: "VALIDATION_ERROR",
+          message: 'Confirmation must equal "DELETE"',
+          requestId,
+        },
+      });
+      return;
+    }
+
+    try {
+      const userId = req.user.id;
+      const io = getSocketServer();
+      await userRepo.deleteAccountCascade(userId, io);
+
+      await new Promise<void>((resolve) => {
+        if (!req.session) {
+          resolve();
+          return;
+        }
+        req.session.destroy(() => resolve());
+      });
+
+      res.clearCookie(SESSION_COOKIE_NAME, {
+        httpOnly: true,
+        secure: config.NODE_ENV === "production",
+        sameSite: "lax",
+        path: "/",
+      });
+      res.status(204).end();
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// PRD 6.1: Remaining profile routes require authentication
+meRouter.use(requireAuth);
 
 /**
  * GET /api/v1/me

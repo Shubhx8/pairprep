@@ -57,6 +57,7 @@ import type {
   SubmitStartedEventPayload,
 } from "@pairprep/shared/submissions";
 import type { AuthorJoinedPayload } from "@pairprep/shared/authorship";
+import { readActiveDocCode } from "../lib/languageDrafts.js";
 import { getParticipantColor } from "@pairprep/shared";
 import { useUserSettingsContext } from "../lib/UserSettingsContext.js";
 import { useCommandPalette } from "../lib/CommandPaletteContext.js";
@@ -973,7 +974,7 @@ export default function RoomPage() {
 
       const activeLang: SupportedEditorLanguage =
         selectedLanguage ?? (room?.language as SupportedEditorLanguage) ?? "python";
-      const code = sync.doc?.getText("code").toString() ?? "";
+      const code = readActiveDocCode(sync.doc, attachedProblemId, activeLang);
       if (!code.trim()) {
         setRunState((prev) => ({
           ...INITIAL_CONSOLE_RUN_STATE,
@@ -1720,7 +1721,7 @@ export default function RoomPage() {
 
     const activeLang: SupportedEditorLanguage =
       selectedLanguage ?? (room?.language as SupportedEditorLanguage) ?? "python";
-    const code = sync.doc?.getText("code").toString() ?? "";
+    const code = readActiveDocCode(sync.doc, attachedProblemId, activeLang);
     if (!code.trim()) {
       setSampleRunStatus("failed");
       setSampleRunErrorMessage("Write some code in the editor before running.");
@@ -1822,7 +1823,7 @@ export default function RoomPage() {
 
     const activeLang: SupportedEditorLanguage =
       selectedLanguage ?? (room?.language as SupportedEditorLanguage) ?? "python";
-    const code = sync.doc?.getText("code").toString() ?? "";
+    const code = readActiveDocCode(sync.doc, attachedProblemId, activeLang);
     if (!code.trim()) {
       setJudgeStatus("failed");
       setJudgeErrorMessage("Write some code in the editor before submitting.");

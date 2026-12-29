@@ -2,14 +2,19 @@ import type * as Y from "yjs";
 import type { ProblemStarterCode } from "@pairprep/shared/problems";
 import type { SupportedEditorLanguage } from "../components/CodeEditor.js";
 
+export const SUPPORTED_CODE_LANGUAGES: readonly SupportedEditorLanguage[] = [
+  "python",
+  "cpp",
+  "javascript",
+];
 export const LANGUAGE_DRAFTS_MAP_NAME = "languageDrafts";
 export const ROOM_CONFIG_MAP_NAME = "roomConfig";
 export const CODE_TEXT_FIELD_NAME = "code";
+export const LEGACY_MONACO_TEXT_FIELD_NAME = "monaco";
 export const LANGUAGE_SWITCH_ORIGIN = "local:language_switch";
 
 /**
- * Normalize line endings and strip trailing whitespace for starter-code equality checks
- * so untouched starter stubs (e.g., with a trailing newline or CRLF) aren't saved as drafts.
+ * Normalize line endings and strip trailing whitespace for starter-code equality checks.
  */
 export function normalizeCodeForCompare(value: string): string {
   return value.replace(/\r\n/g, "\n").trimEnd();
@@ -22,6 +27,30 @@ export function buildLanguageDraftKey(
   return `${problemId ?? "freeform"}:${language}`;
 }
 
+/**
+ * Deterministic Y.Text root field name scoped by problem and language so each
+ * language preserves its own independent CRDT history and true ATTR-1 clientIDs.
+ */
+export function buildCodeFieldName(
+  problemId: string | null | undefined,
+  language: SupportedEditorLanguage
+): string {
+  const scope =
+    typeof problemId === "string" && problemId.trim().length > 0
+      ? problemId.trim()
+      : "freeform";
+  return `code:${scope}:${language}`;
+}
+
+export function hasAnyScopedCodeField(
+  doc: Y.Doc,
+  problemId: string | null | undefined
+): boolean {
+  return SUPPORTED_CODE_LANGUAGES.some((lang) =>
+    doc.share.has(buildCodeFieldName(problemId, lang))
+  );
+}
+
 export function resolveStarterCode(
   starterCode: Partial<ProblemStarterCode> | null | undefined,
   language: SupportedEditorLanguage
@@ -30,84 +59,89 @@ export function resolveStarterCode(
   return typeof value === "string" ? value : "";
 }
 
-export interface SwapLanguageCodeOptions {
+/**
+ * Resolves the active Y.Text field for `(problemId, language)`, keeping full
+ * backward compatibility with legacy rooms that only store `doc.getText("code")`
+ * or `"monaco"`.
+ */
+export function resolveActiveCodeFieldName(
+  doc: Y.Doc | null | undefined,
+  problemId: string | null | undefined,
+  language: SupportedEditorLanguage
+): string {
+  const scoped = buildCodeFieldName(problemId, language);
+  if (!doc) return scoped;
+  if (doc.share.has(scoped)) return scoped;
+
+  if (doc.share.has(CODE_TEXT_FIELD_NAME)) {
+    const configMap = doc.share.has(ROOM_CONFIG_MAP_NAME)
+      ? doc.getMap(ROOM_CONFIG_MAP_NAME)
+      : null;
+    const legacyCodeLang = configMap?.get("legacyCodeLang");
+    if (typeof legacyCodeLang === "string") {
+      return legacyCodeLang === language ? CODE_TEXT_FIELD_NAME : scoped;
+    }
+    if (!hasAnyScopedCodeField(doc, problemId)) {
+      return CODE_TEXT_FIELD_NAME;
+    }
+    return scoped;
+  }
+
+  if (doc.share.has(LEGACY_MONACO_TEXT_FIELD_NAME)) {
+    return LEGACY_MONACO_TEXT_FIELD_NAME;
+  }
+
+  return scoped;
+}
+
+/**
+ * Reads the code text for the currently active `(problemId, language)` buffer.
+ */
+export function readActiveDocCode(
+  doc: Y.Doc | null | undefined,
+  problemId: string | null | undefined,
+  language: SupportedEditorLanguage
+): string {
+  if (!doc) return "";
+  const fieldName = resolveActiveCodeFieldName(doc, problemId, language);
+  if (!doc.share.has(fieldName)) return "";
+  return doc.getText(fieldName).toString();
+}
+
+export interface SwitchLanguageInDocOptions {
   doc: Y.Doc;
   prevLang: SupportedEditorLanguage;
   nextLang: SupportedEditorLanguage;
   problemId?: string | null;
-  starterCode?: Partial<ProblemStarterCode> | null;
 }
 
 /**
- * Atomically persist the current language's user draft (when non-empty and modified from
- * its starter template), load the target language's saved draft or starter template into
- * `Y.Text("code")`, and update `Y.Map("roomConfig").language` in ONE `doc.transact(...)`.
- *
- * Remote peers ONLY observe `roomConfig` for language state and rely on Yjs CRDT sync to
- * receive the single writer's atomic text swap (zero duplication).
+ * Non-destructively switches the room's shared active language by updating only
+ * `Y.Map("roomConfig").language` (and recording `legacyCodeLang` once if leaving
+ * a legacy single-buffer `"code"` room). Zero delete/insert on any `Y.Text` so
+ * server `SYSTEM_ACTOR_ID` starter attribution and multi-peer edits stay intact!
  */
-export function swapLanguageCodeInDoc({
+export function switchLanguageInDoc({
   doc,
   prevLang,
   nextLang,
   problemId = null,
-  starterCode = null,
-}: SwapLanguageCodeOptions): { nextText: string; savedPrevDraft: boolean } {
+}: SwitchLanguageInDocOptions): { nextFieldName: string } {
   if (prevLang === nextLang) {
-    return {
-      nextText: doc.getText(CODE_TEXT_FIELD_NAME).toString(),
-      savedPrevDraft: false,
-    };
+    return { nextFieldName: resolveActiveCodeFieldName(doc, problemId, nextLang) };
   }
-
-  let nextText = "";
-  let savedPrevDraft = false;
 
   doc.transact(() => {
     const configMap = doc.getMap(ROOM_CONFIG_MAP_NAME);
-
-    // If a problem is attached but starterCode hasn't loaded yet, switch language metadata
-    // only so we never misclassify an untouched starter stub as a custom draft or wipe it.
-    if (problemId && !starterCode) {
-      configMap.set("language", nextLang);
-      nextText = doc.getText(CODE_TEXT_FIELD_NAME).toString();
-      return;
+    if (
+      doc.share.has(CODE_TEXT_FIELD_NAME) &&
+      !hasAnyScopedCodeField(doc, problemId) &&
+      typeof configMap.get("legacyCodeLang") !== "string"
+    ) {
+      configMap.set("legacyCodeLang", prevLang);
     }
-
-    const draftsMap = doc.getMap<string>(LANGUAGE_DRAFTS_MAP_NAME);
-    const yText = doc.getText(CODE_TEXT_FIELD_NAME);
-    const currentText = yText.toString();
-
-    const prevKey = buildLanguageDraftKey(problemId, prevLang);
-    const nextKey = buildLanguageDraftKey(problemId, nextLang);
-    const prevStarter = resolveStarterCode(starterCode, prevLang);
-    const nextStarter = resolveStarterCode(starterCode, nextLang);
-
-    const hasUserDraft =
-      currentText.trim().length > 0 &&
-      normalizeCodeForCompare(currentText) !== normalizeCodeForCompare(prevStarter);
-
-    if (hasUserDraft) {
-      draftsMap.set(prevKey, currentText);
-      savedPrevDraft = true;
-    } else {
-      draftsMap.delete(prevKey);
-    }
-
-    const savedNextDraft = draftsMap.get(nextKey);
-    nextText = typeof savedNextDraft === "string" ? savedNextDraft : nextStarter;
-
-    if (currentText !== nextText) {
-      if (yText.length > 0) {
-        yText.delete(0, yText.length);
-      }
-      if (nextText.length > 0) {
-        yText.insert(0, nextText);
-      }
-    }
-
     configMap.set("language", nextLang);
   }, LANGUAGE_SWITCH_ORIGIN);
 
-  return { nextText, savedPrevDraft };
+  return { nextFieldName: resolveActiveCodeFieldName(doc, problemId, nextLang) };
 }

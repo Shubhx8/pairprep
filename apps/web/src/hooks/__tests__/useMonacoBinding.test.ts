@@ -263,7 +263,7 @@ describe("useMonacoBinding", () => {
     unmount();
   });
 
-  it("throttles local lastEditAt awareness updates to 200ms and does not recreate binding when user changes", () => {
+  it("throttles local lastEditAt awareness updates to 200ms and does not recreate binding when user changes", async () => {
     vi.useFakeTimers();
     try {
       const localState: Record<string, unknown> = {};
@@ -312,18 +312,20 @@ describe("useMonacoBinding", () => {
       // Rapid local edits trigger leading + trailing lastEditAt updates (throttled to 200ms)
       setLocalStateField.mockClear();
       const model = editor.getModel()!;
-      act(() => {
+      await act(async () => {
         model.applyEdits([{ range: new monaco.Range(1, 1, 1, 1), text: "a" }]);
         model.applyEdits([{ range: new monaco.Range(1, 2, 1, 2), text: "b" }]);
         model.applyEdits([{ range: new monaco.Range(1, 3, 1, 3), text: "c" }]);
+        await Promise.resolve();
       });
       const immediateCalls = setLocalStateField.mock.calls.filter(
         (c) => c[0] === "lastEditAt"
       );
       expect(immediateCalls).toHaveLength(1);
 
-      act(() => {
+      await act(async () => {
         vi.advanceTimersByTime(210);
+        await Promise.resolve();
       });
       const totalCalls = setLocalStateField.mock.calls.filter(
         (c) => c[0] === "lastEditAt"

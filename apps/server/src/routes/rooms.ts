@@ -42,6 +42,11 @@ import { UserModel } from "../models/users.js";
 import { GuestModel } from "../models/guests.js";
 import { registerRoomClientCacheEntry } from "../sync/hocuspocus.js";
 import {
+  SUPPORTED_CODE_LANGUAGES,
+  buildCodeFieldName,
+  seedAllProblemStarterBuffers,
+} from "../sync/codeFields.js";
+import {
   extractCanonicalDocText,
   flushRoom,
   getActiveLoadedDocuments,
@@ -208,12 +213,28 @@ roomsRouter.post(
           isGuest: false,
         });
 
-        // Atomic starterCode seeding into doc_snapshots (seq: 0, Y.Text "code") whenever non-empty
-        const starterCode = attachedProblem?.starterCode?.[language];
-        if (typeof starterCode === "string" && starterCode.length > 0) {
+        // Atomic starterCode seeding for ALL 3 languages into doc_snapshots (seq: 0)
+        // using the server Y.Doc clientID registered as SYSTEM_ACTOR_ID so switching
+        // languages preserves genuine Starter attribution with zero client re-inserts.
+        const hasAnyStarter = Boolean(
+          attachedProblem &&
+          SUPPORTED_CODE_LANGUAGES.some(
+            (lang) =>
+              typeof attachedProblem.starterCode?.[lang] === "string" &&
+              attachedProblem.starterCode[lang]!.length > 0
+          )
+        );
+        if (attachedProblem && hasAnyStarter) {
           const ydoc = new Y.Doc();
           try {
-            ydoc.getText("code").insert(0, starterCode);
+            ydoc.transact(() => {
+              seedAllProblemStarterBuffers(
+                ydoc,
+                String(attachedProblem._id),
+                attachedProblem.starterCode,
+                language
+              );
+            }, "server:problem_change");
             const encoded = Y.encodeStateAsUpdate(ydoc);
             await clientMapRepo.registerClient(room.id, ydoc.clientID, SYSTEM_ACTOR_ID);
             registerRoomClientCacheEntry(room.id, ydoc.clientID, SYSTEM_ACTOR_ID);
@@ -221,7 +242,7 @@ roomsRouter.post(
               roomId: room.id,
               seq: 0,
               state: Buffer.from(encoded),
-              text: starterCode,
+              text: attachedProblem.starterCode?.[language] ?? "",
             });
           } finally {
             ydoc.destroy();
@@ -1110,6 +1131,7 @@ roomsRouter.patch(
 
       let updatedRoom: IRoom | null = null;
       let codeSeeded = false;
+      let seededSystemClientId: number | null = null;
 
       await roomMutationBarrier.withAdmission(room.id, async () => {
         const currentRoom = await roomRepo.findById(room.id);
@@ -1127,6 +1149,33 @@ roomsRouter.patch(
         const prevStarter = prevProblem?.starterCode?.[currentRoom.language] ?? "";
         const nextStarter = nextProblem?.starterCode?.[currentRoom.language] ?? "";
 
+        const areAllProblemBuffersUntouched = (targetDoc: Y.Doc): boolean => {
+          const currentActive = extractCanonicalDocText(
+            targetDoc,
+            currentRoom.problemId,
+            currentRoom.language
+          );
+          if (currentActive !== "" && currentActive !== prevStarter) {
+            return false;
+          }
+          if (targetDoc.share.has("code")) {
+            const legacyText = targetDoc.getText("code").toString();
+            if (legacyText !== "" && legacyText !== prevStarter) {
+              return false;
+            }
+          }
+          for (const lang of SUPPORTED_CODE_LANGUAGES) {
+            const scoped = buildCodeFieldName(currentRoom.problemId, lang);
+            if (!targetDoc.share.has(scoped)) continue;
+            const text = targetDoc.getText(scoped).toString();
+            const expectedStarter = prevProblem?.starterCode?.[lang] ?? "";
+            if (text !== "" && text !== expectedStarter) {
+              return false;
+            }
+          }
+          return true;
+        };
+
         updatedRoom = await roomRepo.updateProblemId(currentRoom.id, canonicalProblemId);
         if (!updatedRoom) {
           throw new AppError(
@@ -1139,43 +1188,50 @@ roomsRouter.patch(
         if (!isRoomPersistencePending(currentRoom.id)) {
           const liveDoc = getActiveLoadedDocuments().get(currentRoom.id);
           if (liveDoc) {
-            const currentText = extractCanonicalDocText(liveDoc);
-            if (currentText === "" || currentText === prevStarter) {
-              if (currentText !== nextStarter) {
-                const captured: Uint8Array[] = [];
-                const onUpdate = (u: Uint8Array) => captured.push(u);
-                liveDoc.on("update", onUpdate);
-                try {
-                  liveDoc.transact(() => {
-                    const ytext = liveDoc.getText("code");
-                    if (ytext.length > 0) ytext.delete(0, ytext.length);
-                    if (nextStarter.length > 0) ytext.insert(0, nextStarter);
-                    // Clear stale per-language drafts for the newly attached problem on explicit reset
-                    const draftsMap = liveDoc.getMap<string>("languageDrafts");
-                    const prefix = `${canonicalProblemId ?? "freeform"}:`;
-                    for (const key of Array.from(draftsMap.keys())) {
-                      if (key.startsWith(prefix)) draftsMap.delete(key);
+            if (areAllProblemBuffersUntouched(liveDoc)) {
+              const captured: Uint8Array[] = [];
+              const onUpdate = (u: Uint8Array) => captured.push(u);
+              liveDoc.on("update", onUpdate);
+              try {
+                liveDoc.transact(() => {
+                  seedAllProblemStarterBuffers(
+                    liveDoc,
+                    canonicalProblemId,
+                    nextProblem?.starterCode ?? null,
+                    currentRoom.language
+                  );
+                  if (liveDoc.share.has("code")) {
+                    const legacyText = liveDoc.getText("code");
+                    if (legacyText.length > 0) {
+                      legacyText.delete(0, legacyText.length);
                     }
-                  }, "server:problem_change");
-                } finally {
-                  liveDoc.off("update", onUpdate);
-                }
-                if (captured.length > 0) {
-                  await clientMapRepo.registerClient(
-                    currentRoom.id,
-                    liveDoc.clientID,
-                    SYSTEM_ACTOR_ID
-                  );
-                  registerRoomClientCacheEntry(
-                    currentRoom.id,
-                    liveDoc.clientID,
-                    SYSTEM_ACTOR_ID
-                  );
-                  const merged =
-                    captured.length === 1 ? captured[0]! : Y.mergeUpdates(captured);
-                  queueUpdate(currentRoom.id, "system:problem_change", merged, liveDoc);
-                  await flushRoom(currentRoom.id, true);
-                }
+                  }
+                  // Clear stale legacy per-language drafts for the newly attached problem
+                  const draftsMap = liveDoc.getMap<string>("languageDrafts");
+                  const prefix = `${canonicalProblemId ?? "freeform"}:`;
+                  for (const key of Array.from(draftsMap.keys())) {
+                    if (key.startsWith(prefix)) draftsMap.delete(key);
+                  }
+                }, "server:problem_change");
+              } finally {
+                liveDoc.off("update", onUpdate);
+              }
+              if (captured.length > 0) {
+                await clientMapRepo.registerClient(
+                  currentRoom.id,
+                  liveDoc.clientID,
+                  SYSTEM_ACTOR_ID
+                );
+                registerRoomClientCacheEntry(
+                  currentRoom.id,
+                  liveDoc.clientID,
+                  SYSTEM_ACTOR_ID
+                );
+                seededSystemClientId = liveDoc.clientID;
+                const merged =
+                  captured.length === 1 ? captured[0]! : Y.mergeUpdates(captured);
+                queueUpdate(currentRoom.id, "system:problem_change", merged, liveDoc);
+                await flushRoom(currentRoom.id, true);
               }
               codeSeeded = true;
             }
@@ -1197,14 +1253,28 @@ roomsRouter.patch(
                     Y.applyUpdate(ydoc, u.update);
                   }
                 }
-                const currentText = extractCanonicalDocText(ydoc);
-                if (currentText === "" || currentText === prevStarter) {
+                if (areAllProblemBuffersUntouched(ydoc)) {
+                  const hasAnyNextStarter = Boolean(
+                    nextProblem &&
+                    SUPPORTED_CODE_LANGUAGES.some(
+                      (lang) =>
+                        typeof nextProblem.starterCode?.[lang] === "string" &&
+                        nextProblem.starterCode[lang]!.length > 0
+                    )
+                  );
                   if (updates.length === 0) {
                     await docSnapshotRepo.deleteByRoom(currentRoom.id);
-                    if (nextStarter.length > 0) {
+                    if (nextProblem && hasAnyNextStarter) {
                       const nextDoc = new Y.Doc();
                       try {
-                        nextDoc.getText("code").insert(0, nextStarter);
+                        nextDoc.transact(() => {
+                          seedAllProblemStarterBuffers(
+                            nextDoc,
+                            canonicalProblemId,
+                            nextProblem.starterCode,
+                            currentRoom.language
+                          );
+                        }, "server:problem_change");
                         const encoded = Y.encodeStateAsUpdate(nextDoc);
                         await clientMapRepo.registerClient(
                           currentRoom.id,
@@ -1216,6 +1286,7 @@ roomsRouter.patch(
                           nextDoc.clientID,
                           SYSTEM_ACTOR_ID
                         );
+                        seededSystemClientId = nextDoc.clientID;
                         await docSnapshotRepo.createSnapshot({
                           roomId: currentRoom.id,
                           seq: 0,
@@ -1226,15 +1297,24 @@ roomsRouter.patch(
                         nextDoc.destroy();
                       }
                     }
-                  } else if (currentText !== nextStarter) {
+                  } else {
                     const captured: Uint8Array[] = [];
                     const onUpdate = (u: Uint8Array) => captured.push(u);
                     ydoc.on("update", onUpdate);
                     try {
                       ydoc.transact(() => {
-                        const ytext = ydoc.getText("code");
-                        if (ytext.length > 0) ytext.delete(0, ytext.length);
-                        if (nextStarter.length > 0) ytext.insert(0, nextStarter);
+                        seedAllProblemStarterBuffers(
+                          ydoc,
+                          canonicalProblemId,
+                          nextProblem?.starterCode ?? null,
+                          currentRoom.language
+                        );
+                        if (ydoc.share.has("code")) {
+                          const legacyText = ydoc.getText("code");
+                          if (legacyText.length > 0) {
+                            legacyText.delete(0, legacyText.length);
+                          }
+                        }
                         const draftsMap = ydoc.getMap<string>("languageDrafts");
                         const prefix = `${canonicalProblemId ?? "freeform"}:`;
                         for (const key of Array.from(draftsMap.keys())) {
@@ -1257,6 +1337,7 @@ roomsRouter.patch(
                       ydoc.clientID,
                       SYSTEM_ACTOR_ID
                     );
+                    seededSystemClientId = ydoc.clientID;
                     await docUpdateRepo.appendUpdate({
                       roomId: currentRoom.id,
                       seq: nextSeq,
@@ -1284,6 +1365,9 @@ roomsRouter.patch(
       emitRoomEvent(room.id, ServerEventName.ROOM_PROBLEM_CHANGED, {
         roomId: room.id,
         problemId: canonicalProblemId,
+        ...(seededSystemClientId !== null
+          ? { systemClientId: seededSystemClientId }
+          : {}),
       });
 
       res.json({

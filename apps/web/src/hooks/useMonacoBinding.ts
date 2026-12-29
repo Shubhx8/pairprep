@@ -309,8 +309,57 @@ export function useMonacoBinding(
       awareness.on("change", handleAwarenessChange);
     }
 
-    // 2. Construct MonacoBinding connecting Y.Text, Monaco ITextModel, editor, and awareness
-    const activeBinding = new MonacoBinding(ytext, model, new Set([editor]), awareness);
+    // 2. Construct MonacoBinding connecting Y.Text, Monaco ITextModel, editor, and awareness.
+    // Capture y-monaco's undisposed onDidChangeCursorSelection listener (fixed cleanup on
+    // language switch) and defer _rerenderDecorations via queueMicrotask so awareness writes
+    // inside Monaco events can never re-enter editor.deltaDecorations() recursively.
+    const capturedCursorDisposables: monaco.IDisposable[] = [];
+    const mutableEditor = editor as unknown as {
+      onDidChangeCursorSelection?: monaco.editor.IStandaloneCodeEditor["onDidChangeCursorSelection"];
+    };
+    const origOnCursorSel =
+      typeof editor.onDidChangeCursorSelection === "function"
+        ? editor.onDidChangeCursorSelection.bind(editor)
+        : null;
+    if (origOnCursorSel) {
+      mutableEditor.onDidChangeCursorSelection = ((
+        ...args: Parameters<typeof origOnCursorSel>
+      ) => {
+        const d = origOnCursorSel(...args);
+        capturedCursorDisposables.push(d);
+        return d;
+      }) as typeof origOnCursorSel;
+    }
+
+    let activeBinding: MonacoBinding;
+    try {
+      activeBinding = new MonacoBinding(ytext, model, new Set([editor]), awareness);
+    } finally {
+      if (origOnCursorSel) {
+        mutableEditor.onDidChangeCursorSelection = origOnCursorSel;
+      }
+    }
+
+    let isBindingDestroyed = false;
+    let rerenderQueued = false;
+    const bindingWithInternal = activeBinding as unknown as {
+      _rerenderDecorations?: () => void;
+    };
+    const origRerender = bindingWithInternal._rerenderDecorations;
+    if (typeof origRerender === "function" && awareness) {
+      awareness.off("change", origRerender);
+      const deferredRerender = () => {
+        if (!isCurrent || isBindingDestroyed || rerenderQueued) return;
+        rerenderQueued = true;
+        queueMicrotask(() => {
+          rerenderQueued = false;
+          if (!isCurrent || isBindingDestroyed || model.isDisposed()) return;
+          origRerender();
+        });
+      };
+      bindingWithInternal._rerenderDecorations = deferredRerender;
+      awareness.on("change", deferredRerender);
+    }
 
     // 3. Throttled local `lastEditAt` awareness publishing (200 ms, leading + trailing)
     let lastPublishedEditMs = 0;
@@ -320,7 +369,11 @@ export function useMonacoBinding(
     const publishLocalEdit = () => {
       if (!isCurrent || !awareness) return;
       lastPublishedEditMs = Date.now();
-      awareness.setLocalStateField("lastEditAt", lastPublishedEditMs);
+      const ts = lastPublishedEditMs;
+      queueMicrotask(() => {
+        if (!isCurrent || isBindingDestroyed || !awareness) return;
+        awareness.setLocalStateField("lastEditAt", ts);
+      });
     };
 
     const handleLocalEditForAwareness = (_event: Y.YTextEvent, tx: Y.Transaction) => {
@@ -353,10 +406,17 @@ export function useMonacoBinding(
 
     ytext.observe(handleLocalEditForAwareness);
 
-    let isBindingDestroyed = false;
     const safeDestroyBinding = () => {
       if (isBindingDestroyed) return;
       isBindingDestroyed = true;
+      for (const d of capturedCursorDisposables) {
+        try {
+          d.dispose();
+        } catch {
+          // ignore
+        }
+      }
+      capturedCursorDisposables.length = 0;
       try {
         activeBinding.destroy();
       } catch (err) {

@@ -1,4 +1,13 @@
-import { useState, useEffect, useCallback, useRef, lazy, Suspense, type FC } from "react";
+import {
+  useState,
+  useEffect,
+  useCallback,
+  useMemo,
+  useRef,
+  lazy,
+  Suspense,
+  type FC,
+} from "react";
 import type * as monaco from "monaco-editor";
 import type * as Y from "yjs";
 import type { HocuspocusProvider } from "@hocuspocus/provider";
@@ -36,7 +45,12 @@ import {
   saveHighlightsEnabled,
 } from "../lib/liveIndicatorHelpers.js";
 import { buildExportFilename, downloadCodeFile } from "../lib/exportCode.js";
-import { ROOM_CONFIG_MAP_NAME, swapLanguageCodeInDoc } from "../lib/languageDrafts.js";
+import {
+  ROOM_CONFIG_MAP_NAME,
+  readActiveDocCode,
+  resolveActiveCodeFieldName,
+  switchLanguageInDoc,
+} from "../lib/languageDrafts.js";
 import type { RoomSyncStatus } from "../hooks/useRoomSync.js";
 import { FileCode, Lock, Code2, Activity, Sparkles, Download, Eye } from "lucide-react";
 
@@ -98,7 +112,7 @@ export const CollaborativeEditor: FC<CollaborativeEditorProps> = ({
   language,
   onLanguageChange,
   problemId = null,
-  starterCode = null,
+  starterCode: _starterCode = null,
   onRun,
   onTypingUsersChange,
   readOnly = false,
@@ -175,10 +189,18 @@ export const CollaborativeEditor: FC<CollaborativeEditorProps> = ({
     }
   }, [showAuthors, onUpdateEditorSettings]);
 
+  const [configVersion, setConfigVersion] = useState(0);
+  const activeFieldName = useMemo(
+    () => resolveActiveCodeFieldName(doc, problemId, language),
+    [doc, problemId, language, configVersion]
+  );
+
   const handleExportCode = useCallback(() => {
-    const code = doc?.getText("code").toString() ?? editor?.getValue() ?? "";
+    const code = doc
+      ? readActiveDocCode(doc, problemId, language)
+      : (editor?.getValue() ?? "");
     downloadCodeFile(code, roomTitle, language);
-  }, [doc, editor, roomTitle, language]);
+  }, [doc, editor, roomTitle, language, problemId, configVersion]);
 
   // Trigger Monaco layout when returning to visible Editor tab on <1024px viewports
   useEffect(() => {
@@ -220,12 +242,12 @@ export const CollaborativeEditor: FC<CollaborativeEditorProps> = ({
     };
   }, [editor, monacoApi]);
 
-  // Bind Monaco to shared Y.Doc (doc.getText("code")) and provider awareness
+  // Bind Monaco to the active per-language Y.Text buffer (preserving legacy "code" fallback)
   const { binding, isBound } = useMonacoBinding({
     editor,
     doc,
     provider,
-    fieldName: "code",
+    fieldName: activeFieldName,
     user,
   });
 
@@ -237,7 +259,7 @@ export const CollaborativeEditor: FC<CollaborativeEditorProps> = ({
     provider,
     binding,
     isSynced,
-    fieldName: "code",
+    fieldName: activeFieldName,
     highlightsEnabled,
     suppressBackgroundFill: showAuthors,
   });
@@ -257,13 +279,14 @@ export const CollaborativeEditor: FC<CollaborativeEditorProps> = ({
   }, [liveIndicators.typingUsers, onTypingUsersChange]);
 
   // Room-shared language preference synchronized via Yjs Y.Map ("roomConfig" -> "language").
-  // Remote peers ONLY update their local language state / Monaco syntax mode; Yjs CRDT sync
-  // propagates the single writer's atomic starter/draft swap in `Y.Text("code")`.
+  // Switching languages changes only metadata and rebinds to the target language's Y.Text
+  // buffer so Starter (__system__) and multi-peer authorship stay 100% authentic.
   useEffect(() => {
     if (!doc) return;
     const configMap = doc.getMap(ROOM_CONFIG_MAP_NAME);
 
     const syncLanguage = () => {
+      setConfigVersion((v) => v + 1);
       const sharedLang = configMap.get("language");
       if (typeof sharedLang === "string") {
         const normalized = normalizeLanguage(sharedLang);
@@ -283,12 +306,11 @@ export const CollaborativeEditor: FC<CollaborativeEditorProps> = ({
   const handleLanguageSelect = (newLang: SupportedEditorLanguage) => {
     if (!isValidEditorLanguage(newLang) || readOnly || newLang === language) return;
     if (doc) {
-      swapLanguageCodeInDoc({
+      switchLanguageInDoc({
         doc,
         prevLang: language,
         nextLang: newLang,
         problemId,
-        starterCode,
       });
     } else {
       onLanguageChange?.(newLang);
@@ -471,6 +493,7 @@ export const CollaborativeEditor: FC<CollaborativeEditorProps> = ({
   return (
     <div
       data-testid="collaborative-editor"
+      data-active-field={activeFieldName}
       className={`flex-1 bg-surface border border-border-subtle rounded-xl flex flex-col overflow-hidden shadow-inner ${className}`}
     >
       {/* Editor Header Bar */}
@@ -609,7 +632,7 @@ export const CollaborativeEditor: FC<CollaborativeEditorProps> = ({
             doc={doc}
             roomSlug={roomSlug}
             language={language}
-            fieldName="code"
+            fieldName={activeFieldName}
             latestAuthorJoined={latestAuthorJoined}
             onActiveAuthorChange={setActiveAuthorReadout}
           />

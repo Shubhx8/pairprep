@@ -514,7 +514,11 @@ test.describe("Task 14 — Resizable Layout, Editor Options, Export & Responsive
           }
         ).__pairprep_sync;
         if (!sync) throw new Error("Missing __pairprep_sync");
-        sync.doc.getText("code").insert(0, "def solve():\n  val = 1\n  return val\n");
+        const field =
+          document
+            .querySelector('[data-testid="collaborative-editor"]')
+            ?.getAttribute("data-active-field") ?? "code";
+        sync.doc.getText(field).insert(0, "def solve():\n  val = 1\n  return val\n");
       });
       await expect(editor).toContainText("return val");
 
@@ -527,7 +531,11 @@ test.describe("Task 14 — Resizable Layout, Editor Options, Export & Responsive
               };
             }
           ).__pairprep_sync;
-          return sync?.doc.getText("code").toString() ?? "";
+          const field =
+            document
+              .querySelector('[data-testid="collaborative-editor"]')
+              ?.getAttribute("data-active-field") ?? "code";
+          return sync?.doc.getText(field).toString() ?? "";
         });
 
       // Place caret on line 2 (`  val = 1`)

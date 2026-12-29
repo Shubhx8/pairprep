@@ -282,6 +282,9 @@ test.describe("T16 Polish, Command Palette, Vim, WCAG 2.1 AA & Performance", () 
       await expect(host.page.locator(".monaco-editor")).toContainText("z", {
         timeout: 5_000,
       });
+      await expect(host.page.locator(".yRemoteSelectionHead").first()).toBeVisible({
+        timeout: 5_000,
+      });
       const headOffsets = await host.page.evaluate(() => {
         const ed = document.querySelector(".monaco-editor")?.getBoundingClientRect();
         const head = document
@@ -763,7 +766,7 @@ test.describe("T16 Polish, Command Palette, Vim, WCAG 2.1 AA & Performance", () 
         const peer = peers[tick % peers.length];
         tick++;
         if (!peer) return;
-        const ytext = peer.doc.getText("code");
+        const ytext = peer.doc.getText("code:freeform:python");
         peer.doc.transact(() => {
           ytext.insert(ytext.length, "*");
         });

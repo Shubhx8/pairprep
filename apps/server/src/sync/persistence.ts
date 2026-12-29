@@ -1206,20 +1206,20 @@ async function takeSnapshotLocked(
   await saveSnapshot(roomId, currentSeq, fullDocState, document);
 }
 
+import { resolveActiveCodeFieldName } from "./codeFields.js";
+
 /**
  * Extracts canonical document text for snapshots.
- * If canonical "code" is present in document.share, its text is returned
- * (even if intentionally empty "").
- * Only if "code" is completely absent from document.share does it fall back to legacy "monaco".
+ * Reads the active per-language Y.Text buffer (`code:<problemId|freeform>:<lang>`)
+ * when present, falling back to legacy `"code"` or `"monaco"` for older rooms.
  */
-export function extractCanonicalDocText(document: Y.Doc): string {
-  if (document.share.has("code")) {
-    return document.getText("code").toString();
-  }
-  if (document.share.has("monaco")) {
-    return document.getText("monaco").toString();
-  }
-  return "";
+export function extractCanonicalDocText(
+  document: Y.Doc,
+  problemId?: string | null,
+  language?: string | null
+): string {
+  const fieldName = resolveActiveCodeFieldName(document, problemId, language);
+  return document.share.has(fieldName) ? document.getText(fieldName).toString() : "";
 }
 
 /**

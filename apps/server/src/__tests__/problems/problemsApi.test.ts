@@ -596,8 +596,9 @@ describe("Problem Bank API & Hidden-Test Isolation (/api/v1/problems)", () => {
       expect(swap1.body.codeSeeded).toBe(true);
       expect(extractCanonicalDocText(liveDoc)).toBe("print('p2')");
 
-      // Simulate user editing the document — next swap must preserve their code
-      liveDoc.getText("code").insert(liveDoc.getText("code").length, "\n# user edit");
+      // Simulate user editing the active problem's python buffer — next swap must preserve their code
+      const p2PythonText = liveDoc.getText(`code:${String(p2._id)}:python`);
+      p2PythonText.insert(p2PythonText.length, "\n# user edit");
       const swap2 = await aliceAgent
         .patch(`/api/v1/rooms/${slug}/problem`)
         .set("X-Requested-With", "pairprep")

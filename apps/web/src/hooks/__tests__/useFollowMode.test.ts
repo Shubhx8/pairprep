@@ -115,7 +115,7 @@ describe("useFollowMode", () => {
     vi.restoreAllMocks();
   });
 
-  it("publishes initial viewportTopLine on mount and throttles scroll updates at 100ms leading+trailing", () => {
+  it("publishes initial viewportTopLine on mount and throttles scroll updates at 100ms leading+trailing", async () => {
     const doc = new Y.Doc();
     const awareness = createFakeAwareness(doc.clientID);
     const provider = { awareness } as unknown as HocuspocusProvider;
@@ -149,7 +149,9 @@ describe("useFollowMode", () => {
     // Advance past initial publish window, then burst 3 scrolls within 50ms
     vi.advanceTimersByTime(FOLLOW_VIEWPORT_THROTTLE_MS);
     fake.setVisibleRange(12, 31);
-    fake.fireScroll(true); // leading publish immediately
+    fake.fireScroll(true); // leading publish deferred via queueMicrotask (never sync in Monaco event)
+    expect(awareness.setLocalState).not.toHaveBeenCalled();
+    await Promise.resolve();
     expect(awareness.setLocalState).toHaveBeenCalledTimes(1);
     expect(awareness.setLocalState).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -165,6 +167,7 @@ describe("useFollowMode", () => {
     vi.advanceTimersByTime(20);
     fake.setVisibleRange(40, 59);
     fake.fireScroll(true);
+    await Promise.resolve();
     expect(awareness.setLocalState).not.toHaveBeenCalled();
 
     // Trailing fires precisely at 100ms mark with latest bounds (40..59) in one atomic call
@@ -174,6 +177,20 @@ describe("useFollowMode", () => {
       expect.objectContaining({
         viewportTopLine: 40,
         viewportBottomLine: 59,
+      })
+    );
+
+    // Cursor selection callback also defers awareness.setLocalState asynchronously
+    // so y-monaco deltaDecorations() can never re-enter synchronously.
+    awareness.setLocalState.mockClear();
+    vi.advanceTimersByTime(FOLLOW_VIEWPORT_THROTTLE_MS);
+    fake.fireCursor();
+    expect(awareness.setLocalState).not.toHaveBeenCalled();
+    await Promise.resolve();
+    expect(awareness.setLocalState).toHaveBeenCalledTimes(1);
+    expect(awareness.setLocalState).toHaveBeenCalledWith(
+      expect.objectContaining({
+        cursorUpdatedAt: expect.any(Number),
       })
     );
 

@@ -404,7 +404,11 @@ test.describe("T21 3-Column Problem Hub, Streak Calendar, PB-4, INT-5 UI & Mobil
             };
           }
         ).__pairprep_sync;
-        const t = sync?.doc?.getText("code");
+        const field =
+          document
+            .querySelector('[data-testid="collaborative-editor"]')
+            ?.getAttribute("data-active-field") ?? "code";
+        const t = sync?.doc?.getText(field);
         if (t) {
           if (t.length > 0) t.delete(0, t.length);
           t.insert(0, "print('wrong')\n");
@@ -458,7 +462,11 @@ test.describe("T21 3-Column Problem Hub, Streak Calendar, PB-4, INT-5 UI & Mobil
             };
           }
         ).__pairprep_sync;
-        const t = sync?.doc?.getText("code");
+        const field =
+          document
+            .querySelector('[data-testid="collaborative-editor"]')
+            ?.getAttribute("data-active-field") ?? "code";
+        const t = sync?.doc?.getText(field);
         if (t) {
           if (t.length > 0) t.delete(0, t.length);
           t.insert(0, "# PASS_ALL\nprint('ok')\n");

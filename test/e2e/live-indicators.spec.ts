@@ -289,7 +289,11 @@ test.describe("Live Change Indicators (T13 / LIVE-1..8)", () => {
         const lines = Array.from({ length: 35 }, (_, i) =>
           i === 19 ? "const TARGET_SENTINEL = 42;" : `const line_${i + 1} = ${i + 1};`
         ).join("\n");
-        sync.doc.getText("code").insert(0, lines);
+        const field =
+          document
+            .querySelector('[data-testid="collaborative-editor"]')
+            ?.getAttribute("data-active-field") ?? "code";
+        sync.doc.getText(field).insert(0, lines);
       });
 
       await guestPage.waitForFunction(
@@ -301,9 +305,11 @@ test.describe("Live Change Indicators (T13 / LIVE-1..8)", () => {
               };
             }
           ).__pairprep_sync;
-          return Boolean(
-            sync?.doc.getText("code").toString().includes("TARGET_SENTINEL")
-          );
+          const field =
+            document
+              .querySelector('[data-testid="collaborative-editor"]')
+              ?.getAttribute("data-active-field") ?? "code";
+          return Boolean(sync?.doc.getText(field).toString().includes("TARGET_SENTINEL"));
         },
         undefined,
         { timeout: 8000 }
@@ -329,7 +335,11 @@ test.describe("Live Change Indicators (T13 / LIVE-1..8)", () => {
             };
           }
         ).__pairprep_sync;
-        return sync?.doc.getText("code").toString().indexOf("TARGET_SENTINEL") ?? -1;
+        const field =
+          document
+            .querySelector('[data-testid="collaborative-editor"]')
+            ?.getAttribute("data-active-field") ?? "code";
+        return sync?.doc.getText(field).toString().indexOf("TARGET_SENTINEL") ?? -1;
       });
       expect(beforeOffset).toBeGreaterThan(0);
 
@@ -368,7 +378,11 @@ test.describe("Live Change Indicators (T13 / LIVE-1..8)", () => {
           }
         ).__pairprep_sync;
         if (!sync) throw new Error("Missing __pairprep_sync");
-        sync.doc.getText("code").insert(0, "// top\n".repeat(10));
+        const field =
+          document
+            .querySelector('[data-testid="collaborative-editor"]')
+            ?.getAttribute("data-active-field") ?? "code";
+        sync.doc.getText(field).insert(0, "// top\n".repeat(10));
       });
 
       // Wait on Y.Doc (not virtualized DOM) so we don't confuse viewport stability with missing sync
@@ -382,7 +396,11 @@ test.describe("Live Change Indicators (T13 / LIVE-1..8)", () => {
                 };
               }
             ).__pairprep_sync;
-            return sync?.doc.getText("code").toString() ?? "";
+            const field =
+              document
+                .querySelector('[data-testid="collaborative-editor"]')
+                ?.getAttribute("data-active-field") ?? "code";
+            return sync?.doc.getText(field).toString() ?? "";
           })
         )
         .toContain("// top");
@@ -454,7 +472,11 @@ test.describe("Live Change Indicators (T13 / LIVE-1..8)", () => {
             };
           }
         ).__pairprep_sync;
-        sync?.doc.getText("code").insert(0, "// offscreen-ping ");
+        const field =
+          document
+            .querySelector('[data-testid="collaborative-editor"]')
+            ?.getAttribute("data-active-field") ?? "code";
+        sync?.doc.getText(field).insert(0, "// offscreen-ping ");
       });
 
       const cue = hostPage.getByTestId("offscreen-cue-above");
@@ -514,7 +536,11 @@ test.describe("Live Change Indicators (T13 / LIVE-1..8)", () => {
             };
           }
         ).__pairprep_sync;
-        sync?.doc.getText("code").insert(0, "print('bulk')\n".repeat(40));
+        const field =
+          document
+            .querySelector('[data-testid="collaborative-editor"]')
+            ?.getAttribute("data-active-field") ?? "code";
+        sync?.doc.getText(field).insert(0, "print('bulk')\n".repeat(40));
       });
 
       const notice = hostPage.getByTestId("bulk-edit-notice");
@@ -584,7 +610,11 @@ test.describe("Live Change Indicators (T13 / LIVE-1..8)", () => {
                 };
               }
             ).__pairprep_sync;
-            return sync?.doc.getText("code").toString() ?? "";
+            const field =
+              document
+                .querySelector('[data-testid="collaborative-editor"]')
+                ?.getAttribute("data-active-field") ?? "code";
+            return sync?.doc.getText(field).toString() ?? "";
           })
         )
         .toContain("quiet");

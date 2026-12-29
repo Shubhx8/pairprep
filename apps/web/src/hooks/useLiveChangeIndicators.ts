@@ -368,6 +368,8 @@ export function useLiveChangeIndicators(
 
   const suppressBgRef = useRef(suppressBackgroundFill);
   suppressBgRef.current = suppressBackgroundFill;
+
+  const prevFieldNameRef = useRef<string | null>(null);
   const reflushStylesRef = useRef<() => void>(() => {});
 
   useEffect(() => {
@@ -987,8 +989,24 @@ export function useLiveChangeIndicators(
         ? "pairprep-remote-edit--static"
         : "pairprep-remote-edit";
 
+      const rawSystemClientIds = doc.share.has("roomConfig")
+        ? doc.getMap("roomConfig").get("systemClientIds")
+        : null;
+      const systemClientIdSet = new Set<number>(
+        Array.isArray(rawSystemClientIds)
+          ? rawSystemClientIds.filter((v): v is number => typeof v === "number")
+          : []
+      );
+
       authorGroups.forEach((group) => {
         const { author, totalLines, minStartLine, maxEndLine, items } = group;
+
+        // Server-seeded starter code updates announce clearly and never flash
+        // ephemeral "Someone edited" highlights (cosmetic only; ATTR-1 uses client_map).
+        if (author.clientId >= 0 && systemClientIdSet.has(author.clientId)) {
+          announcePolite("Starter code loaded");
+          return;
+        }
 
         // Track activity for off-screen cues (LIVE-5)
         activityRecords.push({
@@ -1143,6 +1161,41 @@ export function useLiveChangeIndicators(
     doc.on("beforeTransaction", handleBeforeTransaction);
     ytext.observe(handleYTextObserve);
     doc.on("afterTransaction", handleAfterTransaction);
+
+    // If a problem was just attached and the server's starter Y.Text update arrived
+    // before React rebound to `code:<problemId>:<lang>`, announce it cleanly once.
+    const prevField = prevFieldNameRef.current;
+    prevFieldNameRef.current = fieldName;
+    if (prevField !== null && prevField !== fieldName) {
+      const prevScope = prevField.startsWith("code:") ? prevField.split(":")[1] : null;
+      const nextScope = fieldName.startsWith("code:") ? fieldName.split(":")[1] : null;
+      if (
+        nextScope &&
+        nextScope !== "freeform" &&
+        nextScope !== prevScope &&
+        ytext.length > 0 &&
+        doc.share.has("roomConfig")
+      ) {
+        const rawSys = doc.getMap("roomConfig").get("systemClientIds");
+        const sysSet = new Set<number>(
+          Array.isArray(rawSys)
+            ? rawSys.filter((v): v is number => typeof v === "number")
+            : []
+        );
+        const startItem = (
+          ytext as unknown as {
+            _start: { deleted: boolean; id: { client: number }; right: unknown } | null;
+          }
+        )._start;
+        let firstLive = startItem;
+        while (firstLive && firstLive.deleted) {
+          firstLive = firstLive.right as typeof firstLive;
+        }
+        if (firstLive && sysSet.has(firstLive.id.client)) {
+          announcePolite("Starter code loaded");
+        }
+      }
+    }
 
     return () => {
       isCurrent = false;

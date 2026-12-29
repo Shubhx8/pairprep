@@ -4,7 +4,6 @@ import * as monaco from "monaco-editor/esm/vs/editor/editor.api.js";
 import {
   NEUTRAL_AUTHOR_COLOR_HEX,
   SYSTEM_ACTOR_ID,
-  UNKNOWN_ACTOR_ID,
   computeContributionBreakdown,
   formatAuthorDisplayLabel,
   resolveAuthorInfo,
@@ -52,6 +51,13 @@ export interface UseAuthorshipOptions {
   latestAuthorJoined?: AuthorJoinedPayload | null;
 }
 
+import {
+  buildAuthorshipSegments,
+  findSegmentAtOffset,
+} from "../lib/yjsAuthorshipWalk.js";
+
+export { buildAuthorshipSegments, findSegmentAtOffset };
+
 export interface UseAuthorshipResult {
   authors: AuthorInfo[];
   breakdown: ContributionBreakdown;
@@ -60,95 +66,12 @@ export interface UseAuthorshipResult {
   error: string | null;
 }
 
-interface InternalItem {
-  id: { client: number };
-  deleted: boolean;
-  length: number;
-  content?: { str?: unknown };
-  right: InternalItem | null;
-}
-
-interface InternalYText {
-  _start: InternalItem | null;
-}
-
 const EMPTY_BREAKDOWN: ContributionBreakdown = {
   totalChars: 0,
   totalLines: 0,
   entries: [],
   lineAuthors: [],
 };
-
-/**
- * Walks the non-deleted items in a `Y.Text` linked list and coalesces adjacent
- * characters belonging to the same verified `actorId` (via server `clientMap`).
- * Also reports any unmapped `clientId`s (excluding `SYSTEM_ACTOR_ID`).
- */
-export function buildAuthorshipSegments(
-  ytext: Y.Text,
-  clientMap: ReadonlyMap<number, string>
-): { segments: AuthorshipSegment[]; unknownClientIds: number[] } {
-  const segments: AuthorshipSegment[] = [];
-  const unknownSet = new Set<number>();
-  let offset = 0;
-
-  let item = (ytext as unknown as InternalYText)._start;
-  while (item) {
-    if (!item.deleted && typeof item.content?.str === "string" && item.length > 0) {
-      const text = item.content.str;
-      const clientId = item.id.client;
-      const mapped = clientMap.get(clientId);
-      let actorId: string;
-      if (mapped !== undefined) {
-        actorId = mapped;
-      } else {
-        unknownSet.add(clientId);
-        actorId = UNKNOWN_ACTOR_ID;
-      }
-
-      const prev = segments[segments.length - 1];
-      if (prev && prev.actorId === actorId) {
-        prev.text += text;
-        prev.length += text.length;
-      } else {
-        segments.push({
-          actorId,
-          startOffset: offset,
-          length: text.length,
-          text,
-        });
-      }
-      offset += text.length;
-    }
-    item = item.right;
-  }
-
-  return { segments, unknownClientIds: [...unknownSet] };
-}
-
-/**
- * Binary-searches coalesced segments for the actor owning `offset`.
- * Runs in O(log N) so hover tooltips respond in < 1 ms (PRD ATTR-3 <= 200 ms).
- */
-export function findSegmentAtOffset(
-  segments: readonly AuthorshipSegment[],
-  offset: number
-): AuthorshipSegment | null {
-  let lo = 0;
-  let hi = segments.length - 1;
-  while (lo <= hi) {
-    const mid = (lo + hi) >>> 1;
-    const seg = segments[mid]!;
-    if (offset < seg.startOffset) {
-      hi = mid - 1;
-    } else if (offset >= seg.startOffset + seg.length) {
-      lo = mid + 1;
-    } else {
-      return seg;
-    }
-  }
-  return null;
-}
 
 function sanitizeClassToken(raw: string): string {
   return raw.replace(/[^a-zA-Z0-9_-]/g, "");

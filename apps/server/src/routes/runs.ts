@@ -25,6 +25,7 @@ import {
   type RunRateLimiters,
 } from "../middleware/runRateLimiter.js";
 import { problemRepo } from "../repos/problemRepo.js";
+import { eventRepo } from "../repos/eventRepo.js";
 import { problemTestRepo } from "../repos/problemTestRepo.js";
 import { roomBanRepo } from "../repos/roomBanRepo.js";
 import { roomKickRepo } from "../repos/roomKickRepo.js";
@@ -272,6 +273,20 @@ export function createRunsRouter(deps: CreateRunsRouterDeps = {}): Router {
           "Enqueued sandbox run"
         );
 
+        eventRepo
+          .appendEvent({
+            roomId: initialRoom.id,
+            userId: principal.id,
+            type: "run",
+            payload: { mode: "stdio", language: body.language },
+          })
+          .catch((err) => {
+            rootLogger.warn(
+              { err, roomId: initialRoom.id },
+              "Failed to append stdio run replay event"
+            );
+          });
+
         res.status(202).json(RunEnqueueResponseSchema.parse(enqueued));
       } catch (err) {
         handleRunRouteError(err, req, res, next);
@@ -454,6 +469,20 @@ export function createRunsRouter(deps: CreateRunsRouterDeps = {}): Router {
             });
           }
         );
+
+        eventRepo
+          .appendEvent({
+            roomId: initialRoom.id,
+            userId: principal.id,
+            type: "run",
+            payload: { mode: "samples", language: body.language },
+          })
+          .catch((err) => {
+            rootLogger.warn(
+              { err, roomId: initialRoom.id },
+              "Failed to append sample run replay event"
+            );
+          });
 
         res.setHeader("Cache-Control", "no-store");
         res.status(202).json(SampleRunEnqueueResponseSchema.parse(enqueued));

@@ -1,6 +1,6 @@
 export const features = {
   interviewMode: true,
-  sessionReplay: false,
+  sessionReplay: true,
   scorecard: false,
   showRoadmap: false,
 };

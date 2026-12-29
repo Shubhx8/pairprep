@@ -1,35 +1,25 @@
 import type * as Y from "yjs";
+import {
+  SUPPORTED_CODE_LANGUAGES,
+  ROOM_CONFIG_MAP_NAME,
+  LEGACY_CODE_TEXT_FIELD,
+  LEGACY_MONACO_TEXT_FIELD,
+  buildCodeFieldName,
+  hasAnyScopedCodeField,
+  resolveActiveCodeFieldName,
+  type SupportedCodeLanguage,
+} from "@pairprep/shared/replay";
 
-export const SUPPORTED_CODE_LANGUAGES = ["python", "cpp", "javascript"] as const;
-export type SupportedCodeLanguage = (typeof SUPPORTED_CODE_LANGUAGES)[number];
-
-export const ROOM_CONFIG_MAP_NAME = "roomConfig";
-export const LEGACY_CODE_TEXT_FIELD = "code";
-export const LEGACY_MONACO_TEXT_FIELD = "monaco";
-
-/**
- * Deterministic Y.Text root field name scoped by problem and language so each
- * language preserves its own independent CRDT history and true ATTR-1 clientIDs.
- */
-export function buildCodeFieldName(
-  problemId: string | null | undefined,
-  language: string
-): string {
-  const scope =
-    typeof problemId === "string" && problemId.trim().length > 0
-      ? problemId.trim()
-      : "freeform";
-  return `code:${scope}:${language}`;
-}
-
-export function hasAnyScopedCodeField(
-  doc: Y.Doc,
-  problemId: string | null | undefined
-): boolean {
-  return SUPPORTED_CODE_LANGUAGES.some((lang) =>
-    doc.share.has(buildCodeFieldName(problemId, lang))
-  );
-}
+export {
+  SUPPORTED_CODE_LANGUAGES,
+  ROOM_CONFIG_MAP_NAME,
+  LEGACY_CODE_TEXT_FIELD,
+  LEGACY_MONACO_TEXT_FIELD,
+  buildCodeFieldName,
+  hasAnyScopedCodeField,
+  resolveActiveCodeFieldName,
+  type SupportedCodeLanguage,
+};
 
 /**
  * Reads the cosmetic `systemClientIds` hint stored in `roomConfig` when the server
@@ -49,70 +39,6 @@ export function recordSystemClientIdInDoc(doc: Y.Doc, clientId: number): void {
   if (!existing.includes(clientId)) {
     configMap.set("systemClientIds", [...existing, clientId]);
   }
-}
-
-/**
- * Resolves the active Y.Text field for a room document, preserving 100% backward
- * compatibility with legacy rooms that only store `doc.getText("code")` or `"monaco"`.
- */
-export function resolveActiveCodeFieldName(
-  doc: Y.Doc,
-  problemId?: string | null,
-  language?: string | null
-): string {
-  const configMap = doc.share.has(ROOM_CONFIG_MAP_NAME)
-    ? doc.getMap(ROOM_CONFIG_MAP_NAME)
-    : null;
-
-  const effectiveProblemId =
-    problemId !== undefined
-      ? problemId
-      : typeof configMap?.get("activeProblemId") === "string"
-        ? (configMap.get("activeProblemId") as string)
-        : null;
-
-  const effectiveLanguage =
-    typeof language === "string" && language.trim().length > 0
-      ? language.trim()
-      : typeof configMap?.get("language") === "string"
-        ? (configMap.get("language") as string)
-        : null;
-
-  if (effectiveLanguage) {
-    const scoped = buildCodeFieldName(effectiveProblemId, effectiveLanguage);
-    if (doc.share.has(scoped)) {
-      return scoped;
-    }
-
-    if (doc.share.has(LEGACY_CODE_TEXT_FIELD)) {
-      const legacyCodeLang = configMap?.get("legacyCodeLang");
-      if (typeof legacyCodeLang === "string") {
-        if (legacyCodeLang === effectiveLanguage) {
-          return LEGACY_CODE_TEXT_FIELD;
-        }
-        return scoped;
-      }
-      if (!hasAnyScopedCodeField(doc, effectiveProblemId)) {
-        return LEGACY_CODE_TEXT_FIELD;
-      }
-      return scoped;
-    }
-
-    if (doc.share.has(LEGACY_MONACO_TEXT_FIELD)) {
-      return LEGACY_MONACO_TEXT_FIELD;
-    }
-
-    return scoped;
-  }
-
-  // Fallback when language is unknown (e.g. generic snapshot helper call)
-  for (const lang of SUPPORTED_CODE_LANGUAGES) {
-    const scoped = buildCodeFieldName(effectiveProblemId, lang);
-    if (doc.share.has(scoped)) return scoped;
-  }
-  if (doc.share.has(LEGACY_CODE_TEXT_FIELD)) return LEGACY_CODE_TEXT_FIELD;
-  if (doc.share.has(LEGACY_MONACO_TEXT_FIELD)) return LEGACY_MONACO_TEXT_FIELD;
-  return LEGACY_CODE_TEXT_FIELD;
 }
 
 /**

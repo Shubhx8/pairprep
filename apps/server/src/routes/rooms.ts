@@ -21,25 +21,19 @@ import {
   INTERVIEW_TIME_LIMIT_DEFAULT_SEC,
   toInterviewStateDto,
 } from "@pairprep/shared/interview";
-import { getParticipantColor } from "@pairprep/shared";
-import {
-  SYSTEM_ACTOR_ID,
-  buildAuthorLabelSuffixes,
-  type AuthorInfo,
-  type RoomAuthorshipResponse,
-} from "@pairprep/shared/authorship";
+import { SYSTEM_ACTOR_ID } from "@pairprep/shared/authorship";
 import { roomRepo } from "../repos/roomRepo.js";
 import { roomBanRepo } from "../repos/roomBanRepo.js";
 import { roomKickRepo } from "../repos/roomKickRepo.js";
 import { roomMemberRepo } from "../repos/roomMemberRepo.js";
 import { clientMapRepo } from "../repos/clientMapRepo.js";
+import { buildRoomAuthorshipData } from "../services/authorshipService.js";
+import { eventRepo } from "../repos/eventRepo.js";
 import { guestRepo } from "../repos/guestRepo.js";
 import { messageRepo } from "../repos/messageRepo.js";
 import { problemRepo } from "../repos/problemRepo.js";
 import { docSnapshotRepo } from "../repos/docSnapshotRepo.js";
 import { docUpdateRepo } from "../repos/docUpdateRepo.js";
-import { UserModel } from "../models/users.js";
-import { GuestModel } from "../models/guests.js";
 import { registerRoomClientCacheEntry } from "../sync/hocuspocus.js";
 import {
   SUPPORTED_CODE_LANGUAGES,
@@ -1370,6 +1364,44 @@ roomsRouter.patch(
           : {}),
       });
 
+      try {
+        await eventRepo.appendEvent({
+          roomId: room.id,
+          userId: callerId,
+          type: "problem",
+          payload: {
+            title: nextProblem ? nextProblem.title : "Cleared problem",
+          },
+        });
+      } catch (eventErr) {
+        rootLogger.warn(
+          {
+            roomId: room.id,
+            errorName: eventErr instanceof Error ? eventErr.name : "Error",
+          },
+          "Failed to append problem change replay event"
+        );
+      }
+
+      try {
+        await eventRepo.appendEvent({
+          roomId: room.id,
+          userId: callerId,
+          type: "problem",
+          payload: {
+            title: nextProblem ? nextProblem.title : "Cleared problem",
+          },
+        });
+      } catch (eventErr) {
+        rootLogger.warn(
+          {
+            roomId: room.id,
+            errorName: eventErr instanceof Error ? eventErr.name : "Error",
+          },
+          "Failed to append problem change replay event"
+        );
+      }
+
       res.json({
         room: toRoomDto(updatedRoom!),
         codeSeeded,
@@ -1436,21 +1468,6 @@ export function setAuthorshipShareTokenVerifier(
   authorshipShareTokenVerifier = verifier;
 }
 
-function getAuthorInitial(name: string): string {
-  const trimmed = name.trim();
-  if (!trimmed) return "?";
-  if (typeof Intl !== "undefined" && "Segmenter" in Intl) {
-    const segments = new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(
-      trimmed
-    );
-    const first = segments[Symbol.iterator]().next();
-    if (!first.done && first.value.segment) {
-      return first.value.segment.toUpperCase();
-    }
-  }
-  return Array.from(trimmed)[0]?.toUpperCase() ?? "?";
-}
-
 /**
  * GET /api/v1/rooms/:slug/authorship (PRD ATTR-1, ATTR-4, ATTR-8)
  * Returns server-trusted `client_map` mappings and participant metadata.
@@ -1515,93 +1532,7 @@ roomsRouter.get(
         }
       }
 
-      const [clientRows, members] = await Promise.all([
-        clientMapRepo.findByRoom(room.id),
-        roomMemberRepo.listMembers(room.id),
-      ]);
-
-      const clientMap: Record<string, string> = {};
-      const actorIds = new Set<string>();
-      for (const row of clientRows) {
-        if (typeof row.clientId !== "number" || !row.actorId) continue;
-        clientMap[String(row.clientId)] = row.actorId;
-        if (row.actorId !== SYSTEM_ACTOR_ID) {
-          actorIds.add(row.actorId);
-        }
-      }
-
-      const memberById = new Map<string, { displayName: string; isGuest: boolean }>();
-      for (const m of members) {
-        memberById.set(m.memberId, {
-          displayName: m.displayName,
-          isGuest: Boolean(m.isGuest),
-        });
-        actorIds.add(m.memberId);
-      }
-
-      // Resolve departed actors safely (display name only — zero email/private fields)
-      const missingActorIds = [...actorIds].filter((id) => !memberById.has(id));
-      if (missingActorIds.length > 0) {
-        const objectIds = missingActorIds.filter((id) => /^[0-9a-fA-F]{24}$/.test(id));
-        const [users, guests] =
-          objectIds.length > 0
-            ? await Promise.all([
-                UserModel.find({ _id: { $in: objectIds } })
-                  .select("displayName")
-                  .lean()
-                  .exec(),
-                GuestModel.find({ _id: { $in: objectIds } })
-                  .select("displayName")
-                  .lean()
-                  .exec(),
-              ])
-            : [[], []];
-        for (const u of users) {
-          memberById.set(String(u._id), {
-            displayName: String(u.displayName || "Former Participant"),
-            isGuest: false,
-          });
-        }
-        for (const g of guests) {
-          memberById.set(String(g._id), {
-            displayName: String(g.displayName || "Guest"),
-            isGuest: true,
-          });
-        }
-      }
-
-      const rawAuthors = [...actorIds]
-        .sort((a, b) => a.localeCompare(b))
-        .map((actorId) => {
-          const resolved = memberById.get(actorId) ?? {
-            displayName: "Former Participant",
-            isGuest: false,
-          };
-          return {
-            actorId,
-            displayName: resolved.displayName.trim() || "Participant",
-            isGuest: resolved.isGuest,
-          };
-        });
-
-      const suffixes = buildAuthorLabelSuffixes(rawAuthors);
-      const authors: AuthorInfo[] = rawAuthors.map((a) => {
-        const suffix = suffixes.get(a.actorId);
-        return {
-          actorId: a.actorId,
-          displayName: a.displayName,
-          isGuest: a.isGuest,
-          color: getParticipantColor(a.actorId),
-          initial: getAuthorInitial(a.displayName),
-          ...(suffix ? { labelSuffix: suffix } : {}),
-        };
-      });
-
-      const payload: RoomAuthorshipResponse = {
-        roomId: room.id,
-        authors,
-        clientMap,
-      };
+      const payload = await buildRoomAuthorshipData(room.id);
       res.setHeader("Cache-Control", "no-store");
       res.json(payload);
     } catch (err) {

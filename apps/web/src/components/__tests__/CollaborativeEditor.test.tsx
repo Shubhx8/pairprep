@@ -339,7 +339,8 @@ describe("CollaborativeEditor", () => {
     }
   });
 
-  it("swaps starter code atomically on local language change and does not double-insert on remote updates", () => {
+  it("switches roomConfig language non-destructively while keeping per-language Y.Text starter authorship intact", () => {
+    const serverDoc = new Y.Doc();
     const hostDoc = new Y.Doc();
     const peerDoc = new Y.Doc();
     const starterCode = {
@@ -347,8 +348,15 @@ describe("CollaborativeEditor", () => {
       cpp: "class Solution {\n};\n",
       javascript: "function solve() {}\n",
     };
-    hostDoc.getText("code").insert(0, starterCode.python);
-    Y.applyUpdate(peerDoc, Y.encodeStateAsUpdate(hostDoc));
+    serverDoc.transact(() => {
+      serverDoc.getText("code:prob-1:python").insert(0, starterCode.python);
+      serverDoc.getText("code:prob-1:cpp").insert(0, starterCode.cpp);
+      serverDoc.getText("code:prob-1:javascript").insert(0, starterCode.javascript);
+      serverDoc.getMap("roomConfig").set("language", "python");
+    }, "server:problem_change");
+    const initState = Y.encodeStateAsUpdate(serverDoc);
+    Y.applyUpdate(hostDoc, initState);
+    Y.applyUpdate(peerDoc, initState);
 
     const hostOnLanguageChange = vi.fn();
     const peerOnLanguageChange = vi.fn();
@@ -394,8 +402,9 @@ describe("CollaborativeEditor", () => {
     expect(peerOnLanguageChange).toHaveBeenCalledTimes(1);
     expect(peerOnLanguageChange).toHaveBeenCalledWith("cpp");
 
-    expect(hostDoc.getText("code").toString()).toBe(starterCode.cpp);
-    expect(peerDoc.getText("code").toString()).toBe(starterCode.cpp);
+    expect(hostDoc.getText("code:prob-1:cpp").toString()).toBe(starterCode.cpp);
+    expect(peerDoc.getText("code:prob-1:cpp").toString()).toBe(starterCode.cpp);
+    expect(peerDoc.getText("code:prob-1:python").toString()).toBe(starterCode.python);
 
     // Rerender host on cpp and ensure zero re-insertion
     rerenderHost(
@@ -411,8 +420,9 @@ describe("CollaborativeEditor", () => {
         onLanguageChange={hostOnLanguageChange}
       />
     );
-    expect(peerDoc.getText("code").toString()).toBe(starterCode.cpp);
+    expect(peerDoc.getText("code:prob-1:cpp").toString()).toBe(starterCode.cpp);
 
+    serverDoc.destroy();
     hostDoc.destroy();
     peerDoc.destroy();
   });

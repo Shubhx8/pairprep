@@ -1,11 +1,13 @@
 import { describe, it, expect } from "vitest";
 import * as Y from "yjs";
 import {
-  LANGUAGE_DRAFTS_MAP_NAME,
-  ROOM_CONFIG_MAP_NAME,
   CODE_TEXT_FIELD_NAME,
   LANGUAGE_SWITCH_ORIGIN,
-  swapLanguageCodeInDoc,
+  ROOM_CONFIG_MAP_NAME,
+  buildCodeFieldName,
+  readActiveDocCode,
+  resolveActiveCodeFieldName,
+  switchLanguageInDoc,
 } from "../languageDrafts.js";
 
 const TWO_SUM_STARTER = {
@@ -14,187 +16,141 @@ const TWO_SUM_STARTER = {
   javascript: "function twoSum(nums, target) {\n  return [];\n}\n",
 };
 
-const VALID_PARENS_STARTER = {
-  python: "class Solution:\n    def isValid(self, s):\n        return False\n",
-  cpp: "class Solution {\npublic:\n    bool isValid(string s) {\n        return false;\n    }\n};\n",
-  javascript: "function isValid(s) {\n  return false;\n}\n",
-};
+describe("languageDrafts — per-language Y.Text buffers & ATTR-1 preservation", () => {
+  it("preserves server SYSTEM_ACTOR_ID clientID and multi-peer clientIDs across Python -> C++ -> Python switches", () => {
+    const serverDoc = new Y.Doc();
+    const aliceDoc = new Y.Doc();
+    const bobDoc = new Y.Doc();
 
-describe("languageDrafts — swapLanguageCodeInDoc", () => {
-  it("switches untouched Python starter (including trailing newline/CRLF) to C++ starter without saving a draft", () => {
-    const doc = new Y.Doc();
-    doc
-      .getText(CODE_TEXT_FIELD_NAME)
-      .insert(0, TWO_SUM_STARTER.python.replace(/\n/g, "\r\n") + "\n  \n");
+    // Server seeds all 3 language buffers with its own clientID (__system__)
+    serverDoc.transact(() => {
+      serverDoc
+        .getText(buildCodeFieldName("prob-two-sum", "python"))
+        .insert(0, TWO_SUM_STARTER.python);
+      serverDoc
+        .getText(buildCodeFieldName("prob-two-sum", "cpp"))
+        .insert(0, TWO_SUM_STARTER.cpp);
+      serverDoc
+        .getText(buildCodeFieldName("prob-two-sum", "javascript"))
+        .insert(0, TWO_SUM_STARTER.javascript);
+      serverDoc.getMap(ROOM_CONFIG_MAP_NAME).set("language", "python");
+    }, "server:problem_change");
 
-    const result = swapLanguageCodeInDoc({
-      doc,
+    const syncDocs = () => {
+      const s = Y.encodeStateAsUpdate(serverDoc);
+      const a = Y.encodeStateAsUpdate(aliceDoc);
+      const b = Y.encodeStateAsUpdate(bobDoc);
+      Y.applyUpdate(aliceDoc, s);
+      Y.applyUpdate(bobDoc, s);
+      Y.applyUpdate(serverDoc, a);
+      Y.applyUpdate(bobDoc, a);
+      Y.applyUpdate(serverDoc, b);
+      Y.applyUpdate(aliceDoc, b);
+    };
+    syncDocs();
+
+    // Alice and Bob each append a line in Python
+    const pyField = buildCodeFieldName("prob-two-sum", "python");
+    aliceDoc.getText(pyField).insert(aliceDoc.getText(pyField).length, "# alice\n");
+    bobDoc.getText(pyField).insert(bobDoc.getText(pyField).length, "# bob\n");
+    syncDocs();
+
+    // Capture exact origins before switching languages
+    const captureClients = (ytext: Y.Text): number[] => {
+      const ids: number[] = [];
+      let item = (
+        ytext as unknown as {
+          _start: { deleted: boolean; id: { client: number }; right: unknown } | null;
+        }
+      )._start;
+      while (item) {
+        if (!item.deleted) ids.push(item.id.client);
+        item = item.right as typeof item;
+      }
+      return Array.from(new Set(ids));
+    };
+
+    const pyClientsBefore = captureClients(aliceDoc.getText(pyField));
+    expect(pyClientsBefore).toEqual([
+      serverDoc.clientID,
+      aliceDoc.clientID,
+      bobDoc.clientID,
+    ]);
+
+    // Switch Python -> C++ (non-destructive metadata update only)
+    let originSeen: unknown = null;
+    aliceDoc.on("afterTransaction", (tr) => {
+      if (tr.origin === LANGUAGE_SWITCH_ORIGIN) originSeen = tr.origin;
+    });
+    switchLanguageInDoc({
+      doc: aliceDoc,
       prevLang: "python",
       nextLang: "cpp",
       problemId: "prob-two-sum",
-      starterCode: TWO_SUM_STARTER,
     });
+    syncDocs();
+    expect(originSeen).toBe(LANGUAGE_SWITCH_ORIGIN);
+    expect(bobDoc.getMap(ROOM_CONFIG_MAP_NAME).get("language")).toBe("cpp");
 
-    expect(result.savedPrevDraft).toBe(false);
-    expect(doc.getText(CODE_TEXT_FIELD_NAME).toString()).toBe(TWO_SUM_STARTER.cpp);
-    expect(doc.getMap(LANGUAGE_DRAFTS_MAP_NAME).has("prob-two-sum:python")).toBe(false);
-    expect(doc.getMap(ROOM_CONFIG_MAP_NAME).get("language")).toBe("cpp");
+    // C++ buffer still belongs strictly to serverDoc.clientID (Starter!)
+    const cppField = buildCodeFieldName("prob-two-sum", "cpp");
+    expect(readActiveDocCode(bobDoc, "prob-two-sum", "cpp")).toBe(TWO_SUM_STARTER.cpp);
+    expect(captureClients(bobDoc.getText(cppField))).toEqual([serverDoc.clientID]);
 
-    doc.destroy();
-  });
-
-  it("saves modified Python code, loads C++ starter, and restores exact Python edit on switch back", () => {
-    const doc = new Y.Doc();
-    const customPython =
-      "class Solution:\n    def twoSum(self, nums, target):\n        seen = {}\n        return [0, 1]\n";
-    doc.getText(CODE_TEXT_FIELD_NAME).insert(0, customPython);
-
-    const toCpp = swapLanguageCodeInDoc({
-      doc,
-      prevLang: "python",
-      nextLang: "cpp",
-      problemId: "prob-two-sum",
-      starterCode: TWO_SUM_STARTER,
-    });
-    expect(toCpp.savedPrevDraft).toBe(true);
-    expect(doc.getText(CODE_TEXT_FIELD_NAME).toString()).toBe(TWO_SUM_STARTER.cpp);
-    expect(doc.getMap(LANGUAGE_DRAFTS_MAP_NAME).get("prob-two-sum:python")).toBe(
-      customPython
-    );
-
-    const toPy = swapLanguageCodeInDoc({
-      doc,
+    // Switch back C++ -> Python: BOTH Starter and Alice/Bob clientIDs are 100% intact
+    switchLanguageInDoc({
+      doc: aliceDoc,
       prevLang: "cpp",
       nextLang: "python",
       problemId: "prob-two-sum",
-      starterCode: TWO_SUM_STARTER,
     });
-    expect(toPy.savedPrevDraft).toBe(false);
-    expect(doc.getText(CODE_TEXT_FIELD_NAME).toString()).toBe(customPython);
-    expect(doc.getMap(LANGUAGE_DRAFTS_MAP_NAME).has("prob-two-sum:cpp")).toBe(false);
-    expect(doc.getMap(ROOM_CONFIG_MAP_NAME).get("language")).toBe("python");
+    syncDocs();
 
-    doc.destroy();
+    expect(readActiveDocCode(bobDoc, "prob-two-sum", "python")).toContain("# alice\n");
+    expect(readActiveDocCode(bobDoc, "prob-two-sum", "python")).toContain("# bob\n");
+    expect(captureClients(bobDoc.getText(pyField))).toEqual([
+      serverDoc.clientID,
+      aliceDoc.clientID,
+      bobDoc.clientID,
+    ]);
+
+    serverDoc.destroy();
+    aliceDoc.destroy();
+    bobDoc.destroy();
   });
 
-  it("scopes drafts per problemId so switching to a different problem never leaks drafts", () => {
+  it("keeps legacy doc.getText('code') rooms working and isolates new languages on switch", () => {
     const doc = new Y.Doc();
-    const twoSumPyEdit = "# my custom two sum python solution\nprint(42)\n";
-    doc.getText(CODE_TEXT_FIELD_NAME).insert(0, twoSumPyEdit);
+    doc.getText(CODE_TEXT_FIELD_NAME).insert(0, "print('legacy')\n");
 
-    swapLanguageCodeInDoc({
-      doc,
-      prevLang: "python",
-      nextLang: "cpp",
-      problemId: "prob-two-sum",
-      starterCode: TWO_SUM_STARTER,
-    });
+    expect(resolveActiveCodeFieldName(doc, null, "python")).toBe(CODE_TEXT_FIELD_NAME);
+    expect(readActiveDocCode(doc, null, "python")).toBe("print('legacy')\n");
 
-    // Simulate room switching to Valid Parentheses (server resets code to valid-parens C++ starter)
-    doc.transact(() => {
-      const yText = doc.getText(CODE_TEXT_FIELD_NAME);
-      yText.delete(0, yText.length);
-      yText.insert(0, VALID_PARENS_STARTER.cpp);
-    });
-
-    swapLanguageCodeInDoc({
-      doc,
-      prevLang: "cpp",
-      nextLang: "python",
-      problemId: "prob-valid-parens",
-      starterCode: VALID_PARENS_STARTER,
-    });
-
-    expect(doc.getText(CODE_TEXT_FIELD_NAME).toString()).toBe(
-      VALID_PARENS_STARTER.python
+    // First switch away records legacyCodeLang="python" without mutating legacy text
+    switchLanguageInDoc({ doc, prevLang: "python", nextLang: "cpp", problemId: null });
+    expect(doc.getMap(ROOM_CONFIG_MAP_NAME).get("legacyCodeLang")).toBe("python");
+    expect(resolveActiveCodeFieldName(doc, null, "cpp")).toBe(
+      buildCodeFieldName(null, "cpp")
     );
-    expect(doc.getMap(LANGUAGE_DRAFTS_MAP_NAME).get("prob-two-sum:python")).toBe(
-      twoSumPyEdit
-    );
+    expect(readActiveDocCode(doc, null, "cpp")).toBe("");
+
+    // Switching back returns the untouched legacy buffer
+    switchLanguageInDoc({ doc, prevLang: "cpp", nextLang: "python", problemId: null });
+    expect(resolveActiveCodeFieldName(doc, null, "python")).toBe(CODE_TEXT_FIELD_NAME);
+    expect(readActiveDocCode(doc, null, "python")).toBe("print('legacy')\n");
 
     doc.destroy();
   });
 
-  it("handles freeform rooms, missing starter keys, and unloaded starterCode safely", () => {
+  it("isolates freeform room buffers per language", () => {
     const doc = new Y.Doc();
-    doc.getText(CODE_TEXT_FIELD_NAME).insert(0, "print('hello')");
+    doc.getText(buildCodeFieldName(null, "python")).insert(0, "x = 1\n");
+    doc.getText(buildCodeFieldName(null, "cpp")).insert(0, "int x = 1;\n");
 
-    // Freeform room (no problem attached): saves Python draft, loads "" for C++
-    swapLanguageCodeInDoc({
-      doc,
-      prevLang: "python",
-      nextLang: "cpp",
-      problemId: null,
-      starterCode: null,
-    });
-    expect(doc.getText(CODE_TEXT_FIELD_NAME).toString()).toBe("");
-    expect(doc.getMap(LANGUAGE_DRAFTS_MAP_NAME).get("freeform:python")).toBe(
-      "print('hello')"
-    );
-
-    // Switch back restores freeform Python draft
-    swapLanguageCodeInDoc({
-      doc,
-      prevLang: "cpp",
-      nextLang: "python",
-      problemId: null,
-      starterCode: null,
-    });
-    expect(doc.getText(CODE_TEXT_FIELD_NAME).toString()).toBe("print('hello')");
-
-    // Missing target language key falls back cleanly to ""
-    swapLanguageCodeInDoc({
-      doc,
-      prevLang: "python",
-      nextLang: "javascript",
-      problemId: "prob-partial",
-      starterCode: { python: "pass" },
-    });
-    expect(doc.getText(CODE_TEXT_FIELD_NAME).toString()).toBe("");
-
-    // Attached problem whose starterCode hasn't loaded yet: changes language only, preserves text
-    doc.getText(CODE_TEXT_FIELD_NAME).insert(0, "existing code");
-    swapLanguageCodeInDoc({
-      doc,
-      prevLang: "javascript",
-      nextLang: "cpp",
-      problemId: "prob-loading",
-      starterCode: null,
-    });
-    expect(doc.getText(CODE_TEXT_FIELD_NAME).toString()).toBe("existing code");
-    expect(doc.getMap(ROOM_CONFIG_MAP_NAME).get("language")).toBe("cpp");
+    expect(readActiveDocCode(doc, null, "python")).toBe("x = 1\n");
+    expect(readActiveDocCode(doc, null, "cpp")).toBe("int x = 1;\n");
+    expect(readActiveDocCode(doc, null, "javascript")).toBe("");
 
     doc.destroy();
-  });
-
-  it("emits a single atomic Yjs update so peers receive exact starter swap with zero duplication", () => {
-    const hostDoc = new Y.Doc();
-    const peerDoc = new Y.Doc();
-    hostDoc.getText(CODE_TEXT_FIELD_NAME).insert(0, TWO_SUM_STARTER.python);
-    Y.applyUpdate(peerDoc, Y.encodeStateAsUpdate(hostDoc));
-
-    const updates: Array<{ update: Uint8Array; origin: unknown }> = [];
-    hostDoc.on("update", (update: Uint8Array, origin: unknown) => {
-      updates.push({ update, origin });
-    });
-
-    swapLanguageCodeInDoc({
-      doc: hostDoc,
-      prevLang: "python",
-      nextLang: "cpp",
-      problemId: "prob-two-sum",
-      starterCode: TWO_SUM_STARTER,
-    });
-
-    expect(updates).toHaveLength(1);
-    expect(updates[0]!.origin).toBe(LANGUAGE_SWITCH_ORIGIN);
-
-    // Peer applies the single CRDT update — exact C++ starter, zero duplication
-    Y.applyUpdate(peerDoc, updates[0]!.update, "remote");
-    expect(peerDoc.getText(CODE_TEXT_FIELD_NAME).toString()).toBe(TWO_SUM_STARTER.cpp);
-    expect(peerDoc.getMap(ROOM_CONFIG_MAP_NAME).get("language")).toBe("cpp");
-
-    hostDoc.destroy();
-    peerDoc.destroy();
   });
 });

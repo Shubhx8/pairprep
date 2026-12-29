@@ -285,7 +285,11 @@ test.describe("T22a LeetCode Function-Mode Run Samples & Batch Submit", () => {
             };
           }
         ).__pairprep_sync;
-        const ytext = sync?.doc?.getText("code");
+        const field =
+          document
+            .querySelector('[data-testid="collaborative-editor"]')
+            ?.getAttribute("data-active-field") ?? "code";
+        const ytext = sync?.doc?.getText(field);
         if (ytext) {
           if (ytext.length > 0) ytext.delete(0, ytext.length);
           ytext.insert(0, src);

@@ -121,9 +121,38 @@ export function useFollowMode({
       return { topLine, bottomLine };
     };
 
+    let disposed = false;
+
     const writeLocalStateAtomic = (patch: Record<string, unknown>) => {
+      if (disposed) return;
       const current = awareness.getLocalState() ?? {};
       awareness.setLocalState({ ...current, ...patch });
+    };
+
+    // Defer awareness writes out of Monaco's synchronous event dispatch so
+    // onDidChangeCursorSelection fired inside y-monaco's deltaDecorations()
+    // never re-enters _rerenderDecorations() -> deltaDecorations() recursively.
+    let viewportMicrotaskQueued = false;
+    let cursorMicrotaskQueued = false;
+
+    const queueViewportPublishNow = () => {
+      if (viewportMicrotaskQueued || disposed) return;
+      viewportMicrotaskQueued = true;
+      queueMicrotask(() => {
+        viewportMicrotaskQueued = false;
+        if (disposed) return;
+        publishViewportNow();
+      });
+    };
+
+    const queueCursorPublishNow = () => {
+      if (cursorMicrotaskQueued || disposed) return;
+      cursorMicrotaskQueued = true;
+      queueMicrotask(() => {
+        cursorMicrotaskQueued = false;
+        if (disposed) return;
+        publishCursorNow();
+      });
     };
 
     // Leading + trailing 100ms throttle for viewport bounds (atomic single broadcast)
@@ -132,6 +161,7 @@ export function useFollowMode({
     let pendingViewport = false;
 
     const publishViewportNow = () => {
+      if (disposed) return;
       lastViewportPublishMs = Date.now();
       const { topLine, bottomLine } = getVisibleLineBounds();
       writeLocalStateAtomic({
@@ -150,7 +180,7 @@ export function useFollowMode({
           viewportTimer = null;
           pendingViewport = false;
         }
-        publishViewportNow();
+        queueViewportPublishNow();
       } else {
         pendingViewport = true;
         if (!viewportTimer) {
@@ -171,6 +201,7 @@ export function useFollowMode({
     let pendingCursor = false;
 
     const publishCursorNow = () => {
+      if (disposed) return;
       lastCursorPublishMs = Date.now();
       writeLocalStateAtomic({ cursorUpdatedAt: lastCursorPublishMs });
     };
@@ -184,7 +215,7 @@ export function useFollowMode({
           cursorTimer = null;
           pendingCursor = false;
         }
-        publishCursorNow();
+        queueCursorPublishNow();
       } else {
         pendingCursor = true;
         if (!cursorTimer) {
@@ -229,6 +260,7 @@ export function useFollowMode({
       } catch {
         // Awareness already destroyed
       }
+      disposed = true;
     };
   }, [editor, provider]);
 

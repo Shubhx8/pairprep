@@ -478,7 +478,11 @@ test.describe("Monaco Editor Real Browser Collaboration (T08 Phase 3)", () => {
         if (!syncObj || !syncObj.doc) {
           throw new Error("Missing __pairprep_sync handle on guest window");
         }
-        syncObj.doc.getText("code").insert(0, "ILLEGAL_FORCED_CRDT_INJECTION\n");
+        const field =
+          document
+            .querySelector('[data-testid="collaborative-editor"]')
+            ?.getAttribute("data-active-field") ?? "code";
+        syncObj.doc.getText(field).insert(0, "ILLEGAL_FORCED_CRDT_INJECTION\n");
       });
 
       // Wait 1000ms for network exchange
@@ -503,7 +507,11 @@ test.describe("Monaco Editor Real Browser Collaboration (T08 Phase 3)", () => {
         if (!syncObj?.doc) {
           return null;
         }
-        return syncObj.doc.getText("code").toString();
+        const field =
+          document
+            .querySelector('[data-testid="collaborative-editor"]')
+            ?.getAttribute("data-active-field") ?? "code";
+        return syncObj.doc.getText(field).toString();
       });
       if (hostYDocText !== null) {
         expect(hostYDocText).toContain("MASTER_CODE");
@@ -538,7 +546,9 @@ test.describe("Monaco Editor Real Browser Collaboration (T08 Phase 3)", () => {
           Y.applyUpdate(reconstructedDoc, updateBytes);
         }
 
-        const reconstructedCode = reconstructedDoc.getText("code").toString();
+        const reconstructedCode = reconstructedDoc.share.has("code:freeform:python")
+          ? reconstructedDoc.getText("code:freeform:python").toString()
+          : reconstructedDoc.getText("code").toString();
         // Assert unauthorized injection is completely absent from reconstructed authoritative state
         expect(reconstructedCode).not.toContain("ILLEGAL_FORCED_CRDT_INJECTION");
         // Assert legitimate content is preserved in reconstructed authoritative state

@@ -22,7 +22,7 @@ import { createRunsRouter } from "../../routes/runs.js";
 import { errorHandler } from "../../middleware/errorHandler.js";
 import { setSocketServer } from "../../events/socketServer.js";
 import { syncRegistry } from "../../sync/syncRegistry.js";
-import { loadDocument } from "../../sync/persistence.js";
+import { extractCanonicalDocText, loadDocument } from "../../sync/persistence.js";
 import {
   endRoomAtomically,
   interviewTimerService,
@@ -192,8 +192,8 @@ describe("T20 Interview Mode Lifecycle, Timer, Locking & INT-1 Isolation", () =>
     const doc2 = new Y.Doc();
     try {
       await Promise.all([loadDocument(roomId, doc1), loadDocument(roomId, doc2)]);
-      expect(doc1.getText("code").toString()).toBe("def solve():\n    pass\n");
-      expect(doc2.getText("code").toString()).toBe("def solve():\n    pass\n");
+      expect(extractCanonicalDocText(doc1)).toBe("def solve():\n    pass\n");
+      expect(extractCanonicalDocText(doc2)).toBe("def solve():\n    pass\n");
     } finally {
       doc1.destroy();
       doc2.destroy();

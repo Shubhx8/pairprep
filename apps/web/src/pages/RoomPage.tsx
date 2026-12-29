@@ -57,6 +57,7 @@ import type {
   SubmitStartedEventPayload,
 } from "@pairprep/shared/submissions";
 import type { AuthorJoinedPayload } from "@pairprep/shared/authorship";
+import { features } from "../config/features.js";
 import { readActiveDocCode } from "../lib/languageDrafts.js";
 import { getParticipantColor } from "@pairprep/shared";
 import { useUserSettingsContext } from "../lib/UserSettingsContext.js";
@@ -139,6 +140,7 @@ import {
   PanelRightClose,
   Settings,
   Command,
+  History,
   Pencil,
   Slash,
   X,
@@ -2821,6 +2823,20 @@ export default function RoomPage() {
           </div>
 
           <span className="h-4 w-px bg-border-subtle hidden sm:block" />
+
+          {/* Session Replay Link (T24 RP-2, gated by features.sessionReplay) */}
+          {features.sessionReplay && (
+            <Link
+              to={`/r/${fullRoom.slug}/replay`}
+              data-testid="room-replay-link"
+              className="inline-flex items-center justify-center gap-1.5 rounded-md border border-border-subtle bg-surface px-1.5 sm:px-2.5 h-7 sm:h-8 text-xs font-medium text-text-primary hover:bg-surface-hover transition-colors"
+              title="Open session replay"
+              aria-label="Open session replay"
+            >
+              <History className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="hidden 2xl:inline">Replay</span>
+            </Link>
+          )}
 
           {/* Share Link Button */}
           <Button

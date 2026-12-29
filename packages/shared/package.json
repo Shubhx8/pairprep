@@ -46,6 +46,14 @@
     "./authorship/schemas": {
       "types": "./dist/authorship/schemas.d.ts",
       "import": "./dist/authorship/schemas.js"
+    },
+    "./replay": {
+      "types": "./dist/replay/index.d.ts",
+      "import": "./dist/replay/index.js"
+    },
+    "./replay/schemas": {
+      "types": "./dist/replay/schemas.d.ts",
+      "import": "./dist/replay/schemas.js"
     }
   },
   "scripts": {

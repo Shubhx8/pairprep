@@ -23,6 +23,8 @@ const DocUpdateSchema = new Schema<IDocUpdate>(
 
 // PRD Section 12: Append-only; index on roomId plus seq
 DocUpdateSchema.index({ roomId: 1, seq: 1 }, { unique: true });
+// T24 RP-6: Compound index for bounded 30-day compaction cutoff queries
+DocUpdateSchema.index({ roomId: 1, ts: 1 });
 
 export const DocUpdateModel: Model<IDocUpdate> =
   (mongoose.models.DocUpdate as Model<IDocUpdate>) ||

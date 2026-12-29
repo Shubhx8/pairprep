@@ -1254,7 +1254,8 @@ export async function saveSnapshot(
   roomId: string,
   seq: number,
   stateUpdate: Uint8Array,
-  document: Y.Doc
+  document: Y.Doc,
+  kind: "periodic" | "final" = "periodic"
 ): Promise<void> {
   const text = extractCanonicalDocText(document);
 
@@ -1264,10 +1265,14 @@ export async function saveSnapshot(
       seq,
       state: Buffer.from(stateUpdate),
       text,
+      kind,
     });
 
-    // Prune snapshots: keep only the latest 3 with deterministic sorting
-    const snapshots = await DocSnapshotModel.find({ roomId })
+    // Prune ONLY non-compacted live snapshots so historical RP-6 compacted checkpoints survive forever
+    const snapshots = await DocSnapshotModel.find({
+      roomId,
+      kind: { $ne: "compacted" },
+    })
       .sort({ seq: -1, ts: -1, _id: -1 })
       .exec();
 

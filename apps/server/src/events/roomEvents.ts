@@ -43,6 +43,8 @@ import { receiptRateLimiter } from "./receiptRateLimiter.js";
 import { followRateLimiter, followStopRateLimiter } from "./followRateLimiter.js";
 import { followTracker, type FollowEdgeNotification } from "./followTracker.js";
 import { presenceTracker } from "./presenceTracker.js";
+import { eventRepo } from "../repos/eventRepo.js";
+import { rootLogger } from "../middleware/logger.js";
 import { roomRepo } from "../repos/roomRepo.js";
 import { messageRepo } from "../repos/messageRepo.js";
 import { MessageModel } from "../models/messages.js";
@@ -200,6 +202,19 @@ export function attachRoomEventHandlers(socket: TypedSocket): void {
           memberDocId: String(ctx.member!._id ?? ctx.member!.id),
           isOnline: true,
         });
+        eventRepo
+          .appendEvent({
+            roomId: ctx.payload.roomId,
+            userId: ctx.member!.memberId,
+            type: "join",
+            payload: { memberName: ctx.member!.displayName },
+          })
+          .catch((err) => {
+            rootLogger.warn(
+              { err, roomId: ctx.payload.roomId },
+              "Failed to append join replay event"
+            );
+          });
       }
 
       // Initial snapshot delivered directly to the connecting socket
@@ -345,6 +360,21 @@ export function attachRoomEventHandlers(socket: TypedSocket): void {
           roomId: ctx.payload.roomId,
           message: toMessageDto(message),
         });
+
+        // T24 RP-3: Metadata-only chat marker (ZERO message body in `events` per PRD §12 Rule 4!)
+        eventRepo
+          .appendEvent({
+            roomId: ctx.payload.roomId,
+            userId: ctx.member!.memberId,
+            type: "chat",
+            payload: { memberName: ctx.member!.displayName },
+          })
+          .catch((err) => {
+            rootLogger.warn(
+              { err, roomId: ctx.payload.roomId },
+              "Failed to append chat replay event"
+            );
+          });
 
         // Return Typed Acknowledgement
         return {

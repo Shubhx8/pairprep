@@ -14,17 +14,26 @@ export interface AuthoredCodeViewProps {
   authors: readonly AuthorInfo[];
   breakdown: ContributionBreakdown;
   title?: string;
+  showAuthors?: boolean;
+  changedLines?: ReadonlySet<number>;
+  codeContainerRef?: React.RefObject<HTMLDivElement>;
+  onManualScroll?: () => void;
 }
 
 /**
  * Reusable share-ready read-only per-line authorship viewer and contribution
- * breakdown (PRD ATTR-4, ATTR-5). Uses GitHub-Blame block-grouped gutters,
- * subtle 0.08/0.12 tints, stacked 6px proportional bar, and semantic tokens only.
+ * breakdown (PRD ATTR-4, ATTR-5, ATTR-6). Uses GitHub-Blame block-grouped gutters,
+ * theme-aware 0.08/0.12 tints via `--pp-author-tint-alpha`, stacked 6px bar, and
+ * optional replay changed-line accent fade.
  */
 export const AuthoredCodeView: FC<AuthoredCodeViewProps> = ({
   authors,
   breakdown,
   title = "Final Code & Authorship",
+  showAuthors = true,
+  changedLines,
+  codeContainerRef,
+  onManualScroll,
 }) => {
   const authorMap = new Map<string, AuthorInfo>();
   for (const a of authors) {
@@ -110,7 +119,7 @@ export const AuthoredCodeView: FC<AuthoredCodeViewProps> = ({
       </div>
 
       {/* Block-Grouped Per-Line Read-Only Code Table */}
-      <div className="overflow-x-auto">
+      <div ref={codeContainerRef} onScroll={onManualScroll} className="overflow-auto">
         {breakdown.lineAuthors.length === 0 ? (
           <p className="px-4 py-6 text-xs text-text-subtle text-center">
             No code recorded.
@@ -132,6 +141,7 @@ export const AuthoredCodeView: FC<AuthoredCodeViewProps> = ({
                 const badgeColor = isStarter ? NEUTRAL_AUTHOR_COLOR_HEX : info.color;
                 const badgeFg = getReadableForeground(badgeColor);
                 const badgeInitial = isStarter ? "S" : info.initial;
+                const isChanged = changedLines?.has(line.lineNumber) ?? false;
 
                 const blockKey = line.isMixed
                   ? `mixed:${line.actorIds.join(",")}`
@@ -156,15 +166,24 @@ export const AuthoredCodeView: FC<AuthoredCodeViewProps> = ({
                 return (
                   <tr
                     key={line.lineNumber}
+                    data-line-number={line.lineNumber}
+                    data-changed={isChanged ? "true" : undefined}
                     style={
-                      !line.isBlank && !isStarter
-                        ? { backgroundColor: hexToRgba(info.color, 0.08) }
+                      showAuthors && !line.isBlank && !isStarter
+                        ? {
+                            backgroundColor: `color-mix(in srgb, ${info.color} calc(var(--pp-author-tint-alpha, 0.08) * 100%), transparent)`,
+                          }
                         : undefined
                     }
-                    className="border-b border-border-subtle/40 last:border-b-0"
+                    className={`border-b border-border-subtle/40 last:border-b-0 ${
+                      isChanged
+                        ? "ring-1 ring-inset ring-primary/45 transition-colors duration-[400ms] motion-reduce:transition-none"
+                        : ""
+                    }`}
                   >
                     <td className="w-8 px-1.5 py-0 text-center select-none align-middle relative">
-                      {!line.isBlank &&
+                      {showAuthors &&
+                        !line.isBlank &&
                         (line.isMixed ? (
                           <span
                             title={authorTitle}

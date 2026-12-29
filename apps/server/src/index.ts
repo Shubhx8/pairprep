@@ -22,6 +22,7 @@ import { meRouter } from "./routes/me.js";
 import { attachSyncServer, SyncServerInstance } from "./sync/hocuspocus.js";
 import { attachSocketServer, SocketServerInstance } from "./events/socketServer.js";
 import { roomsRouter } from "./routes/rooms.js";
+import { replayRouter } from "./routes/replay.js";
 import { interviewsRouter } from "./routes/interviews.js";
 import { problemsRouter } from "./routes/problems.js";
 import { defaultRunQueue, getDefaultRunnerClient, runsRouter } from "./routes/runs.js";
@@ -181,6 +182,9 @@ app.use("/api/v1/me", meRouter);
 
 // 8. roomsRouter (fine-grained authorization handled per route within router)
 app.use("/api/v1/rooms", roomsRouter);
+
+// 8.1 replayRouter (RP-2, RP-5, RP-6 paginated replay & compacted snapshot loader)
+app.use("/api/v1/rooms", replayRouter);
 
 // 8a. interviewsRouter (INT-2, INT-3, INT-7, UIX-9 lifecycle controls)
 app.use("/api/v1/rooms", interviewsRouter);

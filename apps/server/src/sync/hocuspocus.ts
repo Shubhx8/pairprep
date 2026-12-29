@@ -46,6 +46,11 @@ import { roomBanRepo } from "../repos/roomBanRepo.js";
 import { roomKickRepo } from "../repos/roomKickRepo.js";
 import { roomMemberRepo } from "../repos/roomMemberRepo.js";
 import { clientMapRepo } from "../repos/clientMapRepo.js";
+import { eventRepo } from "../repos/eventRepo.js";
+import { ROOM_CONFIG_MAP_NAME, SUPPORTED_CODE_LANGUAGES } from "./codeFields.js";
+
+const lastKnownRoomLanguages = new Map<string, string>();
+const SUPPORTED_LANG_SET: ReadonlySet<string> = new Set(SUPPORTED_CODE_LANGUAGES);
 import { getSocketServer } from "../events/socketServer.js";
 import { extractYjsSyncUpdate } from "./yjsFrameInspector.js";
 import { getParticipantColor } from "@pairprep/shared";
@@ -786,6 +791,12 @@ export function createSyncServer(
           throw new Error("Reservation expired before document load");
         }
         await loadDocument(roomId, data.document, { readOnly: ctx?.readOnly });
+        if (data.document.share.has(ROOM_CONFIG_MAP_NAME)) {
+          const loadedLang = data.document.getMap(ROOM_CONFIG_MAP_NAME).get("language");
+          if (typeof loadedLang === "string" && SUPPORTED_LANG_SET.has(loadedLang)) {
+            lastKnownRoomLanguages.set(roomId, loadedLang);
+          }
+        }
         // Hydrate verified client_map cache & pin server Y.Doc clientID to SYSTEM_ACTOR_ID
         if (mongoose.connection.readyState === 1) {
           try {
@@ -973,6 +984,32 @@ export function createSyncServer(
           : "anonymous");
       const socketId = data.connection?.socketId ?? data.socketId;
       queueUpdate(data.documentName, authorId, data.update, data.document, socketId);
+
+      // T24 RP-3: Record safe metadata-only language-switch marker when roomConfig.language changes
+      if (data.document.share.has(ROOM_CONFIG_MAP_NAME)) {
+        const nextLang = data.document.getMap(ROOM_CONFIG_MAP_NAME).get("language");
+        if (typeof nextLang === "string" && SUPPORTED_LANG_SET.has(nextLang)) {
+          const prevLang = lastKnownRoomLanguages.get(data.documentName);
+          if (prevLang !== nextLang) {
+            lastKnownRoomLanguages.set(data.documentName, nextLang);
+            if (prevLang !== undefined && mongoose.connection.readyState === 1) {
+              eventRepo
+                .appendEvent({
+                  roomId: data.documentName,
+                  userId: authorId,
+                  type: "language",
+                  payload: { language: nextLang },
+                })
+                .catch((err) => {
+                  rootLogger.warn(
+                    { err, roomId: data.documentName },
+                    "Failed to append language change replay event"
+                  );
+                });
+            }
+          }
+        }
+      }
 
       // Persist verified client_map claims reserved in beforeHandleMessage (never trusting
       // historical `meta.from` dependency clocks).

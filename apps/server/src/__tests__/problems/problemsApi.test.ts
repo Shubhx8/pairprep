@@ -531,6 +531,14 @@ describe("Problem Bank API & Hidden-Test Isolation (/api/v1/problems)", () => {
     expect(patchRes.body.codeSeeded).toBe(true);
     expect(patchRes.body.room.problemId).toBe(String(bankProb._id));
 
+    const roomDoc = await RoomModel.findOne({ slug }).lean();
+    const { EventModel } = await import("../../models/events.js");
+    const problemEvents = await EventModel.find({
+      roomId: String(roomDoc!._id),
+      type: "problem",
+    }).lean();
+    expect(problemEvents).toHaveLength(1);
+
     // Suppress unused variable warning
     expect(alice.id).toBeTruthy();
   });

@@ -194,4 +194,44 @@ describe("ReplayEngine (T24 RP-2, RP-4, ATTR-6, PR #42 multi-language)", () => {
     expect(formatShortIdleSkip(42_000)).toBe("Skipped 42s");
     expect(formatShortIdleSkip(95_000)).toBe("Skipped 1m 35s");
   });
+
+  it("normalizes out-of-order timestamps monotonically so scrubbing to end lands on the final update", () => {
+    const doc = new Y.Doc();
+    const updates: ReplayUpdateDto[] = [];
+    const timestamps = [
+      "2026-12-29T10:00:10.000Z",
+      "2026-12-29T10:00:25.000Z",
+      "2026-12-29T10:00:18.000Z", // out-of-order clock dip
+      "2026-12-29T10:00:22.000Z", // still below earlier peak (25s)
+    ];
+
+    timestamps.forEach((tsIso, idx) => {
+      const cap: Uint8Array[] = [];
+      const h = (u: Uint8Array) => cap.push(u);
+      doc.on("update", h);
+      const y = doc.getText("code:freeform:python");
+      y.insert(y.length, `line-${idx + 1}\n`);
+      doc.off("update", h);
+      updates.push(makeUpdateRow(idx + 1, tsIso, "u1", Y.mergeUpdates(cap)));
+    });
+
+    const engine = new ReplayEngine({
+      language: "python",
+      authors: [],
+      clientMap: { [String(doc.clientID)]: "u1" },
+      baseSnapshot: null,
+      updates,
+    });
+
+    const endMs = engine.getEndTsMs();
+    expect(endMs).toBe(Date.parse("2026-12-29T10:00:25.000Z"));
+    expect(engine.findIndexForTimestamp(endMs)).toBe(updates.length - 1);
+
+    const finalFrame = engine.seekToIndex(engine.findIndexForTimestamp(endMs));
+    expect(finalFrame.index).toBe(updates.length - 1);
+    expect(finalFrame.code).toBe("line-1\nline-2\nline-3\nline-4\n");
+
+    engine.destroy();
+    doc.destroy();
+  });
 });

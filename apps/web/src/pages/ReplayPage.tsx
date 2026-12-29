@@ -43,6 +43,7 @@ import { ReplayEngine, type ReplayFrameState } from "../lib/replayEngine.js";
 
 const IDLE_SKIP_THRESHOLD_MS = 3000;
 const CLUSTER_PCT_THRESHOLD = 1.5;
+const MOBILE_CLUSTER_PCT_THRESHOLD = 4.5;
 const SPEEDS = [1, 2, 4] as const;
 type PlaybackSpeed = (typeof SPEEDS)[number];
 type MarkerFilter = "all" | "run" | "submit" | "chat" | "join";
@@ -113,7 +114,8 @@ function isEditableElement(target: EventTarget | null): boolean {
 function buildMarkerClusters(
   markers: readonly ReplayMarkerDto[],
   startMs: number,
-  durationMs: number
+  durationMs: number,
+  clusterThresholdPct = CLUSTER_PCT_THRESHOLD
 ): MarkerCluster[] {
   if (markers.length === 0 || durationMs <= 0) return [];
   const positioned = markers
@@ -127,7 +129,7 @@ function buildMarkerClusters(
   const clusters: MarkerCluster[] = [];
   for (const entry of positioned) {
     const prev = clusters[clusters.length - 1];
-    if (prev && entry.pct - prev.pct <= CLUSTER_PCT_THRESHOLD) {
+    if (prev && entry.pct - prev.pct <= clusterThresholdPct) {
       prev.items.push(entry.marker);
       if (
         REPLAY_EVENT_PRIORITY[entry.marker.type] >
@@ -175,6 +177,24 @@ export const ReplayPage: FC = () => {
   const [changedHighlightLines, setChangedHighlightLines] = useState<Set<number>>(
     () => new Set()
   );
+  const [isNarrowViewport, setIsNarrowViewport] = useState(() =>
+    typeof window !== "undefined" && typeof window.matchMedia === "function"
+      ? window.matchMedia("(max-width: 639px)").matches
+      : false
+  );
+
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+      return;
+    }
+    const mq = window.matchMedia("(max-width: 639px)");
+    const onChange = (event: MediaQueryListEvent) => {
+      setIsNarrowViewport(event.matches);
+    };
+    setIsNarrowViewport(mq.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
 
   const engineRef = useRef<ReplayEngine | null>(null);
   const playbackTsRef = useRef(0);
@@ -489,8 +509,14 @@ export const ReplayPage: FC = () => {
   }, [togglePlay, stepBy]);
 
   const clusters = useMemo(
-    () => buildMarkerClusters(meta?.markers ?? [], startMs, durationMs),
-    [meta?.markers, startMs, durationMs]
+    () =>
+      buildMarkerClusters(
+        meta?.markers ?? [],
+        startMs,
+        durationMs,
+        isNarrowViewport ? MOBILE_CLUSTER_PCT_THRESHOLD : CLUSTER_PCT_THRESHOLD
+      ),
+    [meta?.markers, startMs, durationMs, isNarrowViewport]
   );
 
   const filteredMarkers = useMemo(() => {
@@ -567,8 +593,7 @@ export const ReplayPage: FC = () => {
     );
   }
 
-  const isEmptySession =
-    totalUpdates === 0 && !meta.baseSnapshot && (frame?.code.length ?? 0) === 0;
+  const isEmptySession = totalUpdates === 0 && (frame?.code.length ?? 0) === 0;
   const activeLanguage = frame?.language ?? meta.language;
 
   return (

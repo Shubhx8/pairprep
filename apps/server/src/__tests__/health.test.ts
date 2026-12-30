@@ -1,8 +1,16 @@
 import { describe, it, expect, vi } from "vitest";
+import fs from "node:fs";
 import request from "supertest";
 import mongoose from "mongoose";
 import app from "../index.js";
+import { config } from "../config.js";
 import { HealthResponseSchema } from "@pairprep/shared";
+
+const SERVER_PKG_VERSION = (
+  JSON.parse(fs.readFileSync(new URL("../../package.json", import.meta.url), "utf8")) as {
+    version: string;
+  }
+).version;
 
 describe("Healthz & Observability Endpoint (OBS-4 & T01/T03)", () => {
   it("healthz: returns 200 with status, uptimeSec, version, and db status", async () => {
@@ -11,16 +19,36 @@ describe("Healthz & Observability Endpoint (OBS-4 & T01/T03)", () => {
     expect(res.headers["content-type"]).toMatch(/json/);
     expect(res.headers["x-request-id"]).toBeDefined();
 
-    // Verify fields required by PRD & T01/T03
+    // Verify fields required by PRD & T01/T03/T28 (CO-1)
     expect(res.body.status).toBe("ok");
     expect(res.body.uptimeSec).toBeDefined();
     expect(typeof res.body.uptimeSec).toBe("number");
     expect(res.body.uptimeSec).toBeGreaterThanOrEqual(0);
-    expect(res.body.version).toBe("0.1.0");
+    expect(res.body.version).toBe(SERVER_PKG_VERSION);
+    expect(res.body.gitSha).toBeUndefined();
     expect(["ok", "down"]).toContain(res.body.db);
 
     const parseResult = HealthResponseSchema.safeParse(res.body);
     expect(parseResult.success).toBe(true);
+  });
+
+  it("healthz: includes gitSha when GIT_SHA is configured and omits it when blank", async () => {
+    const prev = config.GIT_SHA;
+    try {
+      config.GIT_SHA = "fa4e047fcf839ec7e3eb641f46ad1da817e6f9ad";
+      const withSha = await request(app).get("/healthz");
+      expect(withSha.status).toBe(200);
+      expect(withSha.body.version).toBe(SERVER_PKG_VERSION);
+      expect(withSha.body.gitSha).toBe("fa4e047fcf839ec7e3eb641f46ad1da817e6f9ad");
+      expect(HealthResponseSchema.safeParse(withSha.body).success).toBe(true);
+
+      config.GIT_SHA = "   ";
+      const blankSha = await request(app).get("/healthz");
+      expect(blankSha.status).toBe(200);
+      expect(blankSha.body.gitSha).toBeUndefined();
+    } finally {
+      config.GIT_SHA = prev;
+    }
   });
 
   // T03 CRITICAL FIX: /healthz must NEVER set a session cookie or create guest records

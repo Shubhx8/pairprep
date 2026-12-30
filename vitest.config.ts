@@ -4,6 +4,23 @@ export default defineConfig({
   test: {
     fileParallelism: false,
     globals: true,
+    coverage: {
+      provider: "v8",
+      reportsDirectory: "coverage/unit",
+      reporter: ["text", "json-summary", "lcov"],
+      include: [
+        "apps/server/src/**/*.ts",
+        "apps/runner/src/**/*.ts",
+        "packages/shared/src/**/*.ts",
+      ],
+      exclude: [
+        "**/__tests__/**",
+        "**/*.test.ts",
+        "**/*.spec.ts",
+        "**/dist/**",
+        "**/node_modules/**",
+      ],
+    },
     projects: [
       {
         test: {

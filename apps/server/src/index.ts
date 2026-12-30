@@ -4,6 +4,7 @@ import cookieParser from "cookie-parser";
 import helmet from "helmet";
 import { Server, createServer } from "node:http";
 import { config } from "./config.js";
+import { resolveAppVersion } from "./version.js";
 import { getTrustProxyFn } from "./config/proxyTrust.js";
 import { requestLogger, rootLogger } from "./middleware/logger.js";
 import { createSessionMiddleware } from "./middleware/session.js";
@@ -130,10 +131,12 @@ app.get("/healthz", async (_req: Request, res: Response) => {
   const uptimeSec = Math.round(process.uptime() * 100) / 100;
   const runnerClient = config.RUNNER_ENABLED ? getDefaultRunnerClient() : null;
   const sandbox = runnerClient ? await runnerClient.health() : "unavailable";
+  const gitSha = config.GIT_SHA?.trim();
   const healthData: HealthResponse = {
     status: "ok",
     uptimeSec,
-    version: config.GIT_SHA || "0.1.0",
+    version: resolveAppVersion(),
+    ...(gitSha ? { gitSha } : {}),
     db: getDatabaseStatus(),
     sandbox,
     queue: defaultRunQueue.getStats(),

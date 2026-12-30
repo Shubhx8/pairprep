@@ -29,6 +29,39 @@ function getParam(param: string | string[] | undefined): string {
   return param || "";
 }
 
+const DEV_SHARE_ORIGINS = new Set([
+  "http://localhost:5173",
+  "http://localhost:5174",
+  "http://localhost:3000",
+  "http://localhost:4173",
+  "http://127.0.0.1:5173",
+  "http://127.0.0.1:5174",
+  "http://127.0.0.1:3000",
+  "http://127.0.0.1:4173",
+]);
+
+function parseAllowlistedDevOrigin(rawHeader: unknown): string | null {
+  if (typeof rawHeader !== "string" || !rawHeader.trim()) return null;
+  try {
+    const parsed = new URL(rawHeader.trim());
+    return DEV_SHARE_ORIGINS.has(parsed.origin) ? parsed.origin : null;
+  } catch {
+    return null;
+  }
+}
+
+export function resolveShareBaseOrigin(req: Request): string {
+  const configured = config.SITE_ORIGIN.replace(/\/+$/, "");
+  if (config.NODE_ENV === "production") {
+    return configured;
+  }
+  return (
+    parseAllowlistedDevOrigin(req.headers.origin) ??
+    parseAllowlistedDevOrigin(req.headers.referer) ??
+    configured
+  );
+}
+
 function setNoStore(res: Response): void {
   res.setHeader("Cache-Control", "no-store");
 }
@@ -228,7 +261,7 @@ scorecardsRouter.post(
       const { token, tokenHash } = generateShareToken();
       await scorecardRepo.setShareTokenHash(room.id, req.principal!.id, tokenHash, now);
 
-      const baseOrigin = config.SITE_ORIGIN.replace(/\/+$/, "");
+      const baseOrigin = resolveShareBaseOrigin(req);
       res.status(201).json({
         shareUrl: `${baseOrigin}/s/${token}`,
         shareToken: token,

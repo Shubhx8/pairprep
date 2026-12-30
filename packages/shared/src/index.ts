@@ -20,6 +20,7 @@ export const HealthResponseSchema = z.object({
   status: z.enum(["ok", "degraded", "down"]),
   uptimeSec: z.number().nonnegative(),
   version: z.string(),
+  gitSha: z.string().optional(),
   db: z.enum(["ok", "down"]).default("ok"),
   uptime: z.number().nonnegative().optional(),
   timestamp: z.string().optional(),

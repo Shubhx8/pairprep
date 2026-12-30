@@ -483,6 +483,31 @@ test.describe("T16 Polish, Command Palette, Vim, WCAG 2.1 AA & Performance", () 
       expect(headerGeometry!.groupRight).toBeLessThanOrEqual(
         headerGeometry!.headerRight + 1
       );
+      // T28 CO-3: mobile-replay-link sits adjacent to role="tablist" with 0 overlap and 0 overflow
+      const mobileReplayLink = host.page.getByTestId("mobile-replay-link");
+      await expect(mobileReplayLink).toBeVisible();
+      const tablistLinkCheck = await host.page.evaluate(() => {
+        const tablist = document.querySelector(
+          '[data-testid="responsive-workspace-tabs"]'
+        );
+        const link = document.querySelector('[data-testid="mobile-replay-link"]');
+        if (!tablist || !link) return null;
+        return {
+          insideTablist: tablist.contains(link),
+          tablistRight: tablist.getBoundingClientRect().right,
+          linkLeft: link.getBoundingClientRect().left,
+          linkRight: link.getBoundingClientRect().right,
+          innerWidth: window.innerWidth,
+        };
+      });
+      expect(tablistLinkCheck).not.toBeNull();
+      expect(tablistLinkCheck!.insideTablist).toBe(false);
+      expect(tablistLinkCheck!.tablistRight).toBeLessThanOrEqual(
+        tablistLinkCheck!.linkLeft + 1
+      );
+      expect(tablistLinkCheck!.linkRight).toBeLessThanOrEqual(
+        tablistLinkCheck!.innerWidth + 1
+      );
     } finally {
       await guestContext.close();
       await host.cleanup();

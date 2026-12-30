@@ -189,6 +189,25 @@ test.describe("T24 Session Replay (RP-2, RP-3, RP-5, ATTR-6)", () => {
       );
       expect(overflow).toBeLessThanOrEqual(1);
 
+      // T28 CO-3: <640px live-practice room exposes mobile-replay-link outside role="tablist"
+      await alicePage.setViewportSize({ width: 360, height: 740 });
+      await alicePage.goto(`${appBase}/r/${roomSlug}`);
+      const mobileReplayLink = alicePage.getByTestId("mobile-replay-link");
+      await expect(mobileReplayLink).toBeVisible({ timeout: 15_000 });
+      await expect(alicePage.getByRole("status").first()).toContainText("Synced", {
+        timeout: 15_000,
+      });
+      await expect(alicePage.locator(".monaco-editor")).toBeVisible({ timeout: 15_000 });
+      const mobileRoomAxe = await new AxeBuilder({ page: alicePage })
+        .include('[data-testid="responsive-workspace"]')
+        .withTags(["wcag2a", "wcag2aa"])
+        .analyze();
+      expect(mobileRoomAxe.violations).toEqual([]);
+      await mobileReplayLink.click();
+      await expect(alicePage.getByTestId("replay-page")).toBeVisible({
+        timeout: 15_000,
+      });
+
       // Deleted room returns 404 / Replay unavailable (RP-5)
       const delRes = await aliceCtx.request.delete(
         `${appBase}/api/v1/rooms/${roomSlug}`,

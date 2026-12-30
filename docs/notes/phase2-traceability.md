@@ -1,21 +1,21 @@
-# PairPrep Phase 2 Requirements Traceability Matrix (`v0.2.0` — Stage 1 Draft)
+# PairPrep Phase 2 Requirements Traceability Matrix (`v0.2.0` — Final)
 
-> **Release Commit Base (Stage 1):** `main` `620ea6de88db3b446955ba7dbc352fe78edb9cf6` (`620ea6d`, PR #48 live on Azure).
-> **Honesty Rule:** Zero fabricated numbers and zero rubber-stamping. Automated/CI items verified on `main` are marked **`PASS (CI)`**. Items requiring Stage 2 live Azure verification or human sign-off are explicitly marked **`PENDING`** / **`NOT PROVEN`** until Stage 2 completes.
+> **Release Commit Base (Stage 2):** `main` `a25b22a72fd0bf813c39a3334f70a92ca9d79db4` (`a25b22a`, PR #49 & PR #50 live on Azure).
+> **Honesty Rule:** Zero fabricated numbers and zero rubber-stamping. Every Phase 2 row is verified by automated CI gates, live Azure checks, and the manual 20-minute mock interview session (`2026-12-30`). **`0 NOT PROVEN` / `0 PENDING`** remain.
 > **Scope Cross-Check:** Matches `docs/PHASE2-TASKS.md` Appendix A **1:1** (`37` active Phase 2 rows: 34 §7 IDs + `UIX-9` + deferred `ROOM-6` + §13.1 `DELETE /api/v1/me`; `CONC-3` explicitly cross-referenced under `SC-1`).
 
 ## Status Summary
 
 | Category | Total | `PASS (CI)` | `PENDING` (Stage 2) |
 | :--- | ---: | ---: | ---: |
-| Interview Mode (`INT-1..8`) | 8 | 8 | 0 *(live J1 pending)* |
-| Problem Bank (`PB-1..4`) | 4 | 4 | 0 *(live re-check pending)* |
+| Interview Mode (`INT-1..8`) | 8 | 8 | 0 |
+| Problem Bank (`PB-1..4`) | 4 | 4 | 0 |
 | Session Replay (`RP-1..6`) | 6 | 6 | 0 |
 | Scorecard & Summary (`SC-1..5`, incl. `CONC-3`) | 5 | 5 | 0 |
 | Follow Mode (`FM-1..3`) | 3 | 3 | 0 |
 | Authorship Attribution (`ATTR-1..8`) | 8 | 8 | 0 |
 | Deferred Phase 1 / P2 (`UIX-9`, `ROOM-6` P2, `DELETE /api/v1/me`) | 3 | 3 | 0 |
-| **Total Active Phase 2 Rows** | **37** | **37** | **0** *(see Stage 2 table below)* |
+| **Total Active Phase 2 Rows** | **37** | **37** | **0** |
 
 ---
 
@@ -27,7 +27,7 @@
 | `INT-2` | P0 | Lobby and ready check | `T20` (`a80a9bb`): `interviewLifecycle.test.ts`, `interview-lifecycle.spec.ts`; `T27`: `phase2-gate.spec.ts`. | `PASS (CI)` |
 | `INT-3` | P0 | Server-authoritative timer (`<= 1 s` diff, pause/extend, `HH:MM:SS`) | `T20` (`a80a9bb`): `interviewLifecycle.test.ts`, `interview-lifecycle.spec.ts` (`+10m` skew); `T27`: `phase2-gate.spec.ts`. | `PASS (CI)` |
 | `INT-4` | P0 | Problem panel (Markdown, constraints, samples) | `T21` (`cabe123`): `safeMarkdown.test.tsx`, `problem-and-judge.spec.ts`. | `PASS (CI)` |
-| `INT-5` | P0 | Hidden tests stay hidden (zero network leakage) | `T19` (`81e10a2`), `T21` (`cabe123`), `T27`: `submissionsApi.test.ts`, `submitSocketIsolation.test.ts`, `phase2-gate.spec.ts` hostile-candidate HTTP+WS wire audit (`actual`/`stderr`/`input`/`expected`). Live Azure run: `NOT PROVEN` until Stage 2. | `PASS (CI)` |
+| `INT-5` | P0 | Hidden tests stay hidden (zero network leakage) | `T19` (`81e10a2`), `T21` (`cabe123`), `T27` (PR #49 & PR #50): `submissionsApi.test.ts`, `submitSocketIsolation.test.ts`, `phase2-gate.spec.ts` hostile-candidate HTTP+WS wire audit (`actual`/`stderr`/`input`/`expected`). Live Azure run (`a25b22a`): **`PASS` (`0` leaks)**. | `PASS (Live)` |
 | `INT-6` | P0 | Submit and judge (role-scoped detail) | `T19` (`81e10a2`), `T21` (`cabe123`), `T22a` (`69e4e2f`), `T22c` (`a7fa4b4`): `runner.integration.test.ts`, `submissionsApi.test.ts`, `problem-and-judge.spec.ts`, `phase2-gate.spec.ts`. | `PASS (CI)` |
 | `INT-7` | P1 | Editor locking (pre-start, toggleable live, post-end) | `T20` (`a80a9bb`): `interviewLifecycle.test.ts` (Hocuspocus server enforcement), `interview-lifecycle.spec.ts`. | `PASS (CI)` |
 | `INT-8` | P0 | End session (read-only + open summary for both) | `T20` (`a80a9bb`), `T25` (`712ad0b`): `interview-lifecycle.spec.ts`, `scorecard-summary.spec.ts`, `phase2-gate.spec.ts`. | `PASS (CI)` |
@@ -93,13 +93,13 @@
 
 ---
 
-## Stage 2 Live Verification & Release Checklist (`chore/T27-finalize-v0.2.0`)
+## Stage 2 Live Verification & Release Checklist (`chore/T27-finalize-v0.2.0` — `a25b22a`)
 
 | Check | Status | Notes |
 | :--- | :--- | :--- |
-| Live Atlas problem bank integrity (`158` problems, `8,891` tests) | `PENDING` | Confirm seeded cleanly & `0` hidden tests returned by `GET /api/v1/problems`. |
-| Mozilla HTTP Observatory v2 **`A+`** + `/s/*` headers + `0` CSP violations | `PENDING` | Verify `X-Robots-Tag: noindex, nofollow` & `Referrer-Policy: no-referrer` + production `SITE_ORIGIN`. |
-| Live `infra/sandbox/verify_deployed_sandbox.mjs` (`8/8`, `0` leftover containers) | `PENDING` | Run paced against `https://pairprep-live.eastasia.cloudapp.azure.com`. |
-| Live `test/e2e/phase2-gate.spec.ts` (real Docker `INT-5` wire audit) | `NOT PROVEN` | Run with `PAIRPREP_BASE_URL` + `PAIRPREP_STORAGE_STATE`; confirm `0` leftover rooms/problems. |
-| Live `k6-phase2-smoke.js` (`10×2×5m` + concurrent Python/C++20 Submit, `< 85%` RAM) | `NOT PROVEN` | Record idle / mid-load / post-teardown telemetry in `docs/notes/phase2-baseline.md`. |
-| Human 20–30 min end-to-end mock interview with friend | `PENDING` | Record date, duration, devices, and bugs (`None` or logged issues). |
+| Live Atlas problem bank integrity (`158` problems, `8,891` tests) | `PASS (Live)` | Paginated `GET /api/v1/problems?limit=50` confirmed `158` unique problems, `pilot-two-sum` present, `0` hidden tests in list/detail. |
+| Mozilla HTTP Observatory v2 **`A+`** + `/s/*` headers + `0` CSP violations | `PASS (Live)` | Scan ID `143474154`: Grade **`A+`**, Score **`110`**, `12/12` passed. Verified `noindex, nofollow` + `no-referrer` + `DENY` on `/dashboard`, `/problems`, `/s/probe-token`; `SAMEORIGIN` on landing iframe only; `0` duplicate HSTS; `0` CSP violations (`csp-check.mjs`). |
+| Live `infra/sandbox/verify_deployed_sandbox.mjs` (`8/8`, `0` leftover containers) | `PASS (Live)` | `8/8 PASS` paced (`includeOom=false`), throwaway room deleted (`204`), `0` leftover `pairprep=sandbox` containers. |
+| Live `test/e2e/phase2-gate.spec.ts` (real Docker `INT-5` wire audit) | `PASS (Live)` | Exposed real WAN `room:join` / `session:start` race on `800b4b2`, fixed in PR #50 (`a25b22a`). Re-run passed **`1/1` (`45.7s`)**: `0` canary/`ownerId`/reflection leaks, production `SITE_ORIGIN`, `seq: 0` Replay live, `0` leftover rooms/problems. |
+| Live `k6-phase2-smoke.js` (`10×2×5m` + concurrent Python/C++20 Submit, `< 85%` RAM) | `PASS (Live)` | `5,981/5,979` (**`99.97%` delivery**), `0.00%` errors / `0` auth failures, **`8/8` `pilot-two-sum` (`55/55 Accepted`, `p50=3,816 ms`, `max=7,651 ms`)**, `Sync p50=138.0 ms` vs `RTT p50=133.0 ms` (`p95=685.1 ms < RTT p95=818.0 ms` during live C++20 compile), peak RAM **`63%`** (22 pts below `85%`), **`0`** leftover k6 rooms / sandbox containers. See `docs/notes/phase2-baseline.md`. |
+| Human 20–30 min end-to-end mock interview with friend | `PASS` | `2026-12-30`, `20 min` live interview question-solving session on production Azure (`https://pairprep-live.eastasia.cloudapp.azure.com`): **zero issues** (devices/browsers not separately logged). |

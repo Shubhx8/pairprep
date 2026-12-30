@@ -2971,7 +2971,7 @@ export default function RoomPage() {
             <Link
               to={`/r/${fullRoom.slug}/replay`}
               data-testid="room-replay-link"
-              className="inline-flex items-center justify-center gap-1.5 rounded-md border border-border-subtle bg-surface px-1.5 sm:px-2.5 h-7 sm:h-8 text-xs font-medium text-text-primary hover:bg-surface-hover transition-colors"
+              className="hidden sm:inline-flex items-center justify-center gap-1.5 rounded-md border border-border-subtle bg-surface px-1.5 sm:px-2.5 h-7 sm:h-8 text-xs font-medium text-text-primary hover:bg-surface-hover transition-colors"
               title="Open session replay"
               aria-label="Open session replay"
             >

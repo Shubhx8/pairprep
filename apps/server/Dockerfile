@@ -1,7 +1,7 @@
 # Multi-stage Dockerfile for @pairprep/server
 
 # Stage 1: Build
-FROM node:22-alpine AS builder
+FROM node:26-alpine AS builder
 
 WORKDIR /app
 
@@ -25,7 +25,7 @@ RUN npm run --workspace=packages/shared build && \
 RUN npm prune --omit=dev
 
 # Stage 2: Production Runner
-FROM node:22-alpine AS runner
+FROM node:26-alpine AS runner
 
 WORKDIR /app
 

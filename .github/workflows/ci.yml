@@ -72,7 +72,7 @@ jobs:
         run: node scripts/validate-problem-bank.mjs --schema-only
 
       - name: Upload prebuilt web distribution artifact
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: pairprep-web-dist
           path: apps/web/dist/

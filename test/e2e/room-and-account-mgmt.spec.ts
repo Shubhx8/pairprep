@@ -94,8 +94,13 @@ test.describe("T26 Room Management & Account Deletion", () => {
         .analyze();
       expect(darkAxe.violations).toEqual([]);
 
-      // Rename room -> updates live in BOTH tabs
-      await ownerPage.getByTestId("room-settings-title-input").fill("T26 Renamed Room");
+      // Rename room -> survive 2.5s of live RoomPage timer ticks without losing focus or typed text
+      const titleInput = ownerPage.getByTestId("room-settings-title-input");
+      await titleInput.fill("T26 Renamed Room");
+      await expect(titleInput).toBeFocused();
+      await ownerPage.waitForTimeout(2500);
+      await expect(titleInput).toBeFocused();
+      await expect(titleInput).toHaveValue("T26 Renamed Room");
       await ownerPage.getByTestId("room-settings-save-title").click();
       await expect(ownerPage.getByText("T26 Renamed Room")).toBeVisible({
         timeout: 10_000,

@@ -29,7 +29,10 @@ import { roomBanRepo } from "../repos/roomBanRepo.js";
 import { roomKickRepo } from "../repos/roomKickRepo.js";
 import { roomMemberRepo } from "../repos/roomMemberRepo.js";
 import { clientMapRepo } from "../repos/clientMapRepo.js";
-import { buildRoomAuthorshipData } from "../services/authorshipService.js";
+import {
+  aliasRoomAuthorshipForShare,
+  buildRoomAuthorshipData,
+} from "../services/authorshipService.js";
 import { eventRepo } from "../repos/eventRepo.js";
 import { guestRepo } from "../repos/guestRepo.js";
 import { messageRepo } from "../repos/messageRepo.js";
@@ -1702,8 +1705,18 @@ roomsRouter.get(
       }
 
       const payload = await buildRoomAuthorshipData(room.id);
+      const responsePayload = authorizedByShare
+        ? (() => {
+            const aliased = aliasRoomAuthorshipForShare(payload);
+            return {
+              roomId: payload.roomId,
+              authors: aliased.authors,
+              clientMap: aliased.clientMap,
+            };
+          })()
+        : payload;
       res.setHeader("Cache-Control", "no-store");
-      res.json(payload);
+      res.json(responsePayload);
     } catch (err) {
       handleRouteError(err, req, res, next);
     }

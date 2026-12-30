@@ -28,7 +28,11 @@ import { roomKickRepo } from "../repos/roomKickRepo.js";
 import { docUpdateRepo } from "../repos/docUpdateRepo.js";
 import { docSnapshotRepo } from "../repos/docSnapshotRepo.js";
 import { eventRepo } from "../repos/eventRepo.js";
-import { buildRoomAuthorshipData } from "../services/authorshipService.js";
+import {
+  aliasRoomAuthorshipForShare,
+  buildRoomAuthorshipData,
+  buildShareActorAliasMap,
+} from "../services/authorshipService.js";
 import {
   extractCanonicalDocText,
   flushRoom,
@@ -175,7 +179,7 @@ async function authorizeReplayAccess(
   req: Request,
   res: Response,
   shareToken: string
-): Promise<IRoom> {
+): Promise<{ room: IRoom; authorizedByShare: boolean }> {
   res.setHeader("Cache-Control", "no-store");
 
   const slug = getParam(req.params.slug);
@@ -226,12 +230,15 @@ async function authorizeReplayAccess(
     }
   }
 
-  return room;
+  return { room, authorizedByShare };
 }
 
-async function computeFinalTextSha256(room: IRoom): Promise<string | null> {
+async function computeFinalTextSha256(
+  room: IRoom,
+  skipFlush = false
+): Promise<string | null> {
   // Flush any RAM-buffered updates if the room is live so RP-4 matches the latest persisted state
-  if (getActiveLoadedDocuments().has(room.id)) {
+  if (!skipFlush && getActiveLoadedDocuments().has(room.id)) {
     try {
       await flushRoom(room.id, false);
     } catch {
@@ -312,7 +319,7 @@ replayRouter.get(
       }
 
       const { afterSeq, limit, share = "" } = parsed.data;
-      const room = await authorizeReplayAccess(req, res, share);
+      const { room, authorizedByShare } = await authorizeReplayAccess(req, res, share);
       const isFirstPage = afterSeq === 0;
 
       let effectiveAfterSeq = afterSeq;
@@ -323,8 +330,19 @@ replayRouter.get(
       let markersTruncated = false;
       let authors: ReplayResponse["authors"] = [];
       let clientMap: ReplayResponse["clientMap"] = {};
+      let aliasShareActorId: ((actorId: string) => string) | null = null;
 
       if (isFirstPage) {
+        // Flush any RAM-buffered updates once BEFORE reading maxRawSeq, snapshots, and updates
+        // so live rooms never return stale updates paired with a newer finalTextSha256.
+        if (getActiveLoadedDocuments().has(room.id)) {
+          try {
+            await flushRoom(room.id, false);
+          } catch {
+            // Proceed cleanly with persisted state
+          }
+        }
+
         const [compactedMeta, latestCompacted, rawEvents, authorship, maxRawSeq] =
           await Promise.all([
             docSnapshotRepo.getCompactedSnapshotsMeta(room.id),
@@ -361,9 +379,10 @@ replayRouter.get(
           }
           effectiveAfterSeq = latestCompacted.seq;
         } else {
-          // Include initial seq:0 starter snapshot when present so unedited/new rooms replay cleanly
-          const snap0 = await docSnapshotRepo.getLatestSnapshot(room.id);
-          if (snap0 && snap0.seq === 0 && snap0.state && snap0.state.length > 0) {
+          // Include initial seq:0 starter snapshot when present so problem-attached rooms
+          // keep roomConfig.activeProblemId and Starter attribution even after seq > 0 snapshots exist
+          const snap0 = await docSnapshotRepo.getInitialSnapshot(room.id);
+          if (snap0 && snap0.state && snap0.state.length > 0) {
             const buf = Buffer.isBuffer(snap0.state)
               ? snap0.state
               : Buffer.from(snap0.state);
@@ -388,8 +407,18 @@ replayRouter.get(
         markers = rawEvents
           .map(sanitizeEventToReplayMarker)
           .filter((m): m is ReplayMarkerDto => m !== null);
-        authors = authorship.authors;
-        clientMap = authorship.clientMap;
+        if (authorizedByShare) {
+          const aliased = aliasRoomAuthorshipForShare(authorship);
+          authors = aliased.authors;
+          clientMap = aliased.clientMap;
+          aliasShareActorId = aliased.aliasActorId;
+        } else {
+          authors = authorship.authors;
+          clientMap = authorship.clientMap;
+        }
+      } else if (authorizedByShare) {
+        const authorship = await buildRoomAuthorshipData(room.id);
+        aliasShareActorId = buildShareActorAliasMap(authorship);
       }
 
       // Compute exact base overhead bytes for true <= 2 MiB response ceiling
@@ -434,7 +463,7 @@ replayRouter.get(
             row.ts instanceof Date
               ? row.ts.toISOString()
               : new Date(row.ts).toISOString(),
-          authorId: row.authorId,
+          authorId: aliasShareActorId ? aliasShareActorId(row.authorId) : row.authorId,
           updateB64,
         });
       }
@@ -443,7 +472,9 @@ replayRouter.get(
       const nextAfterSeq =
         updates.length > 0 ? updates[updates.length - 1]!.seq : effectiveAfterSeq;
 
-      const finalTextSha256 = hasMore ? null : await computeFinalTextSha256(room);
+      const finalTextSha256 = hasMore
+        ? null
+        : await computeFinalTextSha256(room, isFirstPage);
 
       const payload: ReplayResponse = {
         roomId: room.id,
@@ -486,7 +517,11 @@ replayRouter.get(
         throw new AppError("Invalid snapshot seq", 400, "VALIDATION_ERROR");
       }
 
-      const room = await authorizeReplayAccess(req, res, parsedQuery.data.share ?? "");
+      const { room } = await authorizeReplayAccess(
+        req,
+        res,
+        parsedQuery.data.share ?? ""
+      );
       const snap = await docSnapshotRepo.getCompactedSnapshotBySeq(
         room.id,
         parsedSeq.data

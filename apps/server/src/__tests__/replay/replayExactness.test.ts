@@ -245,7 +245,25 @@ describe("T24 Session Replay & Crash-Safe Compaction (RP-1, RP-4, RP-5, RP-6, IN
       isGuest: false,
     });
 
-    // Inject hostile/secret canary fields in DB events
+    // Inject hostile/secret canary fields in DB events + clientMap + doc_updates
+    await clientMapRepo.registerClient(room.id, 777, aliceId);
+    const sampleDoc = new Y.Doc();
+    sampleDoc.getText("code:freeform:python").insert(0, "x = 1\n");
+    await docUpdateRepo.appendUpdate({
+      roomId: room.id,
+      seq: 1,
+      authorId: aliceId,
+      update: Buffer.from(Y.encodeStateAsUpdate(sampleDoc)),
+      ts: new Date(),
+    });
+    await docUpdateRepo.appendUpdate({
+      roomId: room.id,
+      seq: 2,
+      authorId: "507f1f77bcf86cd799439099", // unmapped raw ObjectId -> must fall back to "unknown"
+      update: Buffer.from(Y.encodeStateAsUpdate(sampleDoc)),
+      ts: new Date(),
+    });
+    sampleDoc.destroy();
     await eventRepo.appendEvent({
       roomId: room.id,
       userId: aliceId,
@@ -294,6 +312,19 @@ describe("T24 Session Replay & Crash-Safe Compaction (RP-1, RP-4, RP-5, RP-6, IN
     expect(serialized).not.toContain("SECRET_INPUT_77");
     expect(serialized).not.toContain("SECRET_EXPECTED_88");
     expect(serialized).not.toContain("UNKNOWN_CANARY_11");
+    expect(serialized).not.toContain(aliceId);
+    expect(serialized).not.toContain("507f1f77bcf86cd799439099");
+    expect(okRes.body.authors[0].actorId).toMatch(/^author-\d+$/);
+    expect(okRes.body.clientMap["777"]).toBe(okRes.body.authors[0].actorId);
+    expect(okRes.body.updates[0].authorId).toBe(okRes.body.authors[0].actorId);
+    expect(okRes.body.updates[1].authorId).toBe("unknown");
+    // Paginated ?share= page (afterSeq > 0) uses identical deterministic aliases
+    const page2Res = await request(app)
+      .get(`/api/v1/rooms/${room.slug}/replay?afterSeq=1&limit=50&share=valid`)
+      .expect(200);
+    expect(JSON.stringify(page2Res.body)).not.toContain(aliceId);
+    expect(JSON.stringify(page2Res.body)).not.toContain("507f1f77bcf86cd799439099");
+    expect(page2Res.body.updates[0].authorId).toBe("unknown");
     // Malformed verdict collapsed strictly onto allowlist
     expect(
       okRes.body.markers.find((m: { type: string }) => m.type === "submit").meta
@@ -411,5 +442,176 @@ describe("T24 Session Replay & Crash-Safe Compaction (RP-1, RP-4, RP-5, RP-6, IN
 
     doc.destroy();
     rdoc.destroy();
+  });
+
+  it("T27 gate regression: preserves seq:0 starter snapshot across pruning, raw replay, and fresh compaction", async () => {
+    const problemId = "prob_gate_seq0";
+    const room = await roomRepo.createRoom({
+      title: "Seq0 Starter Replay Room",
+      ownerId: aliceId,
+      type: "interview",
+      language: "python",
+      problemId,
+    });
+    await roomMemberRepo.addMember({
+      roomId: room.id,
+      memberId: aliceId,
+      displayName: "Alice",
+      role: "interviewer",
+      isGuest: false,
+    });
+    await roomMemberRepo.addMember({
+      roomId: room.id,
+      memberId: bobId,
+      displayName: "Bob",
+      role: "candidate",
+      isGuest: false,
+    });
+
+    // Server creates initial seq:0 snapshot with seedAllProblemStarterBuffers (NOT in doc_updates)
+    const serverInitDoc = new Y.Doc();
+    const bobDoc = new Y.Doc();
+    const aliceDoc = new Y.Doc();
+    await clientMapRepo.registerClient(room.id, serverInitDoc.clientID, SYSTEM_ACTOR_ID);
+    await clientMapRepo.registerClient(room.id, bobDoc.clientID, bobId);
+    await clientMapRepo.registerClient(room.id, aliceDoc.clientID, aliceId);
+
+    const starter = {
+      python: "# solve here\n",
+      cpp: "// solve here\n",
+      javascript: "// solve here\n",
+    };
+    serverInitDoc.transact(() => {
+      seedAllProblemStarterBuffers(serverInitDoc, problemId, starter, "python");
+    }, "server:problem_change");
+    const initState = Y.encodeStateAsUpdate(serverInitDoc);
+    const t0 = new Date("2026-11-10T10:00:00Z"); // >30d ago for compaction test
+    await docSnapshotRepo.createSnapshot({
+      roomId: room.id,
+      seq: 0,
+      state: Buffer.from(initState),
+      text: starter.python,
+      kind: "periodic",
+      ts: t0,
+    });
+
+    // Clients sync from seq:0 and author seq 1..2
+    Y.applyUpdate(bobDoc, initState);
+    Y.applyUpdate(aliceDoc, initState);
+
+    const fieldName = buildCodeFieldName(problemId, "python");
+    const appendEdit = async (
+      seq: number,
+      authorId: string,
+      writerDoc: Y.Doc,
+      snippet: string,
+      ts: Date
+    ) => {
+      const ups: Uint8Array[] = [];
+      const handler = (u: Uint8Array) => ups.push(u);
+      writerDoc.on("update", handler);
+      const ytext = writerDoc.getText(fieldName);
+      ytext.insert(ytext.length, snippet);
+      writerDoc.off("update", handler);
+      const merged = Y.mergeUpdates(ups);
+      Y.applyUpdate(serverInitDoc, merged);
+      Y.applyUpdate(bobDoc, merged);
+      Y.applyUpdate(aliceDoc, merged);
+      await docUpdateRepo.appendUpdate({
+        roomId: room.id,
+        seq,
+        authorId,
+        update: Buffer.from(merged),
+        ts,
+      });
+    };
+
+    await appendEdit(
+      1,
+      bobId,
+      bobDoc,
+      "def solve(): return 42\n",
+      new Date(t0.getTime() + 5_000)
+    );
+    await appendEdit(
+      2,
+      aliceId,
+      aliceDoc,
+      "# interviewer_gate_block\n",
+      new Date(t0.getTime() + 10_000)
+    );
+
+    // Save 4 later periodic/final snapshots (exceeds MAX_SNAPSHOTS_TO_KEEP=3)
+    const fullState = Y.encodeStateAsUpdate(serverInitDoc);
+    await saveSnapshot(room.id, 1, fullState, serverInitDoc, "periodic");
+    await saveSnapshot(room.id, 2, fullState, serverInitDoc, "periodic");
+    await saveSnapshot(room.id, 3, fullState, serverInitDoc, "periodic");
+    await saveSnapshot(room.id, 4, fullState, serverInitDoc, "final");
+
+    // 1) seq:0 snapshot MUST survive pruning alongside the 3 latest non-zero snapshots
+    const seq0AfterPrune = await docSnapshotRepo.getInitialSnapshot(room.id);
+    expect(seq0AfterPrune).not.toBeNull();
+    expect(seq0AfterPrune?.seq).toBe(0);
+    const nonCompacted = await DocSnapshotModel.find({
+      roomId: room.id,
+      kind: { $ne: "compacted" },
+    }).exec();
+    expect(nonCompacted.map((s) => s.seq).sort((a, b) => a - b)).toEqual([0, 2, 3, 4]);
+
+    // 2) Raw replay returns baseSnapshot seq:0 and reconstructs activeProblemId + starter + edits
+    const expectedText = serverInitDoc.getText(fieldName).toString();
+    const expectedSha = crypto
+      .createHash("sha256")
+      .update(expectedText, "utf8")
+      .digest("hex");
+    const rawRes = await request(app)
+      .get(`/api/v1/rooms/${room.slug}/replay?afterSeq=0&limit=50`)
+      .set("x-test-user-id", aliceId)
+      .expect(200);
+
+    expect(rawRes.body.mode).toBe("raw");
+    expect(rawRes.body.baseSnapshot).not.toBeNull();
+    expect(rawRes.body.baseSnapshot.seq).toBe(0);
+    expect(rawRes.body.finalTextSha256).toBe(expectedSha);
+
+    const rawReplayDoc = new Y.Doc();
+    Y.applyUpdate(rawReplayDoc, Buffer.from(rawRes.body.baseSnapshot.stateB64, "base64"));
+    for (const u of rawRes.body.updates as Array<{ updateB64: string }>) {
+      Y.applyUpdate(rawReplayDoc, Buffer.from(u.updateB64, "base64"));
+    }
+    expect(rawReplayDoc.getMap("roomConfig").get("activeProblemId")).toBe(problemId);
+    expect(rawReplayDoc.getText(fieldName).toString()).toBe(expectedText);
+    expect(rawReplayDoc.getText(fieldName).toString()).toContain("# solve here");
+    expect(rawReplayDoc.getText(fieldName).toString()).toContain(
+      "# interviewer_gate_block"
+    );
+
+    // 3) Compaction starting from latestCompacted === null MUST include seq:0 starter snapshot
+    const now = new Date("2026-12-30T12:00:00Z");
+    const compactRes = await runReplayCompactionOnce(now);
+    expect(compactRes.roomsCompacted).toBe(1);
+    const compactedMeta = await docSnapshotRepo.getCompactedSnapshotsMeta(room.id);
+    expect(compactedMeta.length).toBeGreaterThanOrEqual(1);
+
+    const compactedSnap = await docSnapshotRepo.getLatestCompactedSnapshot(room.id);
+    expect(compactedSnap?.state).toBeDefined();
+    const compactedDoc = new Y.Doc();
+    Y.applyUpdate(compactedDoc, compactedSnap!.state!);
+    expect(compactedDoc.getMap("roomConfig").get("activeProblemId")).toBe(problemId);
+    expect(compactedDoc.getText(fieldName).toString()).toBe(expectedText);
+    expect(compactedDoc.getText(fieldName).toString()).toContain("# solve here");
+    expect(compactedDoc.getText(fieldName).toString()).toContain(
+      "# interviewer_gate_block"
+    );
+
+    // Delete cascade removes seq:0 AND compacted snapshots
+    await roomRepo.deleteRoom(room.id);
+    expect(await DocSnapshotModel.countDocuments({ roomId: room.id })).toBe(0);
+
+    serverInitDoc.destroy();
+    bobDoc.destroy();
+    aliceDoc.destroy();
+    rawReplayDoc.destroy();
+    compactedDoc.destroy();
   });
 });

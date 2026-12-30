@@ -336,13 +336,36 @@ describe("T25 Scorecard, Summary, Share Links, CONC-3, INT-5 & SC-5", () => {
     expect(pubRes.body.room.filename).toBe("main.py");
     expect(pubRes.body.breakdown.entries[0].actorId).toMatch(/^author-\d+$/);
 
-    // ?share= grants read-only access to replay & authorship while active
-    await request(app)
+    // ?share= grants read-only access to replay & authorship while active with ZERO raw ObjectId leaks
+    const replayShareRes = await request(app)
       .get(`/api/v1/rooms/${room.slug}/replay?share=${shareToken}`)
       .expect(200);
-    await request(app)
+    const replayShareText = JSON.stringify(replayShareRes.body);
+    expect(replayShareText).not.toContain(interviewerId);
+    expect(replayShareText).not.toContain(candidateId);
+    for (const a of replayShareRes.body.authors as Array<{ actorId: string }>) {
+      expect(a.actorId).toMatch(/^author-\d+$/);
+    }
+    for (const v of Object.values(replayShareRes.body.clientMap) as string[]) {
+      expect(v).toMatch(
+        /^(author-\d+|__system__|system:problem_change|__unknown__|unknown)$/
+      );
+    }
+
+    const authShareRes = await request(app)
       .get(`/api/v1/rooms/${room.slug}/authorship?share=${shareToken}`)
       .expect(200);
+    const authShareText = JSON.stringify(authShareRes.body);
+    expect(authShareText).not.toContain(interviewerId);
+    expect(authShareText).not.toContain(candidateId);
+    for (const a of authShareRes.body.authors as Array<{ actorId: string }>) {
+      expect(a.actorId).toMatch(/^author-\d+$/);
+    }
+    for (const v of Object.values(authShareRes.body.clientMap) as string[]) {
+      expect(v).toMatch(
+        /^(author-\d+|__system__|system:problem_change|__unknown__|unknown)$/
+      );
+    }
 
     // Invalid ?share= returns 404 immediately (never 401/403)
     const badToken = "a".repeat(43);

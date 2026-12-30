@@ -114,6 +114,16 @@ async function compactSingleRoom(
         cutoffDate
       );
       updatesDeleted += cleaned;
+    } else {
+      // Seed from initial seq:0 starter snapshot (if any) so compacted snapshots preserve
+      // roomConfig.activeProblemId and SYSTEM_ACTOR_ID starter buffers.
+      const initialSnap = await docSnapshotRepo.getInitialSnapshot(roomId);
+      if (initialSnap?.state && initialSnap.state.length > 0) {
+        const buf = Buffer.isBuffer(initialSnap.state)
+          ? initialSnap.state
+          : Buffer.from(initialSnap.state);
+        Y.applyUpdate(ydoc, buf);
+      }
     }
 
     // Track active 5-minute bucket across 250-doc batches (never flush mid-bucket!)

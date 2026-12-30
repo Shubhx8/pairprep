@@ -724,6 +724,9 @@ export default function RoomPage() {
     slug: slug ?? null,
     currentMember,
     enabled: isSocketEnabled,
+    onRoomJoined: () => {
+      void refreshRoom().catch(() => {});
+    },
     onRoleChanged: (newRole: UserRole, memberId?: string) => {
       const myId = currentMemberRef.current?.id;
       const myMemberId = (currentMemberRef.current as { memberId?: string })?.memberId;

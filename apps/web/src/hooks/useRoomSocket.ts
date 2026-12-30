@@ -67,6 +67,8 @@ export interface UseRoomSocketOptions {
   onRunQueued?: (payload: RunQueuedPayload) => void;
   onRunStarted?: (payload: RunStartedPayload) => void;
   onRunFinished?: (payload: RunFinishedPayload) => void;
+  /** Fired whenever the server acknowledges `room:join` (initial connect & reconnect). */
+  onRoomJoined?: () => void;
   syncProvider?: { disconnect: () => void; destroy: () => void } | null;
   // Optional test override for custom socket URL/factory
   serverUrl?: string;
@@ -115,6 +117,7 @@ export function useRoomSocket({
   onRunQueued,
   onRunStarted,
   onRunFinished,
+  onRoomJoined,
   syncProvider,
   serverUrl,
 }: UseRoomSocketOptions): UseRoomSocketReturn {
@@ -150,6 +153,9 @@ export function useRoomSocket({
   const acknowledgeUndeliveredMessagesRef = useRef<(items?: ChatMessageItem[]) => void>(
     () => {}
   );
+
+  const onRoomJoinedRef = useRef(onRoomJoined);
+  onRoomJoinedRef.current = onRoomJoined;
 
   // Callbacks ref to prevent stale closures
   const callbacksRef = useRef({
@@ -742,6 +748,7 @@ export function useRoomSocket({
               }
             } else {
               acknowledgeUndeliveredMessagesRef.current(messagesRef.current);
+              onRoomJoinedRef.current?.();
             }
           });
 

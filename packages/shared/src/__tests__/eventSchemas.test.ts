@@ -52,6 +52,11 @@ describe("T09 Phase 1 Shared Event Protocol & Schemas", () => {
       expect(ServerEventName.ROOM_MEMBER_LEFT).toBe("room:member_left");
       expect(ServerEventName.ROOM_ROLE_CHANGED).toBe("room:role_changed");
       expect(ServerEventName.ROOM_STATUS_CHANGED).toBe("room:status_changed");
+      expect(ServerEventName.ROOM_UPDATED).toBe("room:updated");
+      expect(ServerEventName.ROOM_LINK_ROTATED).toBe("room:link_rotated");
+      expect(ServerEventName.ROOM_OWNERSHIP_TRANSFERRED).toBe(
+        "room:ownership_transferred"
+      );
       expect(ServerEventName.ROOM_DELETED).toBe("room:deleted");
       expect(ServerEventName.CHAT_MESSAGE).toBe("chat:message");
       expect(ServerEventName.CHAT_DELIVERED).toBe("chat:delivered");

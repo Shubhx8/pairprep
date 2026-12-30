@@ -134,6 +134,9 @@ export const ServerEventName = {
   ROOM_ROLE_CHANGED: "room:role_changed",
   ROOM_STATUS_CHANGED: "room:status_changed",
   ROOM_PROBLEM_CHANGED: "room:problem_changed",
+  ROOM_UPDATED: "room:updated",
+  ROOM_LINK_ROTATED: "room:link_rotated",
+  ROOM_OWNERSHIP_TRANSFERRED: "room:ownership_transferred",
   ROOM_DELETED: "room:deleted",
   CHAT_MESSAGE: "chat:message",
   CHAT_DELIVERED: "chat:delivered",
@@ -484,6 +487,38 @@ export const ChatHistoryResponseSchema = z
   .strict();
 
 export type ChatHistoryResponse = z.infer<typeof ChatHistoryResponseSchema>;
+
+export const RoomUpdatedPayloadSchema = z
+  .object({
+    roomId: ObjectIdSchema,
+    title: z.string().min(1).max(100),
+  })
+  .strict();
+
+export type RoomUpdatedPayload = z.infer<typeof RoomUpdatedPayloadSchema>;
+
+export const RoomLinkRotatedPayloadSchema = z
+  .object({
+    roomId: ObjectIdSchema,
+    oldSlug: z.string().min(1),
+    newSlug: z.string().min(1),
+  })
+  .strict();
+
+export type RoomLinkRotatedPayload = z.infer<typeof RoomLinkRotatedPayloadSchema>;
+
+export const RoomOwnershipTransferredPayloadSchema = z
+  .object({
+    roomId: ObjectIdSchema,
+    previousOwnerId: z.string().min(1),
+    newOwnerId: z.string().min(1),
+    newOwnerMemberDocId: ObjectIdSchema,
+  })
+  .strict();
+
+export type RoomOwnershipTransferredPayload = z.infer<
+  typeof RoomOwnershipTransferredPayloadSchema
+>;
 
 /**
  * Sanitizes chat text according to Phase 2 security and Unicode control rules:

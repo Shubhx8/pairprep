@@ -124,6 +124,11 @@ const LazyScorecardPanel = lazy(() =>
     default: m.ScorecardPanel,
   }))
 );
+const LazyRoomSettingsModal = lazy(() =>
+  import("../components/workspace/RoomSettingsModal.js").then((m) => ({
+    default: m.RoomSettingsModal,
+  }))
+);
 import {
   Code2,
   Users,
@@ -144,6 +149,7 @@ import {
   Terminal,
   PanelRightClose,
   Settings,
+  SlidersHorizontal,
   Command,
   ClipboardCheck,
   History,
@@ -269,6 +275,8 @@ export default function RoomPage() {
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deleteConfirmationInput, setDeleteConfirmationInput] = useState("");
+  const [isRoomSettingsOpen, setIsRoomSettingsOpen] = useState(false);
+  const rotatedSlugRef = useRef<string | null>(null);
 
   // Interview mode state (INT-1..3, INT-7, INT-8, UIX-9)
   const [interviewState, setInterviewState] = useState<InterviewStateDto | null>(null);
@@ -319,8 +327,9 @@ export default function RoomPage() {
     return true;
   }, []);
 
-  // Reset per-room interview & problem/judge state whenever navigating between room slugs
+  // Reset per-room interview & problem/judge state whenever navigating between distinct rooms
   useEffect(() => {
+    if (slug && rotatedSlugRef.current === slug) return;
     setInterviewState(null);
     setInterviewError(null);
     setInterviewServerOffsetMs(0);
@@ -1156,7 +1165,7 @@ export default function RoomPage() {
   }, [countdown]);
 
   const fetchRoom = useCallback(async () => {
-    if (!slug) return;
+    if (!slug || rotatedSlugRef.current === slug) return;
     setIsLoading(true);
     setError(null);
 
@@ -1592,9 +1601,9 @@ export default function RoomPage() {
 
   // Auto-open desktop Problem Panel once per room load when a problem is attached
   useEffect(() => {
-    if (!isDesktop || !currentMember || !slug || !attachedProblemId) return;
-    if (autoOpenedProblemSlugRef.current === slug) return;
-    autoOpenedProblemSlugRef.current = slug;
+    if (!isDesktop || !currentMember || !roomId || !attachedProblemId) return;
+    if (autoOpenedProblemSlugRef.current === roomId) return;
+    autoOpenedProblemSlugRef.current = roomId;
     if (settings.layout.problemCollapsed) {
       problemPanelRef.current?.expand();
       updateLayout({ problemCollapsed: false });
@@ -1602,7 +1611,7 @@ export default function RoomPage() {
   }, [
     isDesktop,
     currentMember,
-    slug,
+    roomId,
     attachedProblemId,
     settings.layout.problemCollapsed,
     problemPanelRef,
@@ -1663,7 +1672,7 @@ export default function RoomPage() {
     [isFunctionMode, problemDetail]
   );
 
-  // Guard #3: Reset sample-run state whenever attachedProblemId or slug changes
+  // Guard #3: Reset sample-run state whenever attachedProblemId or roomId changes
   useEffect(() => {
     setSampleCases([]);
     setSelectedSampleCaseIndex(0);
@@ -1673,7 +1682,7 @@ export default function RoomPage() {
     setSampleRunResult(null);
     activeSampleRunIdRef.current = null;
     lastFinishedSampleRunIdRef.current = null;
-  }, [attachedProblemId, slug]);
+  }, [attachedProblemId, roomId]);
 
   // Hydrate default sample cases when a function-mode problem loads; reset tabs otherwise
   useEffect(() => {
@@ -2140,6 +2149,92 @@ export default function RoomPage() {
     slug,
     navigate,
     applyMonotonicServerNow,
+  ]);
+
+  const applyRoomRenamed = useCallback((nextTitle: string) => {
+    setRoom((prev) => (prev ? { ...prev, title: nextTitle } : prev));
+    document.title = `${nextTitle} · PairPrep`;
+  }, []);
+
+  const applyLinkRotation = useCallback(
+    (newSlug: string) => {
+      rotatedSlugRef.current = newSlug;
+      setRoom((prev) => (prev ? { ...prev, slug: newSlug } : prev));
+      navigate(`/r/${encodeURIComponent(newSlug)}`, { replace: true });
+    },
+    [navigate]
+  );
+
+  const applyOwnershipTransfer = useCallback(
+    (newOwnerId: string, newOwnerMemberDocId: string) => {
+      setRoom((prev) => (prev ? { ...prev, ownerId: newOwnerId } : prev));
+      setMembers((prev) =>
+        prev.map((m) =>
+          m.id === newOwnerMemberDocId || m.memberId === newOwnerId
+            ? { ...m, role: "owner" as UserRole }
+            : m.role === "owner"
+              ? { ...m, role: "editor" as UserRole }
+              : m
+        )
+      );
+      setCurrentMember((prev) => {
+        if (!prev) return prev;
+        if (prev.id === newOwnerMemberDocId || prev.memberId === newOwnerId) {
+          return { ...prev, role: "owner" };
+        }
+        if (prev.role === "owner") {
+          setIsRoomSettingsOpen(false);
+          return { ...prev, role: "editor" };
+        }
+        return prev;
+      });
+    },
+    []
+  );
+
+  // Subscribe to T26 room management events (rename, zero-flicker link rotation, ownership transfer)
+  useEffect(() => {
+    const socket = roomSocket.socketRef.current;
+    if (!socket || !roomId || roomSocket.connectionStatus !== "connected") return;
+
+    const onRoomUpdated = (payload: { roomId: string; title: string }) => {
+      if (payload.roomId !== roomId) return;
+      applyRoomRenamed(payload.title);
+    };
+    const onRoomLinkRotated = (payload: {
+      roomId: string;
+      oldSlug: string;
+      newSlug: string;
+    }) => {
+      if (payload.roomId !== roomId) return;
+      applyLinkRotation(payload.newSlug);
+    };
+    const onOwnershipTransferred = (payload: {
+      roomId: string;
+      previousOwnerId: string;
+      newOwnerId: string;
+      newOwnerMemberDocId: string;
+    }) => {
+      if (payload.roomId !== roomId) return;
+      applyOwnershipTransfer(payload.newOwnerId, payload.newOwnerMemberDocId);
+    };
+
+    socket.on("room:updated", onRoomUpdated);
+    socket.on("room:link_rotated", onRoomLinkRotated);
+    socket.on("room:ownership_transferred", onOwnershipTransferred);
+
+    return () => {
+      socket.off("room:updated", onRoomUpdated);
+      socket.off("room:link_rotated", onRoomLinkRotated);
+      socket.off("room:ownership_transferred", onOwnershipTransferred);
+    };
+  }, [
+    roomSocket.socketRef,
+    roomSocket.connectionStatus,
+    roomId,
+    applyRoomRenamed,
+    applyLinkRotation,
+    applyOwnershipTransfer,
   ]);
 
   const isDeleteConfirmed = Boolean(
@@ -3027,6 +3122,21 @@ export default function RoomPage() {
               data-testid="room-controls-section"
               className="flex items-center gap-1 sm:gap-1.5"
             >
+              {/* Room Settings (owner / interview creator only, lazy modal) */}
+              {user && fullRoom.ownerId === user.id && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setIsRoomSettingsOpen(true)}
+                  aria-label="Room settings"
+                  title="Room settings"
+                  data-testid="room-settings-button"
+                  className="h-7 w-7 p-0 sm:h-8 sm:w-8"
+                >
+                  <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+                </Button>
+              )}
+
               {/* End Practice Session (when not ended) */}
               {!isEnded && (
                 <Button
@@ -3045,7 +3155,7 @@ export default function RoomPage() {
                 </Button>
               )}
 
-              {/* Delete Room */}
+              {/* Delete Room (hidden on <640px to prevent header crowding & accidental taps) */}
               <Button
                 variant="outline"
                 size="sm"
@@ -3055,7 +3165,7 @@ export default function RoomPage() {
                   setIsDeleteModalOpen(true);
                 }}
                 aria-label="Delete Room"
-                className="gap-1.5 text-xs h-7 px-1.5 sm:h-8 sm:px-2.5 text-destructive-text border-destructive/30 hover:bg-destructive/10"
+                className="hidden sm:inline-flex gap-1.5 text-xs h-7 px-1.5 sm:h-8 sm:px-2.5 text-destructive-text border-destructive/30 hover:bg-destructive/10"
                 title="Delete Room"
                 data-testid="delete-room-button"
               >
@@ -4197,6 +4307,23 @@ export default function RoomPage() {
             />
           </Suspense>
         )}
+      {isRoomSettingsOpen && user && fullRoom.ownerId === user.id && slug && (
+        <Suspense fallback={null}>
+          <LazyRoomSettingsModal
+            open={isRoomSettingsOpen}
+            slug={fullRoom.slug}
+            roomTitle={fullRoom.title}
+            roomType={fullRoom.type}
+            roomStatus={fullRoom.status}
+            ownerId={fullRoom.ownerId}
+            members={members}
+            onClose={() => setIsRoomSettingsOpen(false)}
+            onRenamed={applyRoomRenamed}
+            onRotated={applyLinkRotation}
+            onTransferred={applyOwnershipTransfer}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

@@ -1,4 +1,6 @@
 import { Router, Request, Response, NextFunction } from "express";
+import { rateLimit, ipKeyGenerator } from "express-rate-limit";
+import { z } from "zod";
 import * as Y from "yjs";
 import {
   CreateRoomRequestSchema,
@@ -77,6 +79,60 @@ import { rootLogger } from "../middleware/logger.js";
 import { syncRegistry } from "../sync/syncRegistry.js";
 
 export const roomsRouter = Router();
+
+const PatchRoomBodySchema = z
+  .object({
+    title: z
+      .string()
+      .transform((s) =>
+        s
+          // eslint-disable-next-line no-control-regex
+          .replace(/[\u0000-\u001F\u007F]/g, "")
+          .trim()
+      )
+      .pipe(z.string().min(1, "Title is required").max(100, "Title must be <= 100 chars"))
+      .optional(),
+    newOwnerMemberDocId: z
+      .string()
+      .regex(/^[0-9a-fA-F]{24}$/, "Invalid member ID")
+      .optional(),
+  })
+  .strict()
+  .refine(
+    (v) => v.title !== undefined || v.newOwnerMemberDocId !== undefined,
+    "At least one of title or newOwnerMemberDocId must be provided"
+  );
+
+function makeRoomSettingsLimiter(limit: number) {
+  return rateLimit({
+    windowMs: 60 * 1000,
+    limit,
+    keyGenerator: (req: Request) => {
+      const slug = getParam(req.params["slug"]);
+      const actor = req.principal?.id || ipKeyGenerator(req.ip || "127.0.0.1");
+      return `${actor}:${slug}`;
+    },
+    standardHeaders: true,
+    legacyHeaders: false,
+    handler: (req: Request, res: Response) => {
+      const requestId =
+        (res.getHeader("X-Request-Id") as string) ||
+        (req.headers["x-request-id"] as string) ||
+        "";
+      res.setHeader("Retry-After", "10");
+      res.status(429).json({
+        error: {
+          code: "RATE_LIMIT_EXCEEDED",
+          message: "Too many room settings requests, please try again shortly",
+          requestId,
+        },
+      });
+    },
+  });
+}
+
+const roomPatchLimiter = makeRoomSettingsLimiter(30);
+const rotateLinkLimiter = makeRoomSettingsLimiter(10);
 
 function getParam(param: string | string[] | undefined): string {
   if (Array.isArray(param)) return param[0] || "";
@@ -1014,6 +1070,138 @@ roomsRouter.post(
         ...(endedRoom.type === "interview"
           ? { interview: toInterviewStateDto(endedRoom, now), serverNow }
           : {}),
+      });
+    } catch (err) {
+      handleRouteError(err, req, res, next);
+    }
+  }
+);
+
+/**
+ * PRD 13.1 / ROOM-6 (P2): Rename room and/or transfer ownership (practice rooms only).
+ * Pipeline: requireUser -> requireMember -> requireOpenRoom -> roomPatchLimiter -> idempotencyMiddleware
+ */
+roomsRouter.patch(
+  "/:slug",
+  requireUser,
+  requireMember,
+  requireOpenRoom,
+  roomPatchLimiter,
+  idempotencyMiddleware,
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const initialRoom = req.room!;
+      if (initialRoom.status === "deleted") {
+        throw new AppError("Room not found", 404, "ROOM_NOT_FOUND");
+      }
+      if (initialRoom.ownerId !== req.principal!.id) {
+        throw new AppError(
+          "Only the room owner can update room settings",
+          403,
+          "FORBIDDEN"
+        );
+      }
+
+      const parsed = PatchRoomBodySchema.safeParse(req.body);
+      if (!parsed.success) {
+        throw new AppError(
+          parsed.error.issues.map((i) => i.message).join(", "),
+          400,
+          "VALIDATION_ERROR"
+        );
+      }
+
+      let currentRoom = initialRoom;
+
+      if (parsed.data.title !== undefined) {
+        const renamed = await roomRepo.renameRoom(initialRoom.id, parsed.data.title);
+        if (!renamed) {
+          throw new AppError("Room not found", 404, "ROOM_NOT_FOUND");
+        }
+        currentRoom = renamed;
+        emitRoomEvent(currentRoom.id, ServerEventName.ROOM_UPDATED, {
+          roomId: currentRoom.id,
+          title: currentRoom.title,
+        });
+      }
+
+      if (parsed.data.newOwnerMemberDocId !== undefined) {
+        const transfer = await roomRepo.transferOwnership(
+          currentRoom.id,
+          req.principal!.id,
+          parsed.data.newOwnerMemberDocId
+        );
+        currentRoom = transfer.room;
+
+        emitRoomEvent(currentRoom.id, ServerEventName.ROOM_ROLE_CHANGED, {
+          roomId: currentRoom.id,
+          memberDocId: transfer.newOwnerMemberDocId,
+          memberId: transfer.newOwnerId,
+          newRole: "owner",
+        });
+        if (transfer.previousOwnerMemberDocId) {
+          emitRoomEvent(currentRoom.id, ServerEventName.ROOM_ROLE_CHANGED, {
+            roomId: currentRoom.id,
+            memberDocId: transfer.previousOwnerMemberDocId,
+            memberId: req.principal!.id,
+            newRole: "editor",
+          });
+        }
+        emitRoomEvent(currentRoom.id, ServerEventName.ROOM_OWNERSHIP_TRANSFERRED, {
+          roomId: currentRoom.id,
+          previousOwnerId: req.principal!.id,
+          newOwnerId: transfer.newOwnerId,
+          newOwnerMemberDocId: transfer.newOwnerMemberDocId,
+        });
+      }
+
+      res.json({ room: toRoomDto(currentRoom) });
+    } catch (err) {
+      handleRouteError(err, req, res, next);
+    }
+  }
+);
+
+/**
+ * PRD 13.1 / ROOM-6 (P2): Rotate unguessable invite slug immediately.
+ * Connected sockets receive `room:link_rotated` and stay synced on the same `roomId`.
+ */
+roomsRouter.post(
+  "/:slug/rotate-link",
+  requireUser,
+  requireMember,
+  rotateLinkLimiter,
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const room = req.room!;
+      if (room.status === "deleted") {
+        throw new AppError("Room not found", 404, "ROOM_NOT_FOUND");
+      }
+      if (room.ownerId !== req.principal!.id) {
+        throw new AppError(
+          "Only the room owner can rotate the invite link",
+          403,
+          "FORBIDDEN"
+        );
+      }
+
+      const oldSlug = room.slug;
+      const rotated = await roomRepo.rotateSlug(room.id);
+      if (!rotated) {
+        throw new AppError("Room not found", 404, "ROOM_NOT_FOUND");
+      }
+
+      emitRoomEvent(rotated.room.id, ServerEventName.ROOM_LINK_ROTATED, {
+        roomId: rotated.room.id,
+        oldSlug,
+        newSlug: rotated.newSlug,
+      });
+
+      res.json({
+        slug: rotated.newSlug,
+        room: toRoomDto(rotated.room),
       });
     } catch (err) {
       handleRouteError(err, req, res, next);

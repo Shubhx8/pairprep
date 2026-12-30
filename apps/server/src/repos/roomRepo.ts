@@ -549,6 +549,150 @@ export class RoomRepo {
     }
     return roomBanRepo.isPrincipalIdBanned(roomId, principalId);
   }
+
+  public async renameRoom(roomId: string, title: string): Promise<IRoom | null> {
+    return RoomModel.findOneAndUpdate(
+      { _id: roomId, status: { $ne: "deleted" } },
+      { $set: { title, lastActivityAt: new Date() } },
+      { returnDocument: "after", runValidators: true }
+    ).exec();
+  }
+
+  public async rotateSlug(
+    roomId: string
+  ): Promise<{ room: IRoom; newSlug: string } | null> {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const newSlug = this.generateSlug();
+      try {
+        const updated = await RoomModel.findOneAndUpdate(
+          { _id: roomId, status: { $ne: "deleted" } },
+          { $set: { slug: newSlug, lastActivityAt: new Date() } },
+          { returnDocument: "after" }
+        ).exec();
+        if (!updated) return null;
+        return { room: updated, newSlug };
+      } catch (err: unknown) {
+        const code =
+          typeof err === "object" && err !== null && "code" in err
+            ? (err as { code?: number }).code
+            : undefined;
+        if (code === 11000 && attempt < 2) {
+          continue;
+        }
+        throw err;
+      }
+    }
+    throw new AppError("Failed to generate unique room link", 500, "INTERNAL_ERROR");
+  }
+
+  /**
+   * Transfers ownership of a practice room to an active signed-in non-guest member.
+   * Uses roomMutationBarrier + guarded conditional updates (no multi-doc transactions,
+   * compatible with standalone MongoDB in CI and local dev).
+   */
+  public async transferOwnership(
+    roomId: string,
+    currentOwnerId: string,
+    newOwnerMemberDocId: string
+  ): Promise<{
+    room: IRoom;
+    previousOwnerMemberDocId: string | null;
+    newOwnerMemberDocId: string;
+    newOwnerId: string;
+  }> {
+    return roomMutationBarrier.withAdmission(roomId, async () => {
+      const room = await RoomModel.findById(roomId).exec();
+      if (!room || room.status === "deleted") {
+        throw new AppError("Room not found", 404, "ROOM_NOT_FOUND");
+      }
+      if (room.status === "ended" || room.status === "archived") {
+        throw new AppError(
+          "Ownership cannot be transferred after the room has ended",
+          409,
+          "ROOM_CLOSED"
+        );
+      }
+      if (room.type !== "practice") {
+        throw new AppError(
+          "Ownership transfer is not available in interview rooms",
+          400,
+          "CANNOT_TRANSFER_INTERVIEW_ROOM"
+        );
+      }
+      if (room.ownerId !== currentOwnerId) {
+        throw new AppError(
+          "Only the room owner can transfer ownership",
+          403,
+          "FORBIDDEN"
+        );
+      }
+      if (!mongoose.isValidObjectId(newOwnerMemberDocId)) {
+        throw new AppError("Member not found", 400, "MEMBER_NOT_FOUND");
+      }
+
+      const target = await RoomMemberModel.findOne({
+        _id: newOwnerMemberDocId,
+        roomId,
+        removedAt: null,
+      }).exec();
+      if (!target) {
+        throw new AppError("Member not found", 400, "MEMBER_NOT_FOUND");
+      }
+      if (target.isGuest) {
+        throw new AppError(
+          "Ownership can only be transferred to a signed-in user",
+          400,
+          "CANNOT_TRANSFER_TO_GUEST"
+        );
+      }
+      if (target.memberId === room.ownerId) {
+        throw new AppError(
+          "Selected participant is already the room owner",
+          400,
+          "ALREADY_OWNER"
+        );
+      }
+
+      const previousOwnerMember = await RoomMemberModel.findOne({
+        roomId,
+        memberId: currentOwnerId,
+        removedAt: null,
+      }).exec();
+
+      const updatedRoom = await RoomModel.findOneAndUpdate(
+        { _id: roomId, ownerId: currentOwnerId, status: { $ne: "deleted" } },
+        { $set: { ownerId: target.memberId, lastActivityAt: new Date() } },
+        { returnDocument: "after" }
+      ).exec();
+      if (!updatedRoom) {
+        throw new AppError(
+          "Ownership transfer conflicted with another update",
+          409,
+          "CONFLICT"
+        );
+      }
+
+      await RoomMemberModel.updateOne(
+        { _id: target._id, roomId },
+        { $set: { role: "owner" } }
+      ).exec();
+      if (previousOwnerMember) {
+        await RoomMemberModel.updateOne(
+          { _id: previousOwnerMember._id, roomId },
+          { $set: { role: "editor" } }
+        ).exec();
+      }
+
+      return {
+        room: updatedRoom,
+        previousOwnerMemberDocId: previousOwnerMember
+          ? String(previousOwnerMember._id)
+          : null,
+        newOwnerMemberDocId: String(target._id),
+        newOwnerId: target.memberId,
+      };
+    });
+  }
 }
 
 export const roomRepo = new RoomRepo();

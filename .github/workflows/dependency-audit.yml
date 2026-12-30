@@ -1,0 +1,37 @@
+name: Dependency Vulnerability Audit
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: Weekly npm audit (SEC-6)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: "npm"
+
+      - name: Install lockfile dependencies
+        run: npm ci
+
+      - name: Summary of all advisories (non-blocking)
+        run: |
+          echo "## npm audit summary (production + dev)" >> "$GITHUB_STEP_SUMMARY"
+          echo '```text' >> "$GITHUB_STEP_SUMMARY"
+          npm audit --audit-level=critical >> "$GITHUB_STEP_SUMMARY" 2>&1 || true
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Fail on high or critical production vulnerabilities
+        run: npm audit --omit=dev --audit-level=high

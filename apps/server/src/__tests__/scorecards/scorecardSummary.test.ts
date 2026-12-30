@@ -19,7 +19,8 @@ import { roomMemberRepo } from "../../repos/roomMemberRepo.js";
 import { docUpdateRepo } from "../../repos/docUpdateRepo.js";
 import { clientMapRepo } from "../../repos/clientMapRepo.js";
 import { submissionRepo } from "../../repos/submissionRepo.js";
-import { scorecardsRouter } from "../../routes/scorecards.js";
+import { resolveShareBaseOrigin, scorecardsRouter } from "../../routes/scorecards.js";
+import { config } from "../../config.js";
 import { roomsRouter, setAuthorshipShareTokenVerifier } from "../../routes/rooms.js";
 import { replayRouter, setReplayShareTokenVerifier } from "../../routes/replay.js";
 import {
@@ -408,5 +409,43 @@ describe("T25 Scorecard, Summary, Share Links, CONC-3, INT-5 & SC-5", () => {
 
     sysDoc.destroy();
     candDoc.destroy();
+  });
+
+  it("resolveShareBaseOrigin (CO-2): ignores spoofed headers in production and allowlists localhost dev origins", () => {
+    const prevEnv = config.NODE_ENV;
+    const prevOrigin = config.SITE_ORIGIN;
+    const makeReq = (headers: Record<string, string>) =>
+      ({ headers }) as unknown as Parameters<typeof resolveShareBaseOrigin>[0];
+
+    try {
+      config.SITE_ORIGIN = "https://pairprep.example.com";
+      config.NODE_ENV = "production";
+      expect(
+        resolveShareBaseOrigin(
+          makeReq({
+            origin: "https://evil.example.com",
+            referer: "http://localhost:5174/r/abc/summary",
+            host: "evil.example.com",
+          })
+        )
+      ).toBe("https://pairprep.example.com");
+
+      config.SITE_ORIGIN = "http://localhost:3000";
+      config.NODE_ENV = "development";
+      expect(resolveShareBaseOrigin(makeReq({ origin: "http://localhost:5174" }))).toBe(
+        "http://localhost:5174"
+      );
+      expect(
+        resolveShareBaseOrigin(makeReq({ referer: "http://127.0.0.1:5173/r/abc" }))
+      ).toBe("http://127.0.0.1:5173");
+      expect(
+        resolveShareBaseOrigin(
+          makeReq({ origin: "not-a-valid-url", referer: "https://evil.example.com/x" })
+        )
+      ).toBe("http://localhost:3000");
+    } finally {
+      config.NODE_ENV = prevEnv;
+      config.SITE_ORIGIN = prevOrigin;
+    }
   });
 });

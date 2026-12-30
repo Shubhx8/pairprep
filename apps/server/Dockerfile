@@ -30,7 +30,9 @@ FROM node:22-alpine AS runner
 WORKDIR /app
 
 ENV NODE_ENV=production
-# Cap Node heap to 384 MB to prevent OOM on 1 GB RAM Azure B1s VM
+ARG GIT_SHA=""
+ENV GIT_SHA=${GIT_SHA}
+# Cap Node heap to 384 MB to prevent OOM on 1 GiB RAM Azure Standard B2ats v2 VM
 ENV NODE_OPTIONS="--max-old-space-size=384"
 ENV PORT=3000
 

@@ -69,6 +69,17 @@ describe("Shared Zod Schemas", () => {
         expect(result.data.status).toBe("ok");
         expect(result.data.uptimeSec).toBeGreaterThanOrEqual(0);
         expect(result.data.version).toBe("0.1.0");
+        expect(result.data.gitSha).toBeUndefined();
+      }
+
+      const withSha = HealthResponseSchema.safeParse({
+        ...payload,
+        version: "0.2.0",
+        gitSha: "fa4e047fcf839ec7e3eb641f46ad1da817e6f9ad",
+      });
+      expect(withSha.success).toBe(true);
+      if (withSha.success) {
+        expect(withSha.data.gitSha).toBe("fa4e047fcf839ec7e3eb641f46ad1da817e6f9ad");
       }
     });
 

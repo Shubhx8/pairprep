@@ -3700,46 +3700,59 @@ export default function RoomPage() {
             data-testid="responsive-workspace"
             className="flex-1 min-h-0 flex flex-col bg-canvas"
           >
-            <div
-              role="tablist"
-              aria-label="Workspace panels"
-              data-testid="responsive-workspace-tabs"
-              className="border-b border-border-subtle bg-surface px-2 py-1.5 flex items-center gap-1 overflow-x-auto shrink-0"
-            >
-              {(
-                [
-                  { id: "editor", label: "Editor" },
-                  { id: "console", label: "Console" },
-                  { id: "problem", label: "Problem" },
-                  { id: "participants", label: `Participants (${onlineCount})` },
-                  { id: "chat", label: "Chat" },
-                ] as const
-              ).map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={mobileTab === tab.id}
-                  data-testid={`mobile-tab-${tab.id}`}
-                  onClick={() => setMobileTab(tab.id)}
-                  className={cn(
-                    "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    mobileTab === tab.id
-                      ? "bg-primary/15 text-primary border border-primary/30"
-                      : "text-text-secondary hover:text-text-primary hover:bg-surface-hover"
-                  )}
+            <div className="border-b border-border-subtle bg-surface px-2 py-1.5 flex items-center gap-1 shrink-0">
+              <div
+                role="tablist"
+                aria-label="Workspace panels"
+                data-testid="responsive-workspace-tabs"
+                className="flex items-center gap-1 overflow-x-auto min-w-0 flex-1"
+              >
+                {(
+                  [
+                    { id: "editor", label: "Editor" },
+                    { id: "console", label: "Console" },
+                    { id: "problem", label: "Problem" },
+                    { id: "participants", label: `Participants (${onlineCount})` },
+                    { id: "chat", label: "Chat" },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={mobileTab === tab.id}
+                    data-testid={`mobile-tab-${tab.id}`}
+                    onClick={() => setMobileTab(tab.id)}
+                    className={cn(
+                      "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      mobileTab === tab.id
+                        ? "bg-primary/15 text-primary border border-primary/30"
+                        : "text-text-secondary hover:text-text-primary hover:bg-surface-hover"
+                    )}
+                  >
+                    <span>{tab.label}</span>
+                    {tab.id === "chat" && unreadCount > 0 && (
+                      <span
+                        data-testid="mobile-tab-chat-unread"
+                        className="flex h-4 min-w-[16px] items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-fg"
+                      >
+                        {unreadCount > 99 ? "99+" : unreadCount}
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </div>
+              {features.sessionReplay && (
+                <Link
+                  to={`/r/${fullRoom.slug}/replay`}
+                  data-testid="mobile-replay-link"
+                  className="sm:hidden shrink-0 inline-flex items-center justify-center rounded-lg border border-border-subtle bg-surface h-7 w-7 text-text-primary hover:bg-surface-hover transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  title="Open session replay"
+                  aria-label="Open session replay"
                 >
-                  <span>{tab.label}</span>
-                  {tab.id === "chat" && unreadCount > 0 && (
-                    <span
-                      data-testid="mobile-tab-chat-unread"
-                      className="flex h-4 min-w-[16px] items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-fg"
-                    >
-                      {unreadCount > 99 ? "99+" : unreadCount}
-                    </span>
-                  )}
-                </button>
-              ))}
+                  <History className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
+              )}
             </div>
 
             <div className="flex-1 min-h-0 flex flex-col p-2 overflow-hidden">

@@ -241,6 +241,8 @@ jobs:
           context: .
           file: apps/server/Dockerfile
           push: true
+          build-args: |
+            GIT_SHA=${{ github.sha }}
           tags: |
             ghcr.io/${{ steps.repo_owner.outputs.OWNER }}/pairprep-server:${{ github.sha }}
             ghcr.io/${{ steps.repo_owner.outputs.OWNER }}/pairprep-server:latest

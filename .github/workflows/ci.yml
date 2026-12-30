@@ -269,7 +269,7 @@ jobs:
 
       - name: Transfer web distribution archive to Azure VM
         if: steps.check_secrets.outputs.HAS_SECRETS == 'true'
-        uses: appleboy/scp-action@v0.1.7
+        uses: appleboy/scp-action@v1.0.0
         with:
           host: ${{ secrets.VM_HOST || '52.175.53.13' }}
           username: ${{ secrets.VM_USERNAME || 'azureuser' }}

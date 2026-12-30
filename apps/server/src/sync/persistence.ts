@@ -1268,10 +1268,12 @@ export async function saveSnapshot(
       kind,
     });
 
-    // Prune ONLY non-compacted live snapshots so historical RP-6 compacted checkpoints survive forever
+    // Prune ONLY non-compacted, non-initial live snapshots so seq:0 starter snapshots
+    // and historical RP-6 compacted checkpoints survive forever
     const snapshots = await DocSnapshotModel.find({
       roomId,
       kind: { $ne: "compacted" },
+      seq: { $ne: 0 },
     })
       .sort({ seq: -1, ts: -1, _id: -1 })
       .exec();

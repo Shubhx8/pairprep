@@ -1,5 +1,6 @@
 import {
   SYSTEM_ACTOR_ID,
+  UNKNOWN_ACTOR_ID,
   buildAuthorLabelSuffixes,
   type AuthorInfo,
   type RoomAuthorshipResponse,
@@ -119,4 +120,61 @@ export async function buildRoomAuthorshipData(
     authors,
     clientMap,
   };
+}
+
+const PRESERVED_NON_HUMAN_ACTOR_IDS = new Set<string>([
+  SYSTEM_ACTOR_ID,
+  "system:problem_change",
+  UNKNOWN_ACTOR_ID,
+]);
+
+/**
+ * Builds a deterministic opaque alias resolver (`author-1`, `author-2`, ...) from
+ * sorted human actor IDs across `authors` and `clientMap` values so `?share=`
+ * responses never leak raw 24-hex MongoDB ObjectIds across paginated calls.
+ * Any unmapped non-system ID falls back safely to `"unknown"`.
+ */
+export function buildShareActorAliasMap(
+  authorship: Pick<RoomAuthorshipResponse, "authors" | "clientMap">
+): (actorId: string) => string {
+  const humanIds = new Set<string>();
+  for (const a of authorship.authors) {
+    if (a.actorId && !PRESERVED_NON_HUMAN_ACTOR_IDS.has(a.actorId)) {
+      humanIds.add(a.actorId);
+    }
+  }
+  for (const actorId of Object.values(authorship.clientMap)) {
+    if (actorId && !PRESERVED_NON_HUMAN_ACTOR_IDS.has(actorId)) {
+      humanIds.add(actorId);
+    }
+  }
+
+  const aliasMap = new Map<string, string>();
+  const sorted = [...humanIds].sort((a, b) => a.localeCompare(b));
+  sorted.forEach((id, idx) => {
+    aliasMap.set(id, `author-${idx + 1}`);
+  });
+
+  return (actorId: string): string => {
+    if (PRESERVED_NON_HUMAN_ACTOR_IDS.has(actorId)) return actorId;
+    return aliasMap.get(actorId) ?? "unknown";
+  };
+}
+
+/** Applies deterministic `?share=` aliasing to `authors` and `clientMap`. */
+export function aliasRoomAuthorshipForShare(authorship: RoomAuthorshipResponse): {
+  authors: AuthorInfo[];
+  clientMap: Record<string, string>;
+  aliasActorId: (actorId: string) => string;
+} {
+  const aliasActorId = buildShareActorAliasMap(authorship);
+  const authors: AuthorInfo[] = authorship.authors.map((a) => ({
+    ...a,
+    actorId: aliasActorId(a.actorId),
+  }));
+  const clientMap: Record<string, string> = {};
+  for (const [cid, actorId] of Object.entries(authorship.clientMap)) {
+    clientMap[cid] = aliasActorId(actorId);
+  }
+  return { authors, clientMap, aliasActorId };
 }

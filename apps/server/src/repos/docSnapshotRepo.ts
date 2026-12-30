@@ -37,6 +37,11 @@ export class DocSnapshotRepo {
     return DocSnapshotModel.findOne({ roomId }).sort({ seq: -1, ts: -1, _id: -1 }).exec();
   }
 
+  /** Returns the initial `seq: 0` starter snapshot if one exists for the room. */
+  public async getInitialSnapshot(roomId: string): Promise<IDocSnapshot | null> {
+    return DocSnapshotModel.findOne({ roomId, seq: 0 }).sort({ ts: -1, _id: -1 }).exec();
+  }
+
   public async getLatestCompactedSnapshot(roomId: string): Promise<IDocSnapshot | null> {
     return DocSnapshotModel.findOne({ roomId, kind: "compacted" })
       .sort({ seq: -1, ts: -1, _id: -1 })

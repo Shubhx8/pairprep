@@ -1211,4 +1211,80 @@ describe("useRoomSocket Hook (Vitest Unit & Timing Tests)", () => {
 
     unmount();
   });
+
+  it("24. invokes onRoomJoined on room:join ack.ok (initial connect & reconnect) without reconnecting on callback identity change", async () => {
+    const firstCb = vi.fn();
+    const secondCb = vi.fn();
+
+    const { rerender, unmount } = renderHook(
+      ({ onRoomJoined }) =>
+        useRoomSocket({
+          roomId: "507f1f77bcf86cd799439011",
+          slug: "test-slug-123",
+          currentMember: dummyMember,
+          enabled: true,
+          onRoomJoined,
+        }),
+      { initialProps: { onRoomJoined: firstCb } }
+    );
+
+    await waitForSocketReady();
+    act(() => {
+      mockSocket.connected = true;
+      trigger("connect");
+    });
+
+    const initialJoinCall = mockSocket.emit.mock.calls.find(
+      (call) => call[0] === "room:join"
+    );
+    expect(initialJoinCall).toBeTruthy();
+    const initialAck = initialJoinCall![2] as (ack: {
+      ok: boolean;
+      error?: { code: string; message: string };
+    }) => void;
+
+    // Failed ack must NOT trigger onRoomJoined
+    act(() => {
+      initialAck({
+        ok: false,
+        error: { code: "TEMPORARY_ERROR", message: "retry" },
+      });
+    });
+    expect(firstCb).not.toHaveBeenCalled();
+
+    // Successful ack on initial connect triggers onRoomJoined
+    act(() => {
+      initialAck({ ok: true });
+    });
+    expect(firstCb).toHaveBeenCalledTimes(1);
+
+    // Changing callback identity MUST NOT disconnect/reconnect the socket
+    mockSocket.disconnect.mockClear();
+    rerender({ onRoomJoined: secondCb });
+    expect(mockSocket.disconnect).not.toHaveBeenCalled();
+
+    // Reconnect fires the latest callback ref on ack.ok
+    mockSocket.emit.mockClear();
+    act(() => {
+      mockSocket.connected = false;
+      trigger("disconnect", "transport close");
+    });
+    act(() => {
+      mockSocket.connected = true;
+      trigger("connect");
+    });
+
+    const reconnectJoinCall = mockSocket.emit.mock.calls.find(
+      (call) => call[0] === "room:join"
+    );
+    expect(reconnectJoinCall).toBeTruthy();
+    const reconnectAck = reconnectJoinCall![2] as (ack: { ok: boolean }) => void;
+    act(() => {
+      reconnectAck({ ok: true });
+    });
+    expect(firstCb).toHaveBeenCalledTimes(1);
+    expect(secondCb).toHaveBeenCalledTimes(1);
+
+    unmount();
+  });
 });

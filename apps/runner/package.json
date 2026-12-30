@@ -1,6 +1,6 @@
 {
   "name": "@pairprep/runner",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "PairPrep isolated Docker sandbox code-execution runner service",
   "private": true,
   "type": "module",

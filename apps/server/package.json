@@ -1,6 +1,6 @@
 {
   "name": "@pairprep/server",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "PairPrep API and real-time backend server",
   "private": true,
   "type": "module",

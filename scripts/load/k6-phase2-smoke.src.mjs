@@ -44,6 +44,9 @@ const COOKIE_A = __ENV.PAIRPREP_COOKIE_A || "";
 const COOKIE_B = __ENV.PAIRPREP_COOKIE_B || "";
 const SUBMIT_PROBLEM_SLUG = __ENV.SUBMIT_PROBLEM_SLUG || "pilot-two-sum";
 const ROOM_COUNT = Math.max(1, parseInt(__ENV.ROOM_COUNT || "10", 10));
+const ROOM_SPLIT_A = __ENV.ROOM_SPLIT_A
+  ? Math.max(0, parseInt(__ENV.ROOM_SPLIT_A, 10))
+  : Math.ceil(ROOM_COUNT / 2);
 const DURATION_SEC = Math.max(20, parseInt(__ENV.DURATION_SEC || "300", 10));
 const WARMUP_MS = Math.max(1000, parseInt(__ENV.WARMUP_MS || "5000", 10));
 const TYPE_INTERVAL_MS = Math.max(250, parseInt(__ENV.TYPE_INTERVAL_MS || "1000", 10));
@@ -215,7 +218,7 @@ export function setup() {
   }
   const rooms = [];
   for (let i = 0; i < ROOM_COUNT; i++) {
-    const ownerCookie = COOKIE_B && i >= Math.ceil(ROOM_COUNT / 2) ? COOKIE_B : COOKIE_A;
+    const ownerCookie = COOKIE_B && i >= ROOM_SPLIT_A ? COOKIE_B : COOKIE_A;
     const body = {
       title: `k6-p2-smoke-${String(i + 1).padStart(2, "0")}`,
       language: "python",
@@ -259,10 +262,13 @@ export function setup() {
 }
 
 export function wsSmoke(data) {
-  const vuIdx = exec.vu.idInScenario - 1;
+  const vuIdx = exec.scenario.iterationInInstance;
   const roomIdx = vuIdx % data.rooms.length;
   const isOwner = vuIdx < data.rooms.length;
   const room = data.rooms[roomIdx];
+  if (!room) {
+    throw new Error(`Invalid room lookup for vuIdx=${vuIdx}, rooms=${data.rooms.length}`);
+  }
   const cookieHeader = isOwner ? room.ownerCookie : room.guestCookie;
   const roleTag = isOwner ? "O" : "G";
   const peerTag = isOwner ? "G" : "O";
@@ -513,11 +519,18 @@ export function judgeLoop(data) {
       );
       if (listRes.status === 200) {
         try {
-          const items = listRes.json().submissions || [];
-          const hit = submissionId ? items.find((s) => s.id === submissionId) : items[0];
+          const parsed = listRes.json();
+          const items = parsed.items || parsed.submissions || [];
+          const hit = submissionId
+            ? items.find((s) => (s.submissionId || s.id) === submissionId)
+            : items[0];
           if (hit && (hit.status === "finished" || hit.status === "failed")) {
-            judgeDurationMs.add(Date.now() - startMs);
-            if (hit.status === "finished") {
+            const elapsedMs = Date.now() - startMs;
+            judgeDurationMs.add(elapsedMs);
+            console.log(
+              `[k6 judge] ${language} finished: verdict=${hit.verdictSummary || "unknown"} (${hit.passedTests ?? "?"}/${hit.totalTests ?? "?"}) in ${elapsedMs}ms`
+            );
+            if (hit.status === "finished" && hit.verdictSummary === "Accepted") {
               judgeCompleted.add(1);
               judgeErrorRate.add(0);
             } else {

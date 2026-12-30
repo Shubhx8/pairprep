@@ -36,6 +36,11 @@ export const ShareSummaryModal: FC<ShareSummaryModalProps> = ({
   const [copied, setCopied] = useState(false);
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const onCloseRef = useRef(onClose);
+  const busyRef = useRef(false);
+
+  onCloseRef.current = onClose;
+  busyRef.current = busy;
 
   useEffect(() => {
     if (!isOpen) {
@@ -48,9 +53,9 @@ export const ShareSummaryModal: FC<ShareSummaryModalProps> = ({
     dialogRef.current?.focus();
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
+      if (e.key === "Escape" && !busyRef.current) {
         e.preventDefault();
-        onClose();
+        onCloseRef.current();
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -59,7 +64,7 @@ export const ShareSummaryModal: FC<ShareSummaryModalProps> = ({
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
       prevFocus?.focus?.();
     };
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 

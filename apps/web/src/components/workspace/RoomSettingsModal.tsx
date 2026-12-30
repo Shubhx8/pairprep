@@ -45,6 +45,13 @@ export const RoomSettingsModal: FC<RoomSettingsModalProps> = ({
   const [transferError, setTransferError] = useState<string | null>(null);
 
   const dialogRef = useRef<HTMLDivElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  const roomTitleRef = useRef(roomTitle);
+  const isBusyRef = useRef(false);
+
+  onCloseRef.current = onClose;
+  roomTitleRef.current = roomTitle;
+  isBusyRef.current = savingTitle || rotating || transferring;
 
   useEffect(() => {
     if (!open) {
@@ -56,14 +63,14 @@ export const RoomSettingsModal: FC<RoomSettingsModalProps> = ({
       setTransferError(null);
       return;
     }
-    setTitleInput(roomTitle);
+    setTitleInput(roomTitleRef.current);
     const prevFocus = document.activeElement as HTMLElement | null;
     dialogRef.current?.focus();
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !savingTitle && !rotating && !transferring) {
+      if (e.key === "Escape" && !isBusyRef.current) {
         e.preventDefault();
-        onClose();
+        onCloseRef.current();
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -71,7 +78,7 @@ export const RoomSettingsModal: FC<RoomSettingsModalProps> = ({
       window.removeEventListener("keydown", onKeyDown);
       prevFocus?.focus?.();
     };
-  }, [open, roomTitle, savingTitle, rotating, transferring, onClose]);
+  }, [open]);
 
   const eligibleMembers = useMemo(
     () =>

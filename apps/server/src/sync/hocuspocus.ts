@@ -59,7 +59,8 @@ import {
   SYSTEM_ACTOR_ID,
   type AuthorJoinedPayload,
 } from "@pairprep/shared/authorship";
-import { rootLogger } from "../middleware/logger.js";
+import { hashActorIdForLog, rootLogger } from "../middleware/logger.js";
+import { recordSyncHandlingMs } from "../observability/runtimeMetrics.js";
 import type { IRoom } from "../models/rooms.js";
 import type { IRoomMember } from "../models/room_members.js";
 import type { RateLimiterStats } from "./connectionRateLimiter.js";
@@ -880,8 +881,8 @@ export function createSyncServer(
                   event: "attr_awareness_spoof_attempt",
                   roomId,
                   clientId,
-                  registeredActorId: cachedOwner,
-                  claimingActorId: actorId,
+                  registeredActorHash: hashActorIdForLog(cachedOwner),
+                  claimingActorHash: hashActorIdForLog(actorId),
                 },
                 "Blocked cross-actor awareness clientId claim"
               );
@@ -973,88 +974,97 @@ export function createSyncServer(
       if (data.transactionOrigin === "server:problem_change") {
         return;
       }
-      const connContext = (data.connection?.context ?? data.context) as
-        SyncConnectionContext | undefined;
-      // Always populate doc_updates.authorId strictly from the authenticated connection context,
-      // never trusting client-supplied identifiers (PRD ATTR-1 / Non-negotiable security rule #2)
-      const authorId =
-        connContext?.principal?.id ||
-        (typeof data.socketId === "string" && data.socketId.trim()
-          ? data.socketId
-          : "anonymous");
-      const socketId = data.connection?.socketId ?? data.socketId;
-      queueUpdate(data.documentName, authorId, data.update, data.document, socketId);
+      const syncChangeStartMs = performance.now();
+      try {
+        const connContext = (data.connection?.context ?? data.context) as
+          SyncConnectionContext | undefined;
+        // Always populate doc_updates.authorId strictly from the authenticated connection context,
+        // never trusting client-supplied identifiers (PRD ATTR-1 / Non-negotiable security rule #2)
+        const authorId =
+          connContext?.principal?.id ||
+          (typeof data.socketId === "string" && data.socketId.trim()
+            ? data.socketId
+            : "anonymous");
+        const socketId = data.connection?.socketId ?? data.socketId;
+        queueUpdate(data.documentName, authorId, data.update, data.document, socketId);
 
-      // T24 RP-3: Record safe metadata-only language-switch marker when roomConfig.language changes
-      if (data.document.share.has(ROOM_CONFIG_MAP_NAME)) {
-        const nextLang = data.document.getMap(ROOM_CONFIG_MAP_NAME).get("language");
-        if (typeof nextLang === "string" && SUPPORTED_LANG_SET.has(nextLang)) {
-          const prevLang = lastKnownRoomLanguages.get(data.documentName);
-          if (prevLang !== nextLang) {
-            lastKnownRoomLanguages.set(data.documentName, nextLang);
-            if (prevLang !== undefined && mongoose.connection.readyState === 1) {
-              eventRepo
-                .appendEvent({
-                  roomId: data.documentName,
-                  userId: authorId,
-                  type: "language",
-                  payload: { language: nextLang },
-                })
-                .catch((err) => {
-                  rootLogger.warn(
-                    { err, roomId: data.documentName },
-                    "Failed to append language change replay event"
-                  );
-                });
+        // T24 RP-3: Record safe metadata-only language-switch marker when roomConfig.language changes
+        if (data.document.share.has(ROOM_CONFIG_MAP_NAME)) {
+          const nextLang = data.document.getMap(ROOM_CONFIG_MAP_NAME).get("language");
+          if (typeof nextLang === "string" && SUPPORTED_LANG_SET.has(nextLang)) {
+            const prevLang = lastKnownRoomLanguages.get(data.documentName);
+            if (prevLang !== nextLang) {
+              lastKnownRoomLanguages.set(data.documentName, nextLang);
+              if (prevLang !== undefined && mongoose.connection.readyState === 1) {
+                eventRepo
+                  .appendEvent({
+                    roomId: data.documentName,
+                    userId: authorId,
+                    type: "language",
+                    payload: { language: nextLang },
+                  })
+                  .catch((err) => {
+                    rootLogger.warn(
+                      { err, roomId: data.documentName },
+                      "Failed to append language change replay event"
+                    );
+                  });
+              }
             }
           }
         }
-      }
 
-      // Persist verified client_map claims reserved in beforeHandleMessage (never trusting
-      // historical `meta.from` dependency clocks).
-      if (connContext?.principal?.id && mongoose.connection.readyState === 1) {
-        try {
-          const actorPrincipal = connContext.principal;
-          const roomPending = pendingRoomClientPersist.get(data.documentName);
-          if (roomPending && roomPending.size > 0) {
-            const toPersist: Array<[number, string]> = [];
-            for (const [cid, claimedActor] of roomPending.entries()) {
-              if (claimedActor === actorPrincipal.id) {
-                toPersist.push([cid, claimedActor]);
-                roomPending.delete(cid);
+        // Persist verified client_map claims reserved in beforeHandleMessage (never trusting
+        // historical `meta.from` dependency clocks).
+        if (connContext?.principal?.id && mongoose.connection.readyState === 1) {
+          try {
+            const actorPrincipal = connContext.principal;
+            const roomPending = pendingRoomClientPersist.get(data.documentName);
+            if (roomPending && roomPending.size > 0) {
+              const toPersist: Array<[number, string]> = [];
+              for (const [cid, claimedActor] of roomPending.entries()) {
+                if (claimedActor === actorPrincipal.id) {
+                  toPersist.push([cid, claimedActor]);
+                  roomPending.delete(cid);
+                }
               }
-            }
-            if (roomPending.size === 0) {
-              pendingRoomClientPersist.delete(data.documentName);
-            }
-            const cache = getOrCreateRoomClientCache(data.documentName);
-            for (const [clientId, claimedActor] of toPersist) {
-              const res = await clientMapRepo.registerClient(
-                data.documentName,
-                clientId,
-                claimedActor
-              );
-              if (res.record?.actorId) {
-                cache.set(clientId, res.record.actorId);
+              if (roomPending.size === 0) {
+                pendingRoomClientPersist.delete(data.documentName);
               }
-              if (res.isNew) {
-                emitAuthorJoined(
+              const cache = getOrCreateRoomClientCache(data.documentName);
+              for (const [clientId, claimedActor] of toPersist) {
+                const res = await clientMapRepo.registerClient(
                   data.documentName,
                   clientId,
-                  claimedActor,
-                  actorPrincipal.displayName,
-                  actorPrincipal.type === "guest"
+                  claimedActor
                 );
+                if (res.record?.actorId) {
+                  cache.set(clientId, res.record.actorId);
+                }
+                if (res.isNew) {
+                  emitAuthorJoined(
+                    data.documentName,
+                    clientId,
+                    claimedActor,
+                    actorPrincipal.displayName,
+                    actorPrincipal.type === "guest"
+                  );
+                }
               }
             }
+          } catch (err) {
+            rootLogger.warn(
+              {
+                err,
+                roomId: data.documentName,
+                authorHash: hashActorIdForLog(authorId),
+              },
+              "Failed to register client_map attribution from onChange update"
+            );
           }
-        } catch (err) {
-          rootLogger.warn(
-            { err, roomId: data.documentName, authorId },
-            "Failed to register client_map attribution from onChange update"
-          );
         }
+      } finally {
+        recordSyncHandlingMs(performance.now() - syncChangeStartMs);
       }
     },
     async beforeHandleMessage(data) {
@@ -1175,8 +1185,8 @@ export function createSyncServer(
                       roomId: data.documentName,
                       socketId,
                       clientId: cid,
-                      registeredActorId,
-                      claimingActorId,
+                      registeredActorHash: hashActorIdForLog(registeredActorId),
+                      claimingActorHash: hashActorIdForLog(claimingActorId),
                       frameKind: inspected.kind,
                     },
                     "Rejected Yjs frame advancing a clientId owned by another author"

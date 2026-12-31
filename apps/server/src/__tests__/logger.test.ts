@@ -294,4 +294,142 @@ describe("Request ID & Structured Logging (T01 & PRD OBS-1)", () => {
     expect(log413).toBeDefined();
     expect(log413.requestId).toBe(res413.headers["x-request-id"]);
   });
+
+  it("OBS-1: redacts depth 1/2/3 sensitive keys while preserving err.message", async () => {
+    const { hashActorIdForLog, sanitizeLogPath, scrubSensitiveText, serializeSafeError } =
+      await import("../middleware/logger.js");
+
+    const logChunks: string[] = [];
+    const testStream = new Writable({
+      write(chunk, _encoding, cb) {
+        logChunks.push(chunk.toString());
+        cb();
+      },
+    });
+    const testLogger = createLogger(testStream);
+
+    const mongooseLikeErr = Object.assign(
+      new Error("DB boom near https://x.test/s/SECRET_SHARE_123), retry"),
+      {
+        code: 11000,
+        statusCode: 500,
+        doc: { email: "CANARY_DOC_EMAIL", chat: "CANARY_DOC_CHAT" },
+        errors: { password: { value: "CANARY_VALIDATION_PW" } },
+        keyValue: { email: "CANARY_KEYVAL_EMAIL" },
+      }
+    );
+
+    testLogger.error(
+      {
+        err: mongooseLikeErr,
+        message: "CANARY_TOP_MESSAGE",
+        payload: { message: "CANARY_PAYLOAD_MESSAGE", chat: "CANARY_CHAT" },
+        data: { message: "CANARY_DATA_MESSAGE" },
+        chat: { message: "CANARY_CHAT_MESSAGE" },
+        meta: { body: { reflection: "CANARY_REFLECTION", source: "CANARY_SRC" } },
+        req: {
+          body: { message: "CANARY_REQ_BODY_MSG", email: "CANARY_REQ_EMAIL" },
+          headers: { cookie: "pairprep.sid=CANARY_COOKIE" },
+        },
+        sid: "CANARY_SID",
+        userId: "507f1f77bcf86cd799439011",
+      },
+      "obs1 check"
+    );
+
+    const raw = logChunks.join("");
+    const parsed = JSON.parse(raw);
+
+    // err.message MUST survive (with /s/ token scrubbed and trailing punctuation intact)
+    expect(parsed.err.message).toBe("DB boom near https://x.test/s/[REDACTED]), retry");
+    expect(parsed.err.code).toBe(11000);
+    expect(parsed.err.doc).toBeUndefined();
+    expect(parsed.err.errors).toBeUndefined();
+    expect(parsed.err.keyValue).toBeUndefined();
+
+    for (const canary of [
+      "CANARY_DOC_EMAIL",
+      "CANARY_DOC_CHAT",
+      "CANARY_VALIDATION_PW",
+      "CANARY_KEYVAL_EMAIL",
+      "CANARY_TOP_MESSAGE",
+      "CANARY_PAYLOAD_MESSAGE",
+      "CANARY_DATA_MESSAGE",
+      "CANARY_CHAT_MESSAGE",
+      "CANARY_CHAT",
+      "CANARY_REFLECTION",
+      "CANARY_SRC",
+      "CANARY_REQ_BODY_MSG",
+      "CANARY_REQ_EMAIL",
+      "CANARY_COOKIE",
+      "CANARY_SID",
+      "SECRET_SHARE_123",
+      "507f1f77bcf86cd799439011",
+    ]) {
+      expect(raw).not.toContain(canary);
+    }
+
+    // scrubSensitiveText handles Bearer (preserving trailing punctuation) and Mongo URIs
+    expect(scrubSensitiveText("Authorization: Bearer abc.def.ghi, done")).toBe(
+      "Authorization: Bearer [REDACTED], done"
+    );
+    expect(
+      scrubSensitiveText("connect mongodb+srv://alice:s3cr3t@cluster0.example/db;")
+    ).toBe("connect mongodb+srv://[REDACTED]@cluster0.example/db;");
+
+    // sanitizeLogPath redacts share tokens with query strings and trailing slashes
+    expect(sanitizeLogPath("/api/v1/share/tok123/?foo=bar#x")).toBe(
+      "/api/v1/share/:token/"
+    );
+    expect(sanitizeLogPath("/s/tok456?utm=1")).toBe("/s/:token");
+
+    // hashActorIdForLog edge cases
+    expect(hashActorIdForLog("")).toBeUndefined();
+    expect(hashActorIdForLog("   ")).toBeUndefined();
+    expect(hashActorIdForLog(null)).toBeUndefined();
+    expect(hashActorIdForLog(undefined)).toBeUndefined();
+    expect(hashActorIdForLog("__system__")).toBe("__system__");
+    expect(hashActorIdForLog("system:problem_change")).toBe("system:problem_change");
+    const h = hashActorIdForLog("507f1f77bcf86cd799439011");
+    expect(h).toMatch(/^u_[0-9a-f]{16}$/);
+    expect(h).toBe(hashActorIdForLog("507f1f77bcf86cd799439011"));
+
+    // serializeSafeError non-Error
+    expect(serializeSafeError("raw secret")).toEqual({
+      type: "string",
+      message: "[NON_ERROR_VALUE]",
+    });
+  });
+
+  it("OBS-1: requestLogger attaches userIdHash and .lean()-safe roomId without leaking slug", async () => {
+    const { createRequestLogger } = await import("../middleware/logger.js");
+    const chunks: string[] = [];
+    const stream = new Writable({
+      write(chunk, _enc, cb) {
+        chunks.push(chunk.toString());
+        cb();
+      },
+    });
+    const testApp = express();
+    testApp.use(createRequestLogger(createLogger(stream)));
+    testApp.get("/api/v1/rooms/:slug", (req, res) => {
+      (req as unknown as { principal: { id: string } }).principal = {
+        id: "507f1f77bcf86cd799439099",
+      };
+      // Simulate a .lean() POJO with _id only (no .id getter)
+      (req as unknown as { room: { _id: string } }).room = {
+        _id: "607f1f77bcf86cd799439088",
+      };
+      res.status(200).json({ ok: true });
+    });
+
+    await request(testApp).get("/api/v1/rooms/secretSlug123456789012?share=tokXYZ");
+    const entry = JSON.parse(chunks[0]!);
+    expect(entry.path).toBe("/api/v1/rooms/:slug");
+    expect(entry.roomId).toBe("607f1f77bcf86cd799439088");
+    expect(entry.userIdHash).toMatch(/^u_[0-9a-f]{16}$/);
+    expect(chunks.join("")).not.toContain("secretSlug123456789012");
+    expect(chunks.join("")).not.toContain("tokXYZ");
+    expect(chunks.join("")).not.toContain("507f1f77bcf86cd799439099");
+  });
 });

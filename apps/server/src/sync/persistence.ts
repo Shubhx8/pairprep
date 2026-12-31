@@ -6,6 +6,7 @@ import { docUpdateRepo } from "../repos/docUpdateRepo.js";
 import { docSnapshotRepo } from "../repos/docSnapshotRepo.js";
 import { syncRegistry } from "./syncRegistry.js";
 import { rootLogger } from "../middleware/logger.js";
+import { recordPersistenceFlushMs } from "../observability/runtimeMetrics.js";
 import { roomMutationBarrier } from "../events/roomMutationBarrier.js";
 
 export const FLUSH_DEBOUNCE_MS = 250;
@@ -877,6 +878,7 @@ async function flushRoomLocked(roomId: string, forceSnapshot = false): Promise<v
   });
 
   let updatesPersisted = false;
+  const flushStartMs = performance.now();
   try {
     const minSeq = batch[0]!.seq!;
     const maxSeq = batch[batch.length - 1]!.seq!;
@@ -1044,6 +1046,8 @@ async function flushRoomLocked(roomId: string, forceSnapshot = false): Promise<v
       requeueUpdates(roomId, batch, originalFirstUnflushedAt, document, shouldSnapshot);
     }
     throw err;
+  } finally {
+    recordPersistenceFlushMs(performance.now() - flushStartMs);
   }
 
   // Stage 2: Final snapshot (managed separately from update write accounting)

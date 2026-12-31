@@ -67,7 +67,10 @@ export function fetchSessionData(sid: string): Promise<Record<string, unknown> |
     store.get(sid, (err, sessionData) => {
       if (err || !sessionData) {
         if (err) {
-          rootLogger.error({ err, sid }, "Error fetching session from store");
+          rootLogger.error(
+            { errorName: err instanceof Error ? err.name : "Error" },
+            "Error fetching session from store"
+          );
         }
         resolve(null);
       } else {

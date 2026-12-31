@@ -104,10 +104,10 @@ const handleOAuthCallback = (
 
   passport.authenticate(
     provider,
-    (err: Error | null, user: IUser | false, info: unknown) => {
+    (err: Error | null, user: IUser | false, _info: unknown) => {
       if (err || !user) {
         rootLogger.warn(
-          { err: err?.message, info, provider },
+          { provider, errorName: err?.name ?? "AuthFailure" },
           `${provider} authentication callback failed`
         );
         return res.redirect("/login?error=auth_failed");

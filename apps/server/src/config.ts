@@ -75,6 +75,14 @@ export const ConfigSchema = z.object({
   RUNNER_URL: z.string().optional(),
   RUNNER_SECRET: z.string().optional(),
   GIT_SHA: z.string().optional(),
+  SENTRY_DSN: z.preprocess(
+    (val) => (typeof val === "string" && val.trim() === "" ? undefined : val),
+    z.string().url().optional()
+  ),
+  LOG_HASH_SALT: z.preprocess(
+    (val) => (typeof val === "string" && val.trim() === "" ? undefined : val),
+    z.string().min(16).optional()
+  ),
 });
 
 export type Config = z.infer<typeof ConfigSchema>;

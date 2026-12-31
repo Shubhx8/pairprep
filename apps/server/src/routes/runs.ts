@@ -512,6 +512,7 @@ export function createRunsRouter(deps: CreateRunsRouterDeps = {}): Router {
         if (!room || room.status === "deleted") {
           throw new AppError("Room not found", 404, "ROOM_NOT_FOUND");
         }
+        req.room = room;
 
         const isBanned = await roomBanRepo.isBanned(
           room.id,
@@ -581,6 +582,7 @@ export function createRunsRouter(deps: CreateRunsRouterDeps = {}): Router {
         if (!room || room.status === "deleted") {
           throw new AppError("Run not found", 404, "RUN_NOT_FOUND");
         }
+        req.room = room;
 
         const isBanned = await roomBanRepo.isBanned(
           room.id,
@@ -639,6 +641,7 @@ export function createRunsRouter(deps: CreateRunsRouterDeps = {}): Router {
         if (!room || room.status === "deleted") {
           throw new AppError("Room not found", 404, "ROOM_NOT_FOUND");
         }
+        req.room = room;
 
         const isBanned = await roomBanRepo.isBanned(
           room.id,

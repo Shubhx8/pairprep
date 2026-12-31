@@ -7,6 +7,13 @@ import { config } from "./config.js";
 import { resolveAppVersion } from "./version.js";
 import { getTrustProxyFn } from "./config/proxyTrust.js";
 import { requestLogger, rootLogger } from "./middleware/logger.js";
+import {
+  captureServerException,
+  flushSentry,
+  initSentry,
+} from "./observability/sentry.js";
+import { registerRuntimeGaugeProviders } from "./observability/runtimeMetrics.js";
+import { telemetryRouter } from "./routes/telemetry.js";
 import { createSessionMiddleware } from "./middleware/session.js";
 import passport from "passport";
 import "./auth/passport.js";
@@ -21,6 +28,7 @@ import { startArchiveJob, stopArchiveJob } from "./services/archiveJob.js";
 import { authRouter } from "./routes/auth.js";
 import { meRouter } from "./routes/me.js";
 import { attachSyncServer, SyncServerInstance } from "./sync/hocuspocus.js";
+import { syncRegistry } from "./sync/syncRegistry.js";
 import { attachSocketServer, SocketServerInstance } from "./events/socketServer.js";
 import { roomsRouter, setAuthorshipShareTokenVerifier } from "./routes/rooms.js";
 import { replayRouter, setReplayShareTokenVerifier } from "./routes/replay.js";
@@ -113,6 +121,10 @@ app.use(
 // Content-Type validation and strict JSON payload size limits
 // (192 KB on /run, 256 KB on /run-samples and POST /problems for PB-4 128 KiB tests + 16 KiB statement, 100 KB elsewhere)
 app.use(validateContentType);
+app.post(
+  "/api/v1/telemetry/client-error",
+  express.json({ limit: "8kb", inflate: false })
+);
 app.use(
   /^\/api\/v1\/rooms\/[^/]+\/run-samples$/,
   express.json({ limit: "256kb", inflate: false })
@@ -178,6 +190,9 @@ app.use("/api", identify);
 
 // 5. csrfProtection (rejects untrusted state-changing requests with 403 CSRF_REJECTED)
 app.use("/api", csrfProtection);
+
+// 5a. Option B same-origin browser error relay (works authenticated & unauthenticated)
+app.use("/api/v1/telemetry", telemetryRouter);
 
 // 6. authRouter
 app.use("/api/v1/auth", authRouter);
@@ -294,6 +309,7 @@ export function setupGracefulShutdown(
 
         // 3. Disconnect MongoDB only after all sync persistence writes and in-flight HTTP requests complete
         await disconnectDatabase();
+        await flushSentry(2000);
         rootLogger.info(
           "All in-flight requests and sync updates completed. Exiting cleanly."
         );
@@ -349,7 +365,27 @@ export async function bootstrapServer(
     maxDelayMs?: number;
   }
 ): Promise<BootstrapResult> {
-  // 1. Initialize configuration (already loaded via config import)
+  // 1. Initialize configuration (already loaded via config import) and Sentry sender
+  initSentry();
+
+  if (process.env["NODE_ENV"] !== "test") {
+    let handlingUncaught = false;
+    process.on("unhandledRejection", (reason) => {
+      rootLogger.error({ err: reason }, "Unhandled promise rejection");
+      captureServerException(reason, { source: "unhandledRejection" });
+    });
+    process.once("uncaughtException", (err) => {
+      if (handlingUncaught) return;
+      handlingUncaught = true;
+      rootLogger.fatal({ err }, "Uncaught exception; flushing Sentry and exiting");
+      captureServerException(err, { source: "uncaughtException", level: "fatal" });
+      const timer = new Promise<void>((resolve) => {
+        const t = setTimeout(resolve, 2000);
+        t.unref();
+      });
+      void Promise.race([flushSentry(2000), timer]).finally(() => process.exit(1));
+    });
+  }
 
   // 2. Connect to MongoDB
   if (mongoUri) {
@@ -370,6 +406,14 @@ export async function bootstrapServer(
 
   // 8. Attach the Socket.IO room events server
   const socketServer = attachSocketServer(httpServer);
+
+  // 8a. Wire lazy live-gauge providers into leaf runtimeMetrics module (OBS-5)
+  registerRuntimeGaugeProviders({
+    getActiveRooms: () => syncRegistry.getActiveRoomCount(),
+    getActiveSyncConnections: () => syncRegistry.getActiveConnectionCount(),
+    getActiveSocketConnections: () => socketServer.io.engine?.clientsCount ?? 0,
+    getQueueStats: () => defaultRunQueue.getStats(),
+  });
 
   // 8b. Start interview timer sweeper & recover live timers strictly AFTER Socket.IO attaches
   if (mongoUri) {

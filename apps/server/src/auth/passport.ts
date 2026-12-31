@@ -4,7 +4,7 @@ import { Strategy as GitHubStrategy, Profile as GitHubProfile } from "passport-g
 import { config } from "../config.js";
 import { userRepo } from "../repos/userRepo.js";
 import { IUser } from "../models/users.js";
-import { rootLogger } from "../middleware/logger.js";
+import { hashActorIdForLog, rootLogger } from "../middleware/logger.js";
 
 declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace
@@ -96,7 +96,7 @@ export function configurePassport(): void {
 
             if (user.disabled) {
               rootLogger.warn(
-                { userId: user.id },
+                { userIdHash: hashActorIdForLog(user.id) },
                 "Google login rejected: user account is disabled"
               );
               return done(null, false, { message: "Account disabled" });
@@ -168,7 +168,7 @@ export function configurePassport(): void {
 
             if (user.disabled) {
               rootLogger.warn(
-                { userId: user.id },
+                { userIdHash: hashActorIdForLog(user.id) },
                 "GitHub login rejected: user account is disabled"
               );
               return done(null, false, { message: "Account disabled" });

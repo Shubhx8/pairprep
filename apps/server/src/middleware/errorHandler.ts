@@ -2,7 +2,13 @@ import { Request, Response, NextFunction } from "express";
 import { ZodError } from "zod";
 import crypto from "node:crypto";
 import { AppError } from "../errors/AppError.js";
-import { RequestWithId, isValidUUID } from "./logger.js";
+import {
+  RequestWithId,
+  hashActorIdForLog,
+  isValidUUID,
+  sanitizeLogPath,
+} from "./logger.js";
+import { captureServerException } from "../observability/sentry.js";
 
 /**
  * Central Error Middleware enforcing standard unified error shape:
@@ -91,6 +97,46 @@ export function errorHandler(
       ...(fields && Object.keys(fields).length > 0 ? { fields } : {}),
     },
   };
+
+  const isClientAborted =
+    errObj["code"] === "ECONNABORTED" ||
+    errObj["type"] === "request.aborted" ||
+    Boolean((req as Request & { aborted?: boolean }).aborted);
+
+  if (statusCode >= 500 && !isClientAborted) {
+    try {
+      const roomObj = (req as Request & { room?: { id?: unknown; _id?: unknown } }).room;
+      const roomId =
+        typeof roomObj?.id === "string" && roomObj.id
+          ? roomObj.id
+          : roomObj?._id != null
+            ? String(roomObj._id)
+            : undefined;
+      const userIdHash = hashActorIdForLog(
+        (req as Request & { principal?: { id?: string } }).principal?.id
+      );
+      captureServerException(err, {
+        requestId,
+        route: sanitizeLogPath(req.originalUrl || req.url || "/"),
+        source: "express_error_handler",
+        ...(userIdHash ? { userIdHash } : {}),
+        ...(roomId ? { roomId } : {}),
+        request: {
+          method: req.method,
+          url: req.originalUrl || req.url || "/",
+          headers: {
+            "user-agent":
+              typeof req.headers["user-agent"] === "string"
+                ? req.headers["user-agent"]
+                : undefined,
+            "x-request-id": requestId,
+          },
+        },
+      });
+    } catch {
+      // Never allow telemetry failures to break HTTP error responses
+    }
+  }
 
   res.status(statusCode).json(responseBody);
 }

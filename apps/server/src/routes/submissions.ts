@@ -552,6 +552,7 @@ export function createSubmissionsRouter(deps: CreateSubmissionsRouterDeps = {}):
         if (!room || room.status === "deleted") {
           throw new AppError("Room not found", 404, "ROOM_NOT_FOUND");
         }
+        req.room = room;
 
         const member = await verifyActiveRoomMember(room.id, principal);
         const isInterviewer = room.type === "interview" && member.role === "interviewer";
@@ -603,6 +604,7 @@ export function createSubmissionsRouter(deps: CreateSubmissionsRouterDeps = {}):
         if (!room || room.status === "deleted") {
           throw new AppError("Submission not found", 404, "SUBMISSION_NOT_FOUND");
         }
+        req.room = room;
 
         const member = await verifyActiveRoomMember(room.id, principal);
         const isInterviewer = room.type === "interview" && member.role === "interviewer";

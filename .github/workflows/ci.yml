@@ -52,10 +52,13 @@ jobs:
       - name: Type check (TypeScript)
         run: npm run typecheck
 
-      - name: Run unit & integration tests (Vitest)
+      - name: Run unit & integration tests with coverage (Vitest)
         env:
           MONGODB_URI: "mongodb://127.0.0.1:27017/pairprep_test"
-        run: npm run test
+        run: npm run test:coverage
+
+      - name: Enforce server, roles/auth & judging coverage buckets (QA-1)
+        run: node scripts/check-coverage-buckets.mjs --mode=unit
 
       - name: Run Yjs convergence fuzz (PR CI, 3 trials x 5s)
         env:
@@ -153,8 +156,13 @@ jobs:
       - name: Run 10-attack sandbox escape suite
         run: npm run test:sandbox
 
-      - name: Run runner concurrency & server contract integration tests
-        run: npm run test:runner:integration
+      - name: Run runner concurrency & server contract integration tests with coverage
+        run: npm run test:runner:coverage
+
+      - name: Run runner unit coverage (no MongoDB) and enforce executor.ts bucket (QA-1)
+        run: |
+          npx vitest run apps/runner/src/__tests__/runner.unit.test.ts --project=server --coverage --coverage.reportsDirectory=coverage/runner-unit --coverage.reporter=lcov --coverage.include="apps/runner/src/executor.ts"
+          node scripts/check-coverage-buckets.mjs --mode=runner
 
       - name: Run local runner-stop resilience check
         run: npm run test:runner-resilience

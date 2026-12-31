@@ -12,7 +12,12 @@ import type {
   DockerInspectState,
 } from "../dockerClient.js";
 import { DockerMuxAccumulator } from "../dockerClient.js";
-import { resolveStepVerdict, RunnerExecutor } from "../executor.js";
+import {
+  isStepOomKilled,
+  resolveStepVerdict,
+  RunnerBusyError,
+  RunnerExecutor,
+} from "../executor.js";
 import { PINNED_SANDBOX_IMAGES } from "../images.js";
 import { SandboxJanitor, runJanitorSweep } from "../janitor.js";
 import { checkMemoryAdmission, parseProcMemAvailableMb } from "../meminfo.js";
@@ -888,5 +893,442 @@ describe("apps/runner unit suite", () => {
     expect(res.totalTests).toBe(1);
     expect(res.results).toEqual([]);
     expect(executor.activeContainerIds.size).toBe(0);
+  });
+
+  it("covers isStepOomKilled, signal names, RunnerBusyError guards, missing image, and empty C++ binary", async () => {
+    expect(
+      isStepOomKilled({
+        oomKilled: true,
+        outputCapExceeded: false,
+        watchdogFired: false,
+        deadlineReached: false,
+        exitCode: 0,
+        isCompileStep: false,
+      })
+    ).toBe(true);
+    expect(
+      isStepOomKilled({
+        oomKilled: false,
+        outputCapExceeded: false,
+        watchdogFired: false,
+        deadlineReached: false,
+        exitCode: 134,
+        isCompileStep: false,
+        stderrRaw: "FATAL ERROR: JavaScript heap out of memory",
+      })
+    ).toBe(true);
+    expect(
+      isStepOomKilled({
+        oomKilled: false,
+        outputCapExceeded: false,
+        watchdogFired: false,
+        deadlineReached: false,
+        exitCode: 1,
+        isCompileStep: false,
+      })
+    ).toBe(false);
+
+    // Signal mapping branches (SIGTERM=143, SIGSEGV=139, SIGABRT=134, SIG(2)=130)
+    const sigDocker = new FakeDockerClient();
+    const sigExecutor = new RunnerExecutor(sigDocker, { meminfoPath: meminfoFile });
+    for (const [exitCode, expectedSignal] of [
+      [143, "SIGTERM"],
+      [139, "SIGSEGV"],
+      [134, "SIGABRT"],
+      [130, "SIG(2)"],
+    ] as const) {
+      sigDocker.onWait = async () => ({
+        exitCode,
+        oomKilled: false,
+        frames: [],
+      });
+      const r = await sigExecutor.execute({
+        runId: `sig-${exitCode}`,
+        language: "python",
+        source: "pass",
+        stdin: "",
+      });
+      expect(r.signal).toBe(expectedSignal);
+    }
+
+    // Low host memory admission rejection in execute() and judgeBatch()
+    const lowMemFile = join(tmpdir(), `pairprep-lowmem-${Date.now()}.txt`);
+    await writeFile(lowMemFile, "MemAvailable:       4096 kB\n", "utf8");
+    try {
+      const lowMemExec = new RunnerExecutor(new FakeDockerClient(), {
+        meminfoPath: lowMemFile,
+        platform: "linux",
+      });
+      await expect(
+        lowMemExec.execute({
+          runId: "low-exec",
+          language: "python",
+          source: "print(1)",
+          stdin: "",
+        })
+      ).rejects.toBeInstanceOf(RunnerBusyError);
+      await expect(
+        lowMemExec.judgeBatch({
+          runId: "low-judge",
+          language: "python",
+          source: "print(1)",
+          timeLimitMs: 1000,
+          tests: [{ index: 0, input: "", expected: "1" }],
+        })
+      ).rejects.toBeInstanceOf(RunnerBusyError);
+      await expect(
+        lowMemExec.judgeBatch({
+          runId: "low-batch",
+          language: "python",
+          source: "print(1)",
+          batchMode: "single_container",
+          wrappedSource: "print(1)",
+          driverNonce: "0123456789abcdef0123456789abcdef",
+          compareMode: "exact",
+          stopOnFirstFatal: false,
+          batchWallTimeMs: 2000,
+          userLineOffset: 0,
+          userEndLine: 1,
+          tests: [{ index: 0, timeLimitMs: 1000, input: "[]", expected: "1" }],
+        })
+      ).rejects.toBeInstanceOf(RunnerBusyError);
+    } finally {
+      await rm(lowMemFile, { force: true });
+    }
+
+    // Missing image in judgeBatch
+    const missingImgDocker = new FakeDockerClient();
+    missingImgDocker.inspectImage = async () => false;
+    const missingImgExec = new RunnerExecutor(missingImgDocker, {
+      meminfoPath: meminfoFile,
+    });
+    const missingRes = await missingImgExec.judgeBatch({
+      runId: "missing-img-py",
+      language: "python",
+      source: "print(1)",
+      timeLimitMs: 1000,
+      tests: [{ index: 0, input: "", expected: "1" }],
+    });
+    expect(missingRes.verdictSummary).toBe("Internal Error");
+
+    // Empty C++ binary in execute()
+    const emptyBinDocker = new FakeDockerClient();
+    emptyBinDocker.onWait = async () => ({
+      exitCode: 0,
+      oomKilled: false,
+      frames: [],
+    });
+    const emptyBinExec = new RunnerExecutor(emptyBinDocker, { meminfoPath: meminfoFile });
+    const emptyBinRes = await emptyBinExec.execute({
+      runId: "empty-cpp-bin",
+      language: "cpp",
+      source: "int main(){return 0;}",
+      stdin: "",
+    });
+    expect(emptyBinRes.verdict).toBe("Internal Error");
+
+    // Concurrent judgeBatch rejected with RunnerBusyError
+    const busyDocker = new FakeDockerClient();
+    let releaseBusy!: () => void;
+    busyDocker.onWait = async () => {
+      await new Promise<void>((resolve) => {
+        releaseBusy = resolve;
+      });
+      return { exitCode: 0, oomKilled: false, frames: [] };
+    };
+    const busyExec = new RunnerExecutor(busyDocker, { meminfoPath: meminfoFile });
+    const p1 = busyExec.execute({
+      runId: "hold-1",
+      language: "python",
+      source: "print(1)",
+      stdin: "",
+    });
+    await new Promise((r) => setTimeout(r, 20));
+    await expect(
+      busyExec.judgeBatch({
+        runId: "busy-judge",
+        language: "python",
+        source: "print(1)",
+        timeLimitMs: 1000,
+        tests: [{ index: 0, input: "", expected: "1" }],
+      })
+    ).rejects.toBeInstanceOf(RunnerBusyError);
+    releaseBusy();
+    await p1;
+  });
+
+  it("covers judgeSingleContainer compile error, expected=null executedOnly, traceback remapping, pre-abort, and forceRemoveWithRetry backoff", async () => {
+    const nonce = "0123456789abcdef0123456789abcdef";
+
+    // C++ batch compile failure returns Compile Error cleanly
+    const compileFailDocker = new FakeDockerClient();
+    compileFailDocker.onWait = async () => ({
+      exitCode: 1,
+      oomKilled: false,
+      frames: [encodeDockerFrame(2, Buffer.from("error: missing ;\n"))],
+    });
+    const compileFailExec = new RunnerExecutor(compileFailDocker, {
+      meminfoPath: meminfoFile,
+    });
+    const cfRes = await compileFailExec.judgeBatch({
+      runId: "batch-cpp-ce",
+      language: "cpp",
+      source: "int main(){",
+      batchMode: "single_container",
+      wrappedSource: "int main(){",
+      driverNonce: nonce,
+      compareMode: "exact",
+      stopOnFirstFatal: false,
+      batchWallTimeMs: 2000,
+      userLineOffset: 0,
+      userEndLine: 1,
+      tests: [{ index: 0, timeLimitMs: 1000, input: "[]", expected: "1" }],
+    });
+    expect(cfRes.verdictSummary).toBe("Compile Error");
+    expect(cfRes.compileStderr).toContain("missing ;");
+
+    // Python expected=null (executedOnly) + Runtime Error traceback remapping
+    const batchDocker = new FakeDockerClient();
+    const jsonl = [
+      `__PP_R_${nonce}__ ${JSON.stringify({ i: 0, ok: true, val: 42, ms: 1.5, stdout: "hi\n" })}`,
+      `__PP_R_${nonce}__ ${JSON.stringify({ i: 1, ok: false, err: 'File "/work/main.py", line 12\nFile "/work/main.py", line 2', ms: 1.0 })}`,
+      `__PP_R_${nonce}__ ${JSON.stringify({ i: 2, ok: false, timeout: true, ms: 500 })}`,
+    ].join("\n");
+    batchDocker.onWait = async () => ({
+      exitCode: 0,
+      oomKilled: false,
+      frames: [encodeDockerFrame(1, Buffer.from(jsonl + "\n"))],
+    });
+    const batchExec = new RunnerExecutor(batchDocker, { meminfoPath: meminfoFile });
+    const bRes = await batchExec.judgeBatch({
+      runId: "batch-py-mixed",
+      language: "python",
+      source: "pass",
+      batchMode: "single_container",
+      wrappedSource: "pass",
+      driverNonce: nonce,
+      compareMode: "exact",
+      stopOnFirstFatal: false,
+      batchWallTimeMs: 2000,
+      userLineOffset: 10,
+      userEndLine: 20,
+      tests: [
+        { index: 0, timeLimitMs: 500, input: "[]", expected: null },
+        { index: 1, timeLimitMs: 500, input: "[]", expected: "1" },
+        { index: 2, timeLimitMs: 500, input: "[]", expected: "1" },
+      ],
+    });
+    expect(bRes.results[0]?.executedOnly).toBe(true);
+    expect(bRes.results[0]?.verdict).toBe("Accepted");
+    expect(bRes.results[1]?.verdict).toBe("Runtime Error");
+    expect(bRes.results[1]?.stderr).toContain('File "/work/main.py", line 2');
+    expect(bRes.results[2]?.verdict).toBe("Time Limit");
+
+    // Pre-aborted signal in judgeBatch breaks cleanly before running tests
+    const abortDocker = new FakeDockerClient();
+    const ac = new AbortController();
+    ac.abort();
+    const abortExec = new RunnerExecutor(abortDocker, { meminfoPath: meminfoFile });
+    const abRes = await abortExec.judgeBatch(
+      {
+        runId: "pre-abort-judge",
+        language: "python",
+        source: "print(1)",
+        timeLimitMs: 1000,
+        tests: [{ index: 0, input: "", expected: "1" }],
+      },
+      { signal: ac.signal }
+    );
+    expect(abRes.results).toEqual([]);
+    expect(abRes.verdictSummary).toBe("Internal Error");
+
+    // forceRemoveWithRetry retries once with 200ms backoff and succeeds
+    const retryDocker = new FakeDockerClient();
+    let rmAttempts = 0;
+    const origRemove = retryDocker.removeContainer.bind(retryDocker);
+    retryDocker.removeContainer = async (
+      id: string,
+      opts?: { force?: boolean; v?: boolean }
+    ) => {
+      rmAttempts += 1;
+      if (rmAttempts === 1) throw new Error("transient docker busy");
+      return origRemove(id, opts);
+    };
+    const retryExec = new RunnerExecutor(retryDocker, { meminfoPath: meminfoFile });
+    const retryRes = await retryExec.execute({
+      runId: "rm-retry-1",
+      language: "python",
+      source: "print(1)",
+      stdin: "",
+    });
+    expect(retryRes.verdict).toBe("Completed");
+    expect(rmAttempts).toBe(2);
+  });
+
+  it("covers missing-image guards, single_container validation, expected=null stdio, invalid JSON expected, and batch abort/error", async () => {
+    const nonce = "0123456789abcdef0123456789abcdef";
+    const noImg = new FakeDockerClient();
+    noImg.inspectImage = async () => false;
+    const noImgExec = new RunnerExecutor(noImg, { meminfoPath: meminfoFile });
+
+    for (const language of ["python", "javascript", "cpp"] as const) {
+      const r = await noImgExec.execute({
+        runId: `noimg-${language}`,
+        language,
+        source: "x",
+        stdin: "",
+      });
+      expect(r.verdict).toBe("Internal Error");
+    }
+
+    for (const language of ["javascript", "cpp"] as const) {
+      const jr = await noImgExec.judgeBatch({
+        runId: `noimg-j-${language}`,
+        language,
+        source: "x",
+        batchMode: "per_test",
+        compareMode: "exact",
+        stopOnFirstFatal: false,
+        batchWallTimeMs: 2000,
+        tests: [{ index: 0, timeLimitMs: 500, input: "", expected: "1" }],
+      });
+      expect(jr.verdictSummary).toBe("Internal Error");
+    }
+
+    // single_container missing image (py, js, cpp) + missing wrappedSource
+    const missingWrap = await new RunnerExecutor(new FakeDockerClient(), {
+      meminfoPath: meminfoFile,
+    }).judgeBatch({
+      runId: "batch-nowrap",
+      language: "python",
+      source: "x",
+      batchMode: "single_container",
+      compareMode: "exact",
+      stopOnFirstFatal: false,
+      batchWallTimeMs: 2000,
+      tests: [{ index: 0, timeLimitMs: 500, input: "[]", expected: "1" }],
+    });
+    expect(missingWrap.verdictSummary).toBe("Internal Error");
+
+    for (const language of ["python", "javascript", "cpp"] as const) {
+      const scNoImg = await noImgExec.judgeBatch({
+        runId: `noimg-sc-${language}`,
+        language,
+        source: "x",
+        batchMode: "single_container",
+        wrappedSource: "x",
+        driverNonce: nonce,
+        compareMode: "exact",
+        stopOnFirstFatal: false,
+        batchWallTimeMs: 2000,
+        tests: [{ index: 0, timeLimitMs: 500, input: "[]", expected: "1" }],
+      });
+      expect(scNoImg.verdictSummary).toBe("Internal Error");
+    }
+
+    // Pre-aborted single_container + runtime error in single_container + malformed expected JSON
+    const preAc = new AbortController();
+    preAc.abort();
+    const scPreAb = await new RunnerExecutor(new FakeDockerClient(), {
+      meminfoPath: meminfoFile,
+    }).judgeBatch(
+      {
+        runId: "sc-pre-abort",
+        language: "python",
+        source: "x",
+        batchMode: "single_container",
+        wrappedSource: "x",
+        driverNonce: nonce,
+        compareMode: "exact",
+        stopOnFirstFatal: false,
+        batchWallTimeMs: 2000,
+        tests: [{ index: 0, timeLimitMs: 500, input: "[]", expected: "1" }],
+      },
+      { signal: preAc.signal }
+    );
+    expect(scPreAb.verdictSummary).toBe("Internal Error");
+
+    const badJsonDocker = new FakeDockerClient();
+    const badJsonl = [
+      `not-a-frame`,
+      `__PP_R_${nonce}__ ${JSON.stringify({ i: 0, ok: true, val: 1, ms: 1 })}`,
+    ].join("\n");
+    badJsonDocker.onWait = async () => ({
+      exitCode: 0,
+      oomKilled: false,
+      frames: [encodeDockerFrame(1, Buffer.from(badJsonl + "\n"))],
+    });
+    const badJsonRes = await new RunnerExecutor(badJsonDocker, {
+      meminfoPath: meminfoFile,
+    }).judgeBatch({
+      runId: "sc-bad-exp",
+      language: "python",
+      source: "x",
+      batchMode: "single_container",
+      wrappedSource: "x",
+      driverNonce: nonce,
+      compareMode: "exact",
+      stopOnFirstFatal: false,
+      batchWallTimeMs: 2000,
+      tests: [{ index: 0, timeLimitMs: 500, input: "[]", expected: "{bad-json" }],
+    });
+    expect(badJsonRes.results[0]?.verdict).toBe("Wrong Answer");
+
+    // single_container Docker error -> sanitized Internal Error
+    const errScDocker = new FakeDockerClient();
+    errScDocker.onWait = async () => {
+      throw new Error("socket dead");
+    };
+    const errScRes = await new RunnerExecutor(errScDocker, {
+      meminfoPath: meminfoFile,
+    }).judgeBatch({
+      runId: "sc-docker-err",
+      language: "python",
+      source: "x",
+      batchMode: "single_container",
+      wrappedSource: "x",
+      driverNonce: nonce,
+      compareMode: "exact",
+      stopOnFirstFatal: false,
+      batchWallTimeMs: 2000,
+      tests: [{ index: 0, timeLimitMs: 500, input: "[]", expected: "1" }],
+    });
+    expect(errScRes.verdictSummary).toBe("Internal Error");
+
+    // per_test expected=null -> Accepted executedOnly + mid-loop abort
+    const stdioDocker = new FakeDockerClient();
+    const midAc = new AbortController();
+    let callNum = 0;
+    stdioDocker.onWait = async () => {
+      callNum += 1;
+      if (callNum === 2) {
+        midAc.abort();
+      }
+      return {
+        exitCode: 0,
+        oomKilled: false,
+        frames: [encodeDockerFrame(1, Buffer.from("out\n"))],
+      };
+    };
+    const stdioRes = await new RunnerExecutor(stdioDocker, {
+      meminfoPath: meminfoFile,
+    }).judgeBatch(
+      {
+        runId: "stdio-exp-null",
+        language: "python",
+        source: "print('out')",
+        batchMode: "per_test",
+        compareMode: "exact",
+        stopOnFirstFatal: false,
+        batchWallTimeMs: 2000,
+        tests: [
+          { index: 0, timeLimitMs: 500, input: "", expected: null },
+          { index: 1, timeLimitMs: 500, input: "", expected: "out" },
+        ],
+      },
+      { signal: midAc.signal }
+    );
+    expect(stdioRes.results[0]?.executedOnly).toBe(true);
+    expect(stdioRes.results[0]?.verdict).toBe("Accepted");
   });
 });

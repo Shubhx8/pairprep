@@ -20,6 +20,7 @@
     "format": "prettier --write .",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
+    "test:coverage:check": "node scripts/check-coverage-buckets.mjs",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "db:test:up": "docker compose -f infra/docker-compose.test.yml up -d",

@@ -160,4 +160,57 @@ describe("T22a driverCodegen", () => {
       "vector<vector<string>> __pp_a0 = __pp_driver::to_string_mat("
     );
   });
+
+  it("emits C++20 type, parse, and dump helpers for every JudgeValueType and rejects void parameter", () => {
+    const allParamTypes = [
+      "int",
+      "long",
+      "double",
+      "bool",
+      "string",
+      "int[]",
+      "string[]",
+      "string[][]",
+      "int[][]",
+      "char[][]",
+      "ListNode",
+      "TreeNode",
+    ] as const;
+
+    for (const t of allParamTypes) {
+      const out = buildFunctionDriver({
+        language: "cpp",
+        source: "class Solution {};",
+        entrypoint: "solve",
+        paramMeta: [{ name: "x", type: t }],
+        returnType: t,
+        nonce,
+      });
+      expect(out.wrappedSource).toContain("__pp_driver::to_");
+      expect(out.wrappedSource).toContain("__pp_driver::dump_");
+    }
+
+    const voidRet = buildFunctionDriver({
+      language: "cpp",
+      source: "class Solution {};",
+      entrypoint: "solve",
+      paramMeta: [{ name: "x", type: "int" }],
+      returnType: "void",
+      mutateParamIndex: 0,
+      nonce,
+    });
+    expect(voidRet.wrappedSource).toContain("dump_int(__pp_a0)");
+
+    expect(() =>
+      buildFunctionDriver({
+        language: "cpp",
+        source: "class Solution {};",
+        entrypoint: "solve",
+        paramMeta: [{ name: "x", type: "void" as unknown as "int" }],
+        returnType: "void",
+        mutateParamIndex: 0,
+        nonce,
+      })
+    ).toThrow(/void cannot be parsed as a parameter/);
+  });
 });

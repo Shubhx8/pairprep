@@ -186,6 +186,7 @@ function EditorLoadingSkeleton() {
   return (
     <div
       data-testid="editor-loading-fallback"
+      role="status"
       aria-label="Loading collaborative editor"
       className="flex flex-1 min-h-0 flex-col bg-surface border border-border-subtle rounded-xl p-4 space-y-3"
     >

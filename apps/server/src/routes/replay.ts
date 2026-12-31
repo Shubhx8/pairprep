@@ -187,6 +187,7 @@ async function authorizeReplayAccess(
   if (!room || room.status === "deleted") {
     throw new AppError("Room not found", 404, "ROOM_NOT_FOUND");
   }
+  req.room = room;
 
   let authorizedByShare = false;
   if (shareToken) {

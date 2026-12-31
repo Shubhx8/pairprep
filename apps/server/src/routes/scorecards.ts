@@ -358,6 +358,7 @@ scorecardsRouter.get(
       if (!room || room.status === "deleted") {
         throw new AppError("Room not found", 404, "ROOM_NOT_FOUND");
       }
+      req.room = room;
 
       const payload = await buildSummaryPayload(room, "share", null);
       res.json(payload);

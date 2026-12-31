@@ -11,7 +11,7 @@ import type { IRoom } from "../models/rooms.js";
 import type { IRoomMember } from "../models/room_members.js";
 import type { SocketData } from "./socketServer.js";
 import { authorizeRoomEvent } from "./authorization.js";
-import { rootLogger } from "../middleware/logger.js";
+import { hashActorIdForLog, rootLogger } from "../middleware/logger.js";
 
 export type TypedSocket = Socket<
   Record<string, unknown>,
@@ -176,12 +176,13 @@ export function registerEventHandler<TPayload, TResult>(
         );
       }
 
+      const userIdHash = hashActorIdForLog(principal?.id);
       rootLogger.error(
         {
           err: unexpectedError,
           event: definition.name,
           socketId: socket.id,
-          principalId: principal?.id,
+          ...(userIdHash ? { userIdHash } : {}),
         },
         "Unhandled exception in Socket.IO event handler"
       );

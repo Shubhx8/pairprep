@@ -4,6 +4,10 @@ import { AuthProvider, useAuth } from "./lib/authContext.js";
 import { UserSettingsProvider } from "./lib/UserSettingsContext.js";
 import { CommandPaletteProvider } from "./lib/CommandPaletteContext.js";
 import { Skeleton } from "./components/ui/Skeleton.js";
+import { AppErrorBoundary } from "./components/AppErrorBoundary.js";
+import { installGlobalErrorReporter } from "./observability/errorReporter.js";
+
+installGlobalErrorReporter();
 
 const LandingPage = lazy(() => import("./marketing/landing.js"));
 const LoginPage = lazy(() => import("./marketing/login.js"));
@@ -87,38 +91,40 @@ export default function App() {
               <LazySettingsDrawer />
             </Suspense>
 
-            <Suspense fallback={<AppShellSkeleton />}>
-              <Routes>
-                <Route path="/" element={<RootRoute />} />
-                <Route path="/login" element={<LoginPage />} />
-                <Route path="/signup" element={<Navigate to="/login" replace />} />
-                <Route path="/interview" element={<InterviewPage />} />
-                <Route
-                  path="/problems"
-                  element={
-                    <ProtectedRoute>
-                      <ProblemsPage />
-                    </ProtectedRoute>
-                  }
-                />
-                <Route
-                  path="/dashboard"
-                  element={
-                    <ProtectedRoute>
-                      <DashboardPage />
-                    </ProtectedRoute>
-                  }
-                />
-                <Route path="/r/:slug" element={<RoomPage />} />
-                <Route path="/r/:slug/replay" element={<ReplayPage />} />
-                <Route path="/r/:slug/summary" element={<SummaryPage />} />
-                <Route path="/s/:shareToken" element={<SummaryPage />} />
-                <Route path="/privacy" element={<PrivacyPage />} />
-                <Route path="/terms" element={<TermsPage />} />
-                <Route path="/contact" element={<ContactPage />} />
-                <Route path="*" element={<NotFoundPage />} />
-              </Routes>
-            </Suspense>
+            <AppErrorBoundary>
+              <Suspense fallback={<AppShellSkeleton />}>
+                <Routes>
+                  <Route path="/" element={<RootRoute />} />
+                  <Route path="/login" element={<LoginPage />} />
+                  <Route path="/signup" element={<Navigate to="/login" replace />} />
+                  <Route path="/interview" element={<InterviewPage />} />
+                  <Route
+                    path="/problems"
+                    element={
+                      <ProtectedRoute>
+                        <ProblemsPage />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/dashboard"
+                    element={
+                      <ProtectedRoute>
+                        <DashboardPage />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route path="/r/:slug" element={<RoomPage />} />
+                  <Route path="/r/:slug/replay" element={<ReplayPage />} />
+                  <Route path="/r/:slug/summary" element={<SummaryPage />} />
+                  <Route path="/s/:shareToken" element={<SummaryPage />} />
+                  <Route path="/privacy" element={<PrivacyPage />} />
+                  <Route path="/terms" element={<TermsPage />} />
+                  <Route path="/contact" element={<ContactPage />} />
+                  <Route path="*" element={<NotFoundPage />} />
+                </Routes>
+              </Suspense>
+            </AppErrorBoundary>
           </BrowserRouter>
         </CommandPaletteProvider>
       </UserSettingsProvider>

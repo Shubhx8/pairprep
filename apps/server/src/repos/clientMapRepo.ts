@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 import { ClientMapModel, IClientMap } from "../models/client_map.js";
-import { rootLogger } from "../middleware/logger.js";
+import { hashActorIdForLog, rootLogger } from "../middleware/logger.js";
 
 export interface ClientMapRegistrationResult {
   record: IClientMap | null;
@@ -35,8 +35,8 @@ export class ClientMapRepo {
               event: "attr_client_id_conflict",
               roomId,
               clientId,
-              registeredActorId: existing.actorId,
-              claimingActorId: actorId,
+              registeredActorHash: hashActorIdForLog(existing.actorId),
+              claimingActorHash: hashActorIdForLog(actorId),
             },
             "Conflicting Yjs clientId claim detected; retaining original author attribution"
           );
@@ -62,8 +62,8 @@ export class ClientMapRepo {
             event: "attr_client_id_conflict",
             roomId,
             clientId,
-            registeredActorId: doc.actorId,
-            claimingActorId: actorId,
+            registeredActorHash: hashActorIdForLog(doc.actorId),
+            claimingActorHash: hashActorIdForLog(actorId),
           },
           "Concurrent conflicting Yjs clientId claim race; retaining original author attribution"
         );
@@ -81,8 +81,8 @@ export class ClientMapRepo {
               event: "attr_client_id_conflict",
               roomId,
               clientId,
-              registeredActorId: existing.actorId,
-              claimingActorId: actorId,
+              registeredActorHash: hashActorIdForLog(existing.actorId),
+              claimingActorHash: hashActorIdForLog(actorId),
             },
             "Duplicate key race during Yjs clientId claim; retaining original author attribution"
           );

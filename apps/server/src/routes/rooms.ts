@@ -228,6 +228,7 @@ roomsRouter.post(
             trimmedIdempotencyKey
           );
           if (existing) {
+            req.room = existing;
             const existingCreatorRole: "owner" | "interviewer" =
               existing.type === "interview" ? "interviewer" : "owner";
             let owner = await roomMemberRepo.findMember(existing.id, user.id);
@@ -308,6 +309,7 @@ roomsRouter.post(
       }
 
       const now = new Date();
+      req.room = room;
       const serverNow = now.toISOString();
       res.status(201).json({
         room: toRoomDto(room),
@@ -386,6 +388,7 @@ roomsRouter.get(
       if (!room || room.status === "deleted") {
         throw new AppError("Room not found", 404, "ROOM_NOT_FOUND");
       }
+      req.room = room;
 
       const currentPrincipal = req.principal;
       if (currentPrincipal) {
@@ -497,6 +500,7 @@ roomsRouter.post(
       if (!room || room.status === "deleted") {
         throw new AppError("Room not found", 404, "ROOM_NOT_FOUND");
       }
+      req.room = room;
 
       // Check room status first: closed means ended or archived
       if (room.status === "ended" || room.status === "archived") {
@@ -1655,6 +1659,7 @@ roomsRouter.get(
       if (!room || room.status === "deleted") {
         throw new AppError("Room not found", 404, "ROOM_NOT_FOUND");
       }
+      req.room = room;
 
       const shareToken =
         typeof req.query["share"] === "string" ? req.query["share"].trim() : "";

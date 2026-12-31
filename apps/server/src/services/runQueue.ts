@@ -36,6 +36,12 @@ import {
 import { AppError } from "../errors/AppError.js";
 import { roomMutationBarrier } from "../events/roomMutationBarrier.js";
 import { rootLogger } from "../middleware/logger.js";
+import {
+  recordQueueWaitMs,
+  recordRunDurationMs,
+  recordSubmitDurationMs,
+  recordVerdict,
+} from "../observability/runtimeMetrics.js";
 import type { RunnerClient } from "./runnerClient.js";
 import type { RunStore } from "./runStore.js";
 import { sampleRunStore, type SampleRunStore } from "./sampleRunStore.js";
@@ -500,6 +506,7 @@ export class RunQueue {
     this.activeAbortController = new AbortController();
 
     const startedAt = new Date();
+    recordQueueWaitMs(startedAt.getTime() - job.enqueuedAtMs);
     if (job.kind === "run") {
       this.runStore.markStarted(job.runId, startedAt);
       const startedPayload: RunStartedPayload = {
@@ -616,6 +623,8 @@ export class RunQueue {
         runBy: job.runBy,
       };
       this.emitToRoom(job.roomId, ServerEventName.RUN_FINISHED, finishedPayload);
+      recordRunDurationMs(execResult.durationMs);
+      recordVerdict(execResult.verdict);
     } catch (err) {
       rootLogger.warn(
         {
@@ -677,6 +686,8 @@ export class RunQueue {
       );
 
       await job.callbacks.onResult(judgeResult, new Date());
+      recordSubmitDurationMs(judgeResult.totalDurationMs);
+      recordVerdict(judgeResult.verdictSummary);
     } catch (err) {
       rootLogger.warn(
         {
@@ -782,6 +793,7 @@ export class RunQueue {
       if (record) {
         this.emitToRoom(job.roomId, SampleRunServerEventName.FINISHED, record);
       }
+      recordVerdict(verdictSummary);
     } catch (err) {
       rootLogger.warn(
         {
@@ -805,6 +817,7 @@ export class RunQueue {
     safeMessage: string,
     finishedAt: Date
   ): Promise<void> {
+    recordVerdict("Internal Error");
     if (job.kind === "sample_run") {
       const record = this.sampleStore.markFinished(job.sampleRunId, {
         verdictSummary: "Internal Error",

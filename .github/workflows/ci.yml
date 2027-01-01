@@ -360,8 +360,8 @@ jobs:
 
             rollback_handler() {
               ORIG_EXIT=$?
+              trap - EXIT ERR
               set +e
-              trap - EXIT
               if [ "$DEPLOYMENT_MUTATED" = "true" ] && [ "$ORIG_EXIT" -ne 0 ]; then
                 echo "========================================================"
                 echo "DEPLOYMENT FAILURE DETECTED (exit code: $ORIG_EXIT)."
@@ -372,7 +372,7 @@ jobs:
                 echo "========================================================"
                 if [ -n "$PREV_RUNNER_IMAGE" ]; then
                   if SERVER_IMAGE="$PREV_IMAGE" RUNNER_IMAGE="$PREV_RUNNER_IMAGE" WEB_DIR="$PREV_WEB_DIR" DOCKER_GID="$DOCKER_GID" $DOCKER_COMPOSE -f infra/docker-compose.prod.yml up -d; then
-                    echo "Rollback successfully restored previous api, runner, and caddy containers."
+                    echo "Rollback container restore command succeeded."
                   else
                     echo "CRITICAL ERROR: Rollback command failed to restore previous containers."
                   fi
@@ -383,6 +383,26 @@ jobs:
                   else
                     echo "CRITICAL ERROR: Rollback command failed to restore previous containers."
                   fi
+                fi
+
+                # Bounded post-rollback /healthz verification (6 attempts x 5s)
+                RB_HEALTHY=false
+                for r in $(seq 1 6); do
+                  RB_RESP=$(curl -k -s --connect-timeout 3 --max-time 5 -w "\n%{http_code}" "https://${SITE_ADDRESS:-pairprep-live.eastasia.cloudapp.azure.com}/healthz" 2>/dev/null || true)
+                  RB_BODY=$(echo "$RB_RESP" | head -n -1 || true)
+                  RB_CODE=$(echo "$RB_RESP" | tail -n 1 || true)
+                  echo "Rollback health check attempt $r/6: code=${RB_CODE:-000}"
+                  if [ "$RB_CODE" = "200" ] && echo "$RB_BODY" | grep -q '"db"[[:space:]]*:[[:space:]]*"ok"'; then
+                    RB_HEALTHY=true
+                    echo "Rollback verified healthy (/healthz HTTP 200, db: ok)."
+                    break
+                  fi
+                  if [ "$r" -lt 6 ]; then
+                    sleep 5
+                  fi
+                done
+                if [ "$RB_HEALTHY" != "true" ]; then
+                  echo "CRITICAL ERROR: Post-rollback /healthz verification FAILED!"
                 fi
               fi
               exit "$ORIG_EXIT"

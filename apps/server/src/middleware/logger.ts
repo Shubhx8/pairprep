@@ -260,7 +260,6 @@ export function createRequestLogger(
       const roomId = extractSafeRoomId(req);
 
       const logData: Record<string, unknown> = {
-        requestId,
         method: req.method,
         path: sanitizedPath,
         statusCode,

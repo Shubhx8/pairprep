@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# DEPRECATED: Production deploys and automatic rollback are handled exclusively by
+# `.github/workflows/ci.yml` (`Build Container & Deploy to Azure VM`), which deploys
+# `api`, `runner`, and `WEB_DIR` together with guarded `/healthz` rollback checks.
 # PairPrep Automated Production Deployment & Rollback Script
 # Usage: ./infra/deploy.sh <NEW_IMAGE_TAG>
 

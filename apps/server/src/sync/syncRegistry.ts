@@ -845,6 +845,63 @@ export class SyncRegistry {
   }
 
   /**
+   * Cancels all pending reservations and closes all active Yjs connections across
+   * EVERY room for a given principalId / userId (PRD SEC-7 immediate revocation).
+   */
+  closeConnectionsForPrincipal(
+    principalId: string,
+    code = 4003,
+    reason = "account_disabled"
+  ): number {
+    if (!principalId) return 0;
+
+    for (const [key, res] of this.reservations.entries()) {
+      if (res.memberId === principalId) {
+        res.cancelled = true;
+        res.cancellationReason = reason;
+        this.stopHeartbeat(res.roomId, res.socketId);
+        this.removeTransportCloseListener(res.roomId, res.socketId);
+        this.reservations.delete(key);
+      }
+    }
+
+    const targets: Array<{
+      roomId: string;
+      socketId: string;
+      connection: SyncConnectionLike;
+    }> = [];
+    for (const active of this.activeConnections.values()) {
+      if (active.memberId === principalId || active.principal?.id === principalId) {
+        targets.push({
+          roomId: active.roomId,
+          socketId: active.socketId,
+          connection: active.connection,
+        });
+      }
+    }
+
+    let closed = 0;
+    for (const target of targets) {
+      try {
+        const conn = target.connection as {
+          close?: (opts?: { code?: number; reason?: string }) => void;
+          webSocket?: { close?: (code?: number, reason?: string) => void };
+        };
+        if (typeof conn.close === "function") {
+          conn.close({ code, reason });
+        } else if (conn.webSocket && typeof conn.webSocket.close === "function") {
+          conn.webSocket.close(code, reason);
+        }
+      } catch {
+        // ignore already closed
+      }
+      this.unregisterConnection(target.roomId, target.socketId);
+      closed += 1;
+    }
+    return closed;
+  }
+
+  /**
    * Returns active connections for a given room.
    */
   getActiveConnectionsForRoom(roomId: string): ActiveConnection[] {

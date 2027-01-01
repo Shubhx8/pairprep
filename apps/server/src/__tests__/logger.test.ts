@@ -424,12 +424,38 @@ describe("Request ID & Structured Logging (T01 & PRD OBS-1)", () => {
     });
 
     await request(testApp).get("/api/v1/rooms/secretSlug123456789012?share=tokXYZ");
-    const entry = JSON.parse(chunks[0]!);
+    const rawLine = chunks[0]!;
+    const entry = JSON.parse(rawLine);
     expect(entry.path).toBe("/api/v1/rooms/:slug");
     expect(entry.roomId).toBe("607f1f77bcf86cd799439088");
     expect(entry.userIdHash).toMatch(/^u_[0-9a-f]{16}$/);
+    expect((rawLine.match(/"requestId"/g) ?? []).length).toBe(1);
     expect(chunks.join("")).not.toContain("secretSlug123456789012");
     expect(chunks.join("")).not.toContain("tokXYZ");
     expect(chunks.join("")).not.toContain("507f1f77bcf86cd799439099");
+  });
+
+  it("OBS-1: createRequestLogger emits exactly one requestId JSON key per log line matching X-Request-Id", async () => {
+    const { createRequestLogger } = await import("../middleware/logger.js");
+    const headerRequestId = "11111111-2222-4333-8444-555555555555";
+    const chunks: string[] = [];
+    const stream = new Writable({
+      write(chunk, _enc, cb) {
+        chunks.push(chunk.toString());
+        cb();
+      },
+    });
+    const testApp = express();
+    testApp.use(createRequestLogger(createLogger(stream)));
+    testApp.get("/ping", (_req, res) => {
+      res.status(200).json({ ok: true });
+    });
+
+    const res = await request(testApp).get("/ping").set("X-Request-Id", headerRequestId);
+    expect(res.status).toBe(200);
+    expect(chunks.length).toBe(1);
+    const rawLine = chunks[0]!;
+    expect((rawLine.match(/"requestId"/g) ?? []).length).toBe(1);
+    expect(JSON.parse(rawLine).requestId).toBe(headerRequestId);
   });
 });

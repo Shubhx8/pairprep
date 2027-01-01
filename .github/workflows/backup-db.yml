@@ -1,0 +1,237 @@
+name: Daily Encrypted MongoDB Backup
+
+on:
+  schedule:
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pairprep-daily-backup
+  cancel-in-progress: false
+
+env:
+  MONGO_IMAGE: mongo:7.0.16@sha256:c630c59342c1493d50345136df2af14a76b9e827dd5316bfabee07a0880a5f3a
+
+jobs:
+  backup:
+    name: Encrypted Mongodump & R2 Upload
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Fail-fast secret check (names only)
+        env:
+          BACKUP_MONGODB_URI: ${{ secrets.BACKUP_MONGODB_URI }}
+          BACKUP_ENCRYPTION_KEY: ${{ secrets.BACKUP_ENCRYPTION_KEY }}
+          ATLAS_PROJECT_ID: ${{ secrets.ATLAS_PROJECT_ID }}
+          ATLAS_PUBLIC_KEY: ${{ secrets.ATLAS_PUBLIC_KEY }}
+          ATLAS_PRIVATE_KEY: ${{ secrets.ATLAS_PRIVATE_KEY }}
+          BACKUP_S3_ENDPOINT: ${{ secrets.BACKUP_S3_ENDPOINT }}
+          BACKUP_S3_BUCKET: ${{ secrets.BACKUP_S3_BUCKET }}
+          BACKUP_S3_ACCESS_KEY_ID: ${{ secrets.BACKUP_S3_ACCESS_KEY_ID }}
+          BACKUP_S3_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_S3_SECRET_ACCESS_KEY }}
+        run: |
+          set -euo pipefail
+          REQUIRED=(
+            BACKUP_MONGODB_URI
+            BACKUP_ENCRYPTION_KEY
+            ATLAS_PROJECT_ID
+            ATLAS_PUBLIC_KEY
+            ATLAS_PRIVATE_KEY
+            BACKUP_S3_ENDPOINT
+            BACKUP_S3_BUCKET
+            BACKUP_S3_ACCESS_KEY_ID
+            BACKUP_S3_SECRET_ACCESS_KEY
+          )
+          MISSING=()
+          for NAME in "${REQUIRED[@]}"; do
+            if [ -z "${!NAME:-}" ]; then
+              MISSING+=("$NAME")
+            fi
+          done
+          if [ "${#MISSING[@]}" -gt 0 ]; then
+            echo "Error: Missing required GitHub Actions secrets: ${MISSING[*]}"
+            exit 1
+          fi
+          if [ "${#BACKUP_ENCRYPTION_KEY}" -lt 16 ]; then
+            echo "Error: BACKUP_ENCRYPTION_KEY must be at least 16 characters."
+            exit 1
+          fi
+          STAMP=$(date -u +"%Y%m%dT%H%M%SZ")
+          echo "BACKUP_STAMP=$STAMP" >> "$GITHUB_ENV"
+          echo "All required backup secrets are present (values withheld)."
+
+      - name: Allowlist ephemeral runner IP in MongoDB Atlas (+15m failsafe)
+        env:
+          ATLAS_PROJECT_ID: ${{ secrets.ATLAS_PROJECT_ID }}
+          ATLAS_PUBLIC_KEY: ${{ secrets.ATLAS_PUBLIC_KEY }}
+          ATLAS_PRIVATE_KEY: ${{ secrets.ATLAS_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          RUNNER_IP=$(curl -fsS --max-time 10 https://checkip.amazonaws.com | tr -d '[:space:]' || true)
+          if ! [[ "$RUNNER_IP" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; then
+            RUNNER_IP=$(curl -fsS --max-time 10 https://api.ipify.org | tr -d '[:space:]' || true)
+          fi
+          if ! [[ "$RUNNER_IP" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; then
+            echo "Error: Failed to resolve valid IPv4 egress address."
+            exit 1
+          fi
+          echo "RUNNER_IP=$RUNNER_IP" >> "$GITHUB_ENV"
+
+          EXPIRES_AT=$(node -e 'console.log(new Date(Date.now() + 15 * 60_000).toISOString())')
+          PAYLOAD=$(node -e 'console.log(JSON.stringify([{ ipAddress: process.argv[1], comment: `gh-backup-${process.argv[2]}`, deleteAfterDate: process.argv[3] }]))' "$RUNNER_IP" "${{ github.run_id }}" "$EXPIRES_AT")
+
+          HTTP_CODE=$(curl -sS --digest -u "${ATLAS_PUBLIC_KEY}:${ATLAS_PRIVATE_KEY}" \
+            -H "Accept: application/vnd.atlas.2023-01-01+json" \
+            -H "Content-Type: application/json" \
+            -X POST "https://cloud.mongodb.com/api/atlas/v2/groups/${ATLAS_PROJECT_ID}/accessList" \
+            --data "$PAYLOAD" \
+            -o /dev/null -w "%{http_code}")
+
+          if [ "$HTTP_CODE" != "200" ] && [ "$HTTP_CODE" != "201" ]; then
+            echo "Error: Atlas accessList POST returned HTTP $HTTP_CODE"
+            exit 1
+          fi
+          echo "Temporary Atlas IP allowlist entry created (auto-expires at $EXPIRES_AT)."
+
+      - name: Run pinned mongodump with propagation backoff
+        env:
+          BACKUP_MONGODB_URI: ${{ secrets.BACKUP_MONGODB_URI }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$PWD/backup-work"
+          DELAYS=(5 10 10 10 10 15)
+          SUCCESS=false
+          for i in "${!DELAYS[@]}"; do
+            ATTEMPT=$((i + 1))
+            rm -f "$PWD/backup-work/pairprep-backup.archive.gz"
+            echo "mongodump attempt $ATTEMPT of ${#DELAYS[@]}..."
+            if docker run --rm \
+              -v "$PWD/backup-work:/work" \
+              -e BACKUP_MONGODB_URI \
+              "${MONGO_IMAGE}" \
+              sh -c 'mongodump --uri="$BACKUP_MONGODB_URI" --archive=/work/pairprep-backup.archive.gz --gzip'; then
+              if [ -s "$PWD/backup-work/pairprep-backup.archive.gz" ]; then
+                SUCCESS=true
+                break
+              fi
+            fi
+            if [ "$ATTEMPT" -lt "${#DELAYS[@]}" ]; then
+              sleep "${DELAYS[$i]}"
+            fi
+          done
+          if [ "$SUCCESS" != "true" ]; then
+            echo "Error: mongodump failed after ${#DELAYS[@]} attempts."
+            exit 1
+          fi
+          sha256sum "$PWD/backup-work/pairprep-backup.archive.gz" > "$PWD/backup-work/pairprep-backup.archive.gz.sha256"
+          echo "Verified non-zero gzipped archive."
+
+      - name: Encrypt backup with AES-256-GCM (zero-dep Node crypto)
+        env:
+          BACKUP_ENCRYPTION_KEY: ${{ secrets.BACKUP_ENCRYPTION_KEY }}
+        run: |
+          set -euo pipefail
+          ENC_FILE="pairprep-${BACKUP_STAMP}.archive.gz.enc"
+          SUM_FILE="pairprep-${BACKUP_STAMP}.enc.sha256"
+          node scripts/ops/backup-crypto.mjs encrypt \
+            --in "$PWD/backup-work/pairprep-backup.archive.gz" \
+            --out "$PWD/backup-work/${ENC_FILE}"
+          test -s "$PWD/backup-work/${ENC_FILE}"
+          (cd "$PWD/backup-work" && sha256sum "${ENC_FILE}" > "${SUM_FILE}")
+          rm -f "$PWD/backup-work/pairprep-backup.archive.gz" "$PWD/backup-work/pairprep-backup.archive.gz.sha256"
+          echo "ENC_FILE=$ENC_FILE" >> "$GITHUB_ENV"
+          echo "SUM_FILE=$SUM_FILE" >> "$GITHUB_ENV"
+          echo "Encrypted archive and ciphertext checksum prepared."
+
+      - name: Upload encrypted backup to private S3/R2 bucket
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.BACKUP_S3_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_S3_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ secrets.BACKUP_S3_REGION || 'auto' }}
+          BACKUP_S3_ENDPOINT: ${{ secrets.BACKUP_S3_ENDPOINT }}
+          BACKUP_S3_BUCKET: ${{ secrets.BACKUP_S3_BUCKET }}
+        run: |
+          set -euo pipefail
+          aws s3 cp "$PWD/backup-work/${ENC_FILE}" "s3://${BACKUP_S3_BUCKET}/pairprep/${ENC_FILE}" \
+            --endpoint-url "${BACKUP_S3_ENDPOINT}" --no-progress
+          aws s3 cp "$PWD/backup-work/${SUM_FILE}" "s3://${BACKUP_S3_BUCKET}/pairprep/${SUM_FILE}" \
+            --endpoint-url "${BACKUP_S3_ENDPOINT}" --no-progress
+          echo "Uploaded ${ENC_FILE} and ${SUM_FILE} to private bucket."
+
+      - name: Remove ephemeral runner IP from MongoDB Atlas
+        if: always()
+        env:
+          ATLAS_PROJECT_ID: ${{ secrets.ATLAS_PROJECT_ID }}
+          ATLAS_PUBLIC_KEY: ${{ secrets.ATLAS_PUBLIC_KEY }}
+          ATLAS_PRIVATE_KEY: ${{ secrets.ATLAS_PRIVATE_KEY }}
+        run: |
+          set +e
+          if [ -n "${RUNNER_IP:-}" ] && [ -n "${ATLAS_PROJECT_ID:-}" ] && [ -n "${ATLAS_PUBLIC_KEY:-}" ] && [ -n "${ATLAS_PRIVATE_KEY:-}" ]; then
+            ENC_IP=$(node -e 'console.log(encodeURIComponent(process.argv[1]))' "$RUNNER_IP")
+            CODE=$(curl -sS --digest -u "${ATLAS_PUBLIC_KEY}:${ATLAS_PRIVATE_KEY}" \
+              -H "Accept: application/vnd.atlas.2023-01-01+json" \
+              -X DELETE "https://cloud.mongodb.com/api/atlas/v2/groups/${ATLAS_PROJECT_ID}/accessList/${ENC_IP}" \
+              -o /dev/null -w "%{http_code}" || echo "000")
+            echo "Atlas accessList cleanup HTTP=$CODE"
+          else
+            echo "Skipping Atlas IP cleanup (RUNNER_IP or Atlas secrets not set)."
+          fi
+
+      - name: Send scrubbed Sentry alert on backup failure (optional)
+        if: failure()
+        env:
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+        run: |
+          node --input-type=module -e '
+            const raw = (process.env.SENTRY_DSN || "").trim();
+            if (!raw) process.exit(0);
+            const crypto = await import("node:crypto");
+            const u = new URL(raw);
+            if (u.protocol !== "https:") process.exit(0);
+            const key = u.username;
+            const segs = u.pathname.split("/").filter(Boolean);
+            const pid = segs.pop();
+            if (!key || !pid || !/^\d+$/.test(pid)) process.exit(0);
+            const prefix = segs.length ? "/" + segs.join("/") : "";
+            const eventId = crypto.randomBytes(16).toString("hex");
+            const payload = JSON.stringify({
+              event_id: eventId,
+              timestamp: Date.now() / 1000,
+              platform: "node",
+              level: "error",
+              environment: "production",
+              tags: { source: "backup_workflow", runId: process.env.GITHUB_RUN_ID || "" },
+              exception: { values: [{ type: "BackupWorkflowFailure", value: "Daily encrypted MongoDB backup failed" }] },
+            });
+            const body = [
+              JSON.stringify({ event_id: eventId, sent_at: new Date().toISOString() }),
+              JSON.stringify({ type: "event", content_type: "application/json", length: Buffer.byteLength(payload, "utf8") }),
+              payload,
+            ].join("\n");
+            const res = await fetch(`${u.protocol}//${u.host}${prefix}/api/${pid}/envelope/`, {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/x-sentry-envelope",
+                "X-Sentry-Auth": `Sentry sentry_version=7, sentry_client=pairprep-backup/1.0.0, sentry_key=${key}`,
+              },
+              body,
+              signal: AbortSignal.timeout(5000),
+            }).catch(() => null);
+            await res?.body?.cancel().catch(() => {});
+          '
+
+      - name: Clean local backup workspace
+        if: always()
+        run: rm -rf "$PWD/backup-work"

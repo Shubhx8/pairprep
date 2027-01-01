@@ -212,6 +212,9 @@ export function useRoomSync(options: UseRoomSyncOptions): UseRoomSyncResult {
             ) {
               setStatus("error");
               setError(new Error(formatted.message));
+              if (formatted.isFatal) {
+                invokeWsDisconnect();
+              }
             }
           }
         },

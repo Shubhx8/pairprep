@@ -269,16 +269,26 @@ export class UserRepo {
     ]);
 
     // 5. Purge all MongoDB sessions for this user (validated 24-hex ObjectId only — zero ReDoS)
-    if (mongoose.connection.readyState === 1 && /^[a-f0-9]{24}$/i.test(userId)) {
-      const pattern = `"passport":\\{"user":"${userId}"\\}`;
-      await mongoose.connection
-        .collection("sessions")
-        .deleteMany({ session: { $regex: pattern } });
-    }
+    await this.purgeSessionsForUser(userId);
 
     // 6. Delete user document (removes email, displayName, avatarUrl, settings, savedProblemIds)
     const deleted = await UserModel.findByIdAndDelete(userId).exec();
     return deleted !== null;
+  }
+
+  /**
+   * Purges all connect-mongo session documents belonging to a validated 24-hex userId.
+   * Reused by account deletion (T26) and owner-admin account disabling (T30 SEC-7).
+   */
+  public async purgeSessionsForUser(userId: string): Promise<number> {
+    if (mongoose.connection.readyState !== 1 || !/^[a-f0-9]{24}$/i.test(userId)) {
+      return 0;
+    }
+    const pattern = `"passport":\\{"user":"${userId}"\\}`;
+    const result = await mongoose.connection
+      .collection("sessions")
+      .deleteMany({ session: { $regex: pattern } });
+    return result.deletedCount ?? 0;
   }
 }
 

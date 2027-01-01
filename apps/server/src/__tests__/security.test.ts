@@ -1,6 +1,7 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import request from "supertest";
 import express from "express";
+import mongoose from "mongoose";
 import app from "../index.js";
 import { createRateLimiter } from "../middleware/rateLimiter.js";
 import { errorHandler } from "../middleware/errorHandler.js";
@@ -8,17 +9,24 @@ import { setupTestDb, teardownTestDb } from "./db/testDb.js";
 
 describe("Security Headers, Limits & Rate Limiting (T01)", () => {
   it("security: sets standard helmet security headers and Content-Security-Policy-Report-Only", async () => {
-    const res = await request(app).get("/healthz");
+    const readySpy = vi
+      .spyOn(mongoose.connection, "readyState", "get")
+      .mockReturnValue(1 as unknown as mongoose.ConnectionStates);
+    try {
+      const res = await request(app).get("/healthz");
 
-    expect(res.status).toBe(200);
-    // Standard Helmet headers
-    expect(res.headers["x-content-type-options"]).toBe("nosniff");
-    expect(res.headers["x-frame-options"]).toBe("SAMEORIGIN");
-    // CSP Report-Only for Monaco editor compatibility
-    expect(res.headers["content-security-policy-report-only"]).toBeDefined();
-    expect(res.headers["content-security-policy-report-only"]).toContain(
-      "default-src 'self'"
-    );
+      expect(res.status).toBe(200);
+      // Standard Helmet headers
+      expect(res.headers["x-content-type-options"]).toBe("nosniff");
+      expect(res.headers["x-frame-options"]).toBe("SAMEORIGIN");
+      // CSP Report-Only for Monaco editor compatibility
+      expect(res.headers["content-security-policy-report-only"]).toBeDefined();
+      expect(res.headers["content-security-policy-report-only"]).toContain(
+        "default-src 'self'"
+      );
+    } finally {
+      readySpy.mockRestore();
+    }
   });
 
   it("limits: rejects JSON request bodies exceeding 100 KB with 413 or standard error shape", async () => {

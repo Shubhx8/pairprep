@@ -21,6 +21,9 @@ const EventSchema = new Schema<IEvent>(
 
 // PRD Section 12: Generic event log for replay markers and metrics; index on roomId plus ts
 EventSchema.index({ roomId: 1, ts: 1 });
+// MET-1 (T31): Windowed 7d/30d owner metrics aggregations without full collection scans
+EventSchema.index({ ts: 1 });
+EventSchema.index({ type: 1, ts: -1 });
 
 export const EventModel: Model<IEvent> =
   (mongoose.models.Event as Model<IEvent>) ||

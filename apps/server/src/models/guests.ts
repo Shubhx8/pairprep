@@ -32,6 +32,8 @@ const GuestSchema = new Schema<IGuest>(
 
 // PRD Section 12: Short-lived; auto-expires after 7 days (time-to-live index on expiresAt)
 GuestSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+// MET-1 (T31): Windowed active guest count
+GuestSchema.index({ createdAt: 1 });
 
 export const GuestModel: Model<IGuest> =
   (mongoose.models.Guest as Model<IGuest>) ||

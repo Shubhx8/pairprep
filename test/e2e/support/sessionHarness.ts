@@ -1,4 +1,4 @@
-import { createHmac } from "node:crypto";
+import { createHmac, randomBytes } from "node:crypto";
 import net from "node:net";
 import mongoose from "mongoose";
 
@@ -149,6 +149,7 @@ export async function seedE2EUserAndSession(options?: {
   sessionId?: string;
   displayName?: string;
   email?: string;
+  role?: "user" | "owner-admin";
 }) {
   validateE2EDatabaseUri(E2E_CONFIG.mongoUri);
 
@@ -160,18 +161,21 @@ export async function seedE2EUserAndSession(options?: {
 
   try {
     const userId = new mongoose.Types.ObjectId();
-    const sessionId = options?.sessionId || `e2e_sess_${Date.now()}`;
+    const suffix = randomBytes(4).toString("hex");
+    const sessionId = options?.sessionId || `e2e_sess_${Date.now()}_${suffix}`;
     const displayName = options?.displayName || "Alice Host";
-    const email = options?.email || "alice.e2e@example.com";
+    const email = options?.email || `alice.e2e.${suffix}@example.com`;
+    const role = options?.role || "user";
 
     // 1. Seed user in users collection
     await conn.collection("users").insertOne({
       _id: userId,
       provider: "github",
-      providerId: `gh_${Date.now()}`,
+      providerId: `gh_${Date.now()}_${suffix}`,
       displayName,
       email,
-      role: "user",
+      role,
+      disabled: false,
       createdAt: new Date(),
       updatedAt: new Date(),
     });

@@ -6,6 +6,10 @@ import { RoomModel } from "../models/rooms.js";
 import { RoomMemberModel } from "../models/room_members.js";
 import { ProblemModel } from "../models/problems.js";
 import { SubmissionModel } from "../models/submissions.js";
+import { EventModel } from "../models/events.js";
+import { UserModel } from "../models/users.js";
+import { GuestModel } from "../models/guests.js";
+import { ScorecardModel } from "../models/scorecards.js";
 
 interface RetryOptions {
   maxRetries?: number;
@@ -132,6 +136,10 @@ export async function verifyRequiredDatabaseIndexes(): Promise<void> {
   await RoomMemberModel.init();
   await ProblemModel.init();
   await SubmissionModel.init();
+  await EventModel.init();
+  await UserModel.init();
+  await GuestModel.init();
+  await ScorecardModel.init();
 
   // 2. Query MongoDB's physical index catalog directly via the collection driver
   const indexes = await DocUpdateModel.collection.listIndexes().toArray();

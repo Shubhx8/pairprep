@@ -172,6 +172,8 @@ const SubmissionSchema = new Schema<ISubmission>(
 SubmissionSchema.index({ roomId: 1, ts: -1 });
 SubmissionSchema.index({ roomId: 1, _id: -1 });
 SubmissionSchema.index({ userId: 1, ts: -1 });
+// MET-1 (T31): Global 7d/30d verdict distribution & duration p95
+SubmissionSchema.index({ ts: -1, status: 1 });
 
 // Lease-scoped uniqueness prevents duplicate writes inside one idempotency lease without
 // colliding when a UUID key is reused after idempotency_keys' 24-hour TTL expires.

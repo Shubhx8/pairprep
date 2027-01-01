@@ -62,6 +62,14 @@
     "./scorecard/schemas": {
       "types": "./dist/scorecard/schemas.d.ts",
       "import": "./dist/scorecard/schemas.js"
+    },
+    "./admin": {
+      "types": "./dist/admin/index.d.ts",
+      "import": "./dist/admin/index.js"
+    },
+    "./admin/schemas": {
+      "types": "./dist/admin/schemas.d.ts",
+      "import": "./dist/admin/schemas.js"
     }
   },
   "scripts": {

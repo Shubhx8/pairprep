@@ -1,12 +1,18 @@
 import { Router, Request, Response, NextFunction } from "express";
 import mongoose from "mongoose";
 import { z } from "zod";
+import type {
+  AdminUsersListResponse,
+  UpdateUserStatusResponse,
+} from "@pairprep/shared/admin";
+import { AdminMetricsQuerySchema } from "@pairprep/shared/admin/schemas";
 import { UserModel } from "../models/users.js";
 import { userRepo } from "../repos/userRepo.js";
 import { requireOwnerAdmin } from "../middleware/requireOwnerAdmin.js";
 import { hashActorIdForLog, rootLogger } from "../middleware/logger.js";
 import { disconnectSocketsForUser } from "../events/socketServer.js";
 import { syncRegistry } from "../sync/syncRegistry.js";
+import { getAdminMetrics } from "../services/metricsService.js";
 
 const ADMIN_RATE_WINDOW_MS = 60_000;
 const ADMIN_RATE_MAX = 30;
@@ -81,6 +87,35 @@ adminRouter.use(requireOwnerAdmin);
 adminRouter.use(adminRateLimiter);
 
 /**
+ * GET /api/v1/admin/metrics?window=7d|30d[&refresh=true|false] (MET-1)
+ * Owner-admin only. MongoDB aggregates are cached 30s (max 2 entries); OBS-5
+ * liveSnapshot is attached fresh on every call. Zero PII returned.
+ */
+adminRouter.get("/metrics", async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const parsed = AdminMetricsQuerySchema.safeParse(req.query);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: {
+          code: "VALIDATION_ERROR",
+          message: "Invalid metrics query parameters",
+          requestId: (res.getHeader("X-Request-Id") as string) || "",
+        },
+      });
+      return;
+    }
+
+    const payload = await getAdminMetrics({
+      window: parsed.data.window,
+      refresh: parsed.data.refresh === "true",
+    });
+    res.json(payload);
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
  * GET /api/v1/admin/users (SEC-7)
  * Paginated owner-admin user lookup (_id: -1 cursor). Never returns raw emails,
  * providerIds, settings, or savedProblemIds.
@@ -123,7 +158,7 @@ adminRouter.get("/users", async (req: Request, res: Response, next: NextFunction
     const page = hasMore ? docs.slice(0, limit) : docs;
     const nextCursor = hasMore ? String(page[page.length - 1]!._id) : null;
 
-    res.json({
+    const payload: AdminUsersListResponse = {
       items: page.map((u) => ({
         id: String(u._id),
         provider: u.provider,
@@ -136,7 +171,8 @@ adminRouter.get("/users", async (req: Request, res: Response, next: NextFunction
           : {}),
       })),
       nextCursor,
-    });
+    };
+    res.json(payload);
   } catch (err) {
     next(err);
   }
@@ -234,7 +270,7 @@ adminRouter.patch(
         "Owner-admin updated account status"
       );
 
-      res.json({
+      const payload: UpdateUserStatusResponse = {
         user: {
           id: String(updated._id),
           displayName: updated.displayName,
@@ -246,7 +282,8 @@ adminRouter.patch(
           socketsDisconnected,
           syncConnectionsClosed,
         },
-      });
+      };
+      res.json(payload);
     } catch (err) {
       next(err);
     }

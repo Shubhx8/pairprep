@@ -1050,4 +1050,43 @@ test.describe("T16 Polish, Command Palette, Vim, WCAG 2.1 AA & Performance", () 
       await runner.close();
     }
   });
+
+  test("5. Legal pages (/privacy & /terms) pass WCAG 2.1 AA (dark & light) and 360x800 0px overflow", async ({
+    browser,
+    baseURL,
+  }) => {
+    const baseOrigin = new URL(baseURL || "http://localhost:5174");
+    const context = await browser.newContext({
+      viewport: { width: 1280, height: 800 },
+    });
+    const page = await context.newPage();
+
+    try {
+      for (const route of ["/privacy", "/terms"] as const) {
+        await page.setViewportSize({ width: 1280, height: 800 });
+        await page.goto(`${baseOrigin.origin}${route}`);
+        await expect(page.locator("h1")).toBeVisible({ timeout: 10_000 });
+
+        for (const theme of ["dark", "light"] as const) {
+          await page.evaluate((t) => {
+            document.documentElement.setAttribute("data-theme", t);
+          }, theme);
+          await page.waitForTimeout(100);
+          const scan = await new AxeBuilder({ page })
+            .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+            .analyze();
+          expect(scan.violations, `${route} (${theme}) axe violations`).toEqual([]);
+        }
+
+        await page.setViewportSize({ width: 360, height: 800 });
+        await page.waitForTimeout(100);
+        const overflowPx = await page.evaluate(
+          () => document.documentElement.scrollWidth - window.innerWidth
+        );
+        expect(overflowPx, `${route} 360x800 horizontal overflow`).toBeLessThanOrEqual(0);
+      }
+    } finally {
+      await context.close();
+    }
+  });
 });

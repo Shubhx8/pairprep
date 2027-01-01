@@ -149,27 +149,27 @@ describe("Marketing Route Rendering", () => {
     expect(screen.getAllByText(/pairprep\.guest/i).length).toBeGreaterThan(0);
     // Cookies listed with lifetimes
     expect(screen.getByText(/7-day rolling inactivity lifetime/i)).toBeInTheDocument();
-    expect(screen.getByText(/7-day lifetime/i)).toBeInTheDocument();
-    // OAuth data stored: name, email if provided, avatar
-    expect(screen.getByText(/name, email if provided, avatar/i)).toBeInTheDocument();
+    expect(screen.getByText(/7-day automatic TTL expiry/i)).toBeInTheDocument();
+    // OAuth data stored: display name, email, avatar
+    expect(
+      screen.getByText(/display name, email \(if provided by your OAuth provider\)/i)
+    ).toBeInTheDocument();
     // Rooms (not accounts) are archived after 30 days of inactivity
     expect(
       screen.getByText(/Rooms \(not accounts\) are archived after 30 days of inactivity/i)
     ).toBeInTheDocument();
-    // Room content stored in database until room is deleted
+    // Replay, Scorecards, Share Links & Reflections disclosed
+    expect(screen.getAllByText(/Session Replay/i).length).toBeGreaterThan(0);
+    expect(screen.getByText(/SHA-256 hash/i)).toBeInTheDocument();
+    expect(screen.getByText(/Private Reflections/i)).toBeInTheDocument();
+    // Code, chat, cookies & share tokens never written to server logs or error telemetry
     expect(
-      screen.getByText(
-        /Room content \(code and chat\) is stored in the database until the room is deleted/i
-      )
+      screen.getByText(/User source code, chat messages, cookies, share tokens/i)
     ).toBeInTheDocument();
-    // Code and chat are never written to server logs
-    expect(
-      screen.getByText(/code and chat are never written to server logs/i)
-    ).toBeInTheDocument();
-    // No self-service deletion: users request deletion via /contact
-    expect(
-      screen.getByText(/There is no self-service deletion: users request deletion via/i)
-    ).toBeInTheDocument();
+    // Self-service account deletion (DELETE /api/v1/me) + 30-day backup expiry + /contact
+    expect(screen.getByText(/DELETE \/api\/v1\/me/i)).toBeInTheDocument();
+    expect(screen.getByText(/Deleted User/i)).toBeInTheDocument();
+    expect(screen.getByText(/within 30 days/i)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /\/contact/i })).toBeInTheDocument();
     u1();
 
@@ -186,28 +186,26 @@ describe("Marketing Route Rendering", () => {
     expect(screen.getByText(/isolated, disposable containers/i)).toBeInTheDocument();
     expect(screen.getAllByText(/pairprep\.sid/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/pairprep\.guest/i).length).toBeGreaterThan(0);
-    // OAuth data stored: name, email if provided, avatar
-    expect(screen.getByText(/name, email if provided, avatar/i)).toBeInTheDocument();
+    // OAuth data stored: display name, email, avatar
+    expect(
+      screen.getByText(/display name, email \(if provided\), and avatar/i)
+    ).toBeInTheDocument();
     // Cookies with lifetimes
     expect(screen.getByText(/7-day rolling inactivity lifetime/i)).toBeInTheDocument();
+    expect(screen.getByText(/7-day TTL expiry/i)).toBeInTheDocument();
     // Rooms (not accounts) archived after 30 days of inactivity
     expect(
       screen.getByText(/Rooms \(not accounts\) are archived after 30 days of inactivity/i)
     ).toBeInTheDocument();
-    // Room content stored in DB until deleted
+    // Code, chat, cookies & share tokens never written to server logs or error telemetry
     expect(
       screen.getByText(
-        /Room content \(code and chat\) is stored in the database until the room is deleted/i
+        /Source code, chat, cookies, and share tokens are never written to server logs/i
       )
     ).toBeInTheDocument();
-    // Code and chat never written to server logs
-    expect(
-      screen.getByText(/Code and chat are never written to server logs/i)
-    ).toBeInTheDocument();
-    // No self-service deletion: users request deletion via /contact
-    expect(
-      screen.getByText(/There is no self-service deletion: users request deletion via/i)
-    ).toBeInTheDocument();
+    // SEC-7 moderation + self-service account deletion + /contact
+    expect(screen.getByText(/disable accounts/i)).toBeInTheDocument();
+    expect(screen.getByText(/DELETE \/api\/v1\/me/i)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /\/contact/i })).toBeInTheDocument();
     u2();
 

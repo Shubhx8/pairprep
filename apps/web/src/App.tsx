@@ -17,6 +17,7 @@ const DashboardPage = lazy(() => import("./pages/DashboardPage.js"));
 const RoomPage = lazy(() => import("./pages/RoomPage.js"));
 const ReplayPage = lazy(() => import("./pages/ReplayPage.js"));
 const SummaryPage = lazy(() => import("./pages/SummaryPage.js"));
+const OwnerMetricsPage = lazy(() => import("./pages/OwnerMetricsPage.js"));
 const NotFoundPage = lazy(() => import("./pages/NotFoundPage.js"));
 const PrivacyPage = lazy(() => import("./marketing/privacy.js"));
 const TermsPage = lazy(() => import("./marketing/terms.js"));
@@ -111,6 +112,14 @@ export default function App() {
                     element={
                       <ProtectedRoute>
                         <DashboardPage />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/admin/metrics"
+                    element={
+                      <ProtectedRoute>
+                        <OwnerMetricsPage />
                       </ProtectedRoute>
                     }
                   />

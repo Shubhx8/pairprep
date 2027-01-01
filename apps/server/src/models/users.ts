@@ -43,6 +43,8 @@ const UserSchema = new Schema<IUser>(
 
 // PRD Section 12: Unique index on provider plus providerId
 UserSchema.index({ provider: 1, providerId: 1 }, { unique: true });
+// MET-1 (T31): Windowed new user registration count
+UserSchema.index({ createdAt: 1 });
 
 export const UserModel: Model<IUser> =
   (mongoose.models.User as Model<IUser>) || mongoose.model<IUser>("User", UserSchema);

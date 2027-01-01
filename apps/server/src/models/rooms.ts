@@ -110,6 +110,9 @@ const RoomSchema = new Schema<IRoom>(
 RoomSchema.index({ slug: 1 }, { unique: true });
 RoomSchema.index({ ownerId: 1, createdAt: -1 });
 RoomSchema.index({ lastActivityAt: 1 });
+// MET-1 (T31): Indexed 7d/30d daily room buckets & completed interview duration queries
+RoomSchema.index({ createdAt: 1, type: 1 });
+RoomSchema.index({ type: 1, status: 1, endedAt: 1 });
 RoomSchema.index(
   { type: 1, status: 1, timerState: 1, timerEndsAt: 1 },
   {

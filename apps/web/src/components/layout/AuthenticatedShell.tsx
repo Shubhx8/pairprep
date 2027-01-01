@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useMemo, type ReactNode } from "react
 import { Link, useLocation } from "react-router-dom";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import {
+  BarChart3,
   Bookmark,
   BookOpen,
   ChevronsLeft,
@@ -95,6 +96,7 @@ export function AuthenticatedShell({
 
   const isProblemsRoute = location.pathname.startsWith("/problems");
   const isSessionsRoute = location.pathname.startsWith("/dashboard");
+  const isAdminMetricsRoute = location.pathname.startsWith("/admin/metrics");
 
   const resolvedTrackView = useMemo<SidebarTrackView>(() => {
     if (activeTrackView) return activeTrackView;
@@ -331,6 +333,19 @@ export function AuthenticatedShell({
             <FolderKanban className="h-4 w-4 shrink-0" aria-hidden="true" />
             {!compact && <span>My Rooms</span>}
           </Link>
+          {user?.role === "owner-admin" && (
+            <Link
+              to="/admin/metrics"
+              aria-current={isAdminMetricsRoute ? "page" : undefined}
+              title="Metrics"
+              data-testid="nav-admin-metrics"
+              onClick={onCloseMobile}
+              className={navItemClass(isAdminMetricsRoute, compact)}
+            >
+              <BarChart3 className="h-4 w-4 shrink-0" aria-hidden="true" />
+              {!compact && <span>Metrics</span>}
+            </Link>
+          )}
         </div>
       </nav>
 

@@ -2,6 +2,7 @@ services:
   api:
     image: ${SERVER_IMAGE:-pairprep-server:latest}
     restart: unless-stopped
+    stop_grace_period: 15s
     cpu_shares: 2048
     environment:
       - NODE_ENV=production

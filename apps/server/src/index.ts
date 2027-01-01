@@ -14,6 +14,7 @@ import {
 } from "./observability/sentry.js";
 import { registerRuntimeGaugeProviders } from "./observability/runtimeMetrics.js";
 import { telemetryRouter } from "./routes/telemetry.js";
+import { adminRouter } from "./routes/admin.js";
 import { createSessionMiddleware } from "./middleware/session.js";
 import passport from "passport";
 import "./auth/passport.js";
@@ -144,18 +145,25 @@ app.get("/healthz", async (_req: Request, res: Response) => {
   const runnerClient = config.RUNNER_ENABLED ? getDefaultRunnerClient() : null;
   const sandbox = runnerClient ? await runnerClient.health() : "unavailable";
   const gitSha = config.GIT_SHA?.trim();
+  const dbStatus = getDatabaseStatus();
   const healthData: HealthResponse = {
     status: "ok",
     uptimeSec,
     version: resolveAppVersion(),
     ...(gitSha ? { gitSha } : {}),
-    db: getDatabaseStatus(),
+    db: dbStatus,
     sandbox,
     queue: defaultRunQueue.getStats(),
   };
 
   const validated = HealthResponseSchema.parse(healthData);
-  res.json(validated);
+  const isHealthy =
+    dbStatus === "ok" &&
+    (config.NODE_ENV !== "production" ||
+      !config.RUNNER_ENABLED ||
+      sandbox === "ok" ||
+      sandbox === "busy");
+  res.status(isHealthy ? 200 : 503).json(validated);
 });
 
 // Stateless smoke ping endpoint
@@ -193,6 +201,9 @@ app.use("/api", csrfProtection);
 
 // 5a. Option B same-origin browser error relay (works authenticated & unauthenticated)
 app.use("/api/v1/telemetry", telemetryRouter);
+
+// 5b. Owner-admin moderation & status routes (PRD SEC-7; reused pattern by T31 MET-1)
+app.use("/api/v1/admin", adminRouter);
 
 // 6. authRouter
 app.use("/api/v1/auth", authRouter);

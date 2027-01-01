@@ -137,6 +137,7 @@ function main() {
               match: (f) =>
                 [
                   "apps/server/src/middleware/requireAuth.ts",
+                  "apps/server/src/middleware/requireOwnerAdmin.ts",
                   "apps/server/src/middleware/authorization.ts",
                   "apps/server/src/repos/roomMemberRepo.ts",
                   "apps/server/src/middleware/identity.ts",
@@ -144,6 +145,7 @@ function main() {
                 ].includes(f),
               requiredFiles: [
                 "apps/server/src/middleware/requireAuth.ts",
+                "apps/server/src/middleware/requireOwnerAdmin.ts",
                 "apps/server/src/middleware/authorization.ts",
                 "apps/server/src/repos/roomMemberRepo.ts",
                 "apps/server/src/middleware/identity.ts",

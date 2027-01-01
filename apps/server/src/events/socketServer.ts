@@ -64,6 +64,35 @@ export function setSocketServer(
 }
 
 /**
+ * Immediately severs all active Socket.IO connections belonging to a signed-in userId
+ * across all rooms and pre-join sockets (PRD SEC-7 live account revocation).
+ */
+export function disconnectSocketsForUser(
+  userId: string,
+  reason = "account_disabled"
+): number {
+  const io = activeSocketServer;
+  if (!io || !userId) return 0;
+  let disconnected = 0;
+  for (const socket of io.sockets.sockets.values()) {
+    const p = socket.data.principal;
+    if (p && p.type === "user" && p.id === userId) {
+      try {
+        (socket as unknown as { emit: (ev: string, payload: unknown) => void }).emit(
+          "session:revoked",
+          { reason }
+        );
+      } catch {
+        // ignore emit failures on closing socket
+      }
+      socket.disconnect(true);
+      disconnected += 1;
+    }
+  }
+  return disconnected;
+}
+
+/**
  * Attaches the Socket.IO room events server to an existing Node.js HTTP server.
  * Implements strict WebSocket-only transport, IP-based handshake rate limiting (60/min),
  * Origin admission via existing origin helper, and session-based authentication middleware

@@ -321,6 +321,28 @@ describe("useRoomSync hook", () => {
     );
   });
 
+  it("stops auto-reconnect on fatal close (4003 account_disabled) while allowing reconnect on non-fatal 1001", () => {
+    const { result } = renderHook(() =>
+      useRoomSync({ roomId: validRoomId, enabled: true })
+    );
+
+    const instance = mockInstances[0]!;
+
+    // Non-fatal server restart close (1001) must NOT call ws.disconnect()
+    act(() => {
+      instance.simulateClose(1001, "server_shutdown");
+    });
+    expect(instance.internalWsDisconnectCallCount).toBe(0);
+    expect(result.current.status).toBe("error");
+
+    // Fatal close (4003 account_disabled) MUST call ws.disconnect() to stop auto-reconnect
+    act(() => {
+      instance.simulateClose(4003, "account_disabled");
+    });
+    expect(instance.internalWsDisconnectCallCount).toBe(1);
+    expect(result.current.status).toBe("error");
+  });
+
   it("handles runtime authentication failures and maps room capacity to friendly Room Full message", () => {
     const { result } = renderHook(() =>
       useRoomSync({ roomId: validRoomId, enabled: true })
